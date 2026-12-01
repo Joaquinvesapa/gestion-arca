@@ -31,6 +31,9 @@ backups
 .env
 .env.*
 *.env
+**/.env
+**/.env.*
+**/*.env
 !.env.example
 !env.example
 !docker/prod.env.example

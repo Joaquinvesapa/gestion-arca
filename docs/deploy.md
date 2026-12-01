@@ -120,13 +120,13 @@ necesita un backup previo.
 
 ```bash
 docker/scripts/backup.sh                      # dump gzip en ./backups, retención de 14 días
-docker/scripts/restore.sh backups/<archivo>   # pide confirmación y restaura en una transacción
+docker/scripts/restore.sh backups/<archivo>   # pide confirmación; restaura en una DB temporal y recién ahí reemplaza la actual
 ```
 
 Cron diario como `deploy` (`crontab -e`):
 
 ```
-15 3 * * * /opt/gestion-arca/docker/scripts/backup.sh >> /opt/gestion-arca/backups/backup.log 2>&1
+15 3 * * * /opt/gestion-arca/docker/scripts/backup.sh >> /opt/gestion-arca/backup.log 2>&1
 ```
 
 Copiar `./backups` **fuera del servidor** (por ejemplo, con `rsync` a otra
@@ -138,14 +138,14 @@ Si hay que conservarlos, se respaldan aparte.
 
 ## 8. Operación
 
-| Tarea                  | Comando                                                             |
-| ---------------------- | ------------------------------------------------------------------- |
-| Ver estado             | `dc ps`                                                             |
-| Logs                   | `dc logs -f --tail=200 <servicio>`                                  |
-| Consola SQL            | `dc exec postgres psql -U $POSTGRES_USER -d $POSTGRES_DB`           |
-| Dump puntual           | `docker/scripts/backup.sh`, y bajarlo con `scp`                     |
-| Reiniciar el worker    | `dc restart worker`                                                 |
-| Escalar el paralelismo | Subir `WORKER_CONCURRENCY` en `prod.env` y correr `dc up -d worker` |
+| Tarea                  | Comando                                                               |
+| ---------------------- | --------------------------------------------------------------------- |
+| Ver estado             | `dc ps`                                                               |
+| Logs                   | `dc logs -f --tail=200 <servicio>`                                    |
+| Consola SQL            | `dc exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'` |
+| Dump puntual           | `docker/scripts/backup.sh`, y bajarlo con `scp`                       |
+| Reiniciar el worker    | `dc restart worker`                                                   |
+| Escalar el paralelismo | Subir `WORKER_CONCURRENCY` en `prod.env` y correr `dc up -d worker`   |
 
 ## Del local a producción, en resumen
 

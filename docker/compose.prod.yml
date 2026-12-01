@@ -75,6 +75,8 @@ services:
     networks: [internal]
 
   worker:
+    # Graceful shutdown: pg-boss waits up to 20s for in-flight jobs, then requeues the rest.
+    stop_grace_period: 40s
     build:
       context: ..
       dockerfile: docker/worker.Dockerfile

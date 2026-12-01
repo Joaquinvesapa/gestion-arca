@@ -14,8 +14,8 @@ RETENTION_DAYS="${RETENTION_DAYS:-14}"
 ENV_FILE="${COMPOSE_ENV_FILE:-docker/prod.env}"
 COMPOSE=(docker compose -f docker/compose.prod.yml --env-file "$ENV_FILE")
 
-mkdir -p "$BACKUP_DIR"
 umask 077
+mkdir -p "$BACKUP_DIR"
 stamp="$(date +%Y%m%d-%H%M%S)"
 out="$BACKUP_DIR/gestion_arca-$stamp.sql.gz"
 tmp="$out.partial"

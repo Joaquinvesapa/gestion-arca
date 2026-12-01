@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 # Restore a backup made by backup.sh into the production database.
 # Usage: docker/scripts/restore.sh backups/gestion_arca-YYYYmmdd-HHMMSS.sql.gz [--yes]
-# DESTRUCTIVE: replaces current data. Stop app and worker first:
-#   docker compose -f docker/compose.prod.yml --env-file docker/prod.env stop app worker
+#
+# DESTRUCTIVE: replaces current data. Steps:
+#   1. restore the dump into a scratch database <db>_restore (single transaction);
+#   2. only if that succeeds: stop app/worker, drop the live database and rename
+#      the scratch one into place; 3. start app/worker again.
+# If step 1 fails, the live database is untouched.
 set -euo pipefail
 
 if [[ $# -lt 1 || $# -gt 2 ]]; then
@@ -25,9 +29,21 @@ if [[ "${2:-}" != "--yes" ]]; then
   [[ "$answer" == "restore" ]] || { echo "Aborted."; exit 1; }
 fi
 
-# shellcheck disable=SC2016 # vars must expand inside the container
-gunzip -c "$file" \
-  | "${COMPOSE[@]}" exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 --single-transaction'
+# Variables below must expand inside the postgres container.
+# shellcheck disable=SC2016
+in_postgres() { "${COMPOSE[@]}" exec -T postgres sh -c "$1"; }
 
-echo "Restore complete. Restart services:"
-echo "  ${COMPOSE[*]} up -d app worker"
+echo "1/3 Restoring into scratch database..."
+# shellcheck disable=SC2016
+in_postgres 'dropdb -U "$POSTGRES_USER" --if-exists "${POSTGRES_DB}_restore" && createdb -U "$POSTGRES_USER" "${POSTGRES_DB}_restore"'
+# shellcheck disable=SC2016
+gunzip -c "$file" | in_postgres 'psql -q -U "$POSTGRES_USER" -d "${POSTGRES_DB}_restore" -v ON_ERROR_STOP=1 --single-transaction' >/dev/null
+
+echo "2/3 Swapping databases..."
+"${COMPOSE[@]}" stop app worker
+# shellcheck disable=SC2016
+in_postgres 'psql -U "$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 -c "DROP DATABASE \"$POSTGRES_DB\" WITH (FORCE)" -c "ALTER DATABASE \"${POSTGRES_DB}_restore\" RENAME TO \"$POSTGRES_DB\""'
+
+echo "3/3 Starting app and worker..."
+"${COMPOSE[@]}" up -d app worker
+echo "Restore complete."
