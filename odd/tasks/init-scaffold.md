@@ -17,10 +17,10 @@ Plan approved by the user on 2026-11-30.
 - T1 [S1,S2] Root monorepo config (workspace, turbo, tsconfig/oxlint/oxfmt, pnpm-only) — inline — commit: 4e7f401 ✅
 - T2 [S2,S3,S4,S6] packages/db + packages/crypto + local Docker Postgres + first migration — inline — commit: bc8195c ✅
 - T3 [S2,S5] packages/ui (shadcn + theme tokens) — inline — commit: 17a0c3b ✅
-- T4 [S1,S2,S6] apps/landing + apps/app (Better Auth wiring, base pages) — inline — commit: pending
-- T5 [S1,S3,S6] packages/arca + apps/worker skeleton (pg-boss, Playwright) — inline — commit: pending
-- T6 [S4] Production Docker (Dockerfiles, compose.prod, Caddy, backups) — inline — commit: pending
-- T7 [S6] Docs (README, PRD, deploy) + Engram memories — inline — commit: pending
+- T4 [S1,S2,S6] apps/landing + apps/app (Better Auth wiring, base pages) — inline — commit: d69a053 ✅
+- T5 [S1,S3,S6] packages/arca + apps/worker skeleton (pg-boss, Playwright) — worker mx43xrzc-1-bkff + parent fix — commit: 066ce8b ✅
+- T6 [S4] Production Docker (Dockerfiles, compose.prod, Caddy, backups) — worker mx43y8v3-2-dlye — commit: b18ecb8 ✅
+- T7 [S6] Docs (README, PRD, deploy) + Engram memories — inline — commit: this docs commit ✅
 - T8 [S3,S4] Independent verification (Risk: item 2 credentials, item 5 delivery/deps) — gentle-ai-verify — commit: n/a
 
 ## Log
