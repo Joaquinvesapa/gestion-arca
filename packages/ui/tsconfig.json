@@ -1,0 +1,9 @@
+{
+  "extends": "@gestion-arca/config/tsconfig/nextjs.json",
+  "compilerOptions": {
+    "paths": {
+      "@gestion-arca/ui/*": ["./src/*"]
+    }
+  },
+  "include": ["src"]
+}
