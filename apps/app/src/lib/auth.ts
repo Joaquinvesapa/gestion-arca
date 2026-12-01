@@ -5,8 +5,17 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 
 /** Accountant authentication: email + password, sessions stored in Postgres. */
+function requireSecret(): string | undefined {
+  const secret = process.env.BETTER_AUTH_SECRET;
+  if (process.env.NODE_ENV === "production" && (!secret || secret.length < 32)) {
+    throw new Error("BETTER_AUTH_SECRET must be at least 32 characters in production");
+  }
+  return secret;
+}
+
 function createAuth() {
   return betterAuth({
+    secret: requireSecret(),
     database: prismaAdapter(prisma, { provider: "postgresql" }),
     emailAndPassword: {
       enabled: true,
