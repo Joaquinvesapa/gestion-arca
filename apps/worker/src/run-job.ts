@@ -1,0 +1,144 @@
+import {
+  ArcaError,
+  getOperation,
+  loginToArca,
+  OPERATION_JOB_MAX_ATTEMPTS,
+  type OperationContext,
+  type SavedArtifact,
+} from "@gestion-arca/arca";
+import { credentialsKeyFromEnv, decryptSecret } from "@gestion-arca/crypto";
+import { prisma, type Prisma } from "@gestion-arca/db";
+import type { Browser } from "playwright";
+
+import { computeRunStatus, isRunFinished } from "./run-status.ts";
+import { createArtifactSaver } from "./storage.ts";
+
+export interface RunJobDeps {
+  browser: Browser;
+  storageDir: string;
+  signal: AbortSignal;
+  log: (message: string) => void;
+}
+
+/** Message stored on the job; never includes credentials. */
+function userMessage(error: unknown): string {
+  if (error instanceof ArcaError) return error.message;
+  return "Error interno al procesar el trabajo";
+}
+
+async function refreshRunStatus(runId: string): Promise<void> {
+  const jobs = await prisma.operationJob.findMany({
+    where: { runId },
+    select: { status: true },
+  });
+  const status = computeRunStatus(jobs.map((j) => j.status));
+  const now = new Date();
+  await prisma.operationRun.update({
+    where: { id: runId },
+    data: {
+      status,
+      finishedAt: isRunFinished(status) ? now : null,
+    },
+  });
+}
+
+/** Processes one OperationJob. Throws only for retryable failures. */
+export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
+  const job = await prisma.operationJob.findUnique({
+    where: { id: jobId },
+    include: { run: true, client: { include: { credential: true } } },
+  });
+  if (!job) {
+    deps.log(`job ${jobId} not found, skipping`);
+    return;
+  }
+  if (job.status === "SUCCEEDED" || job.status === "CANCELLED") return;
+
+  const { run, client } = job;
+  const { attempts } = await prisma.operationJob.update({
+    where: { id: job.id },
+    data: { status: "RUNNING", attempts: { increment: 1 }, startedAt: new Date(), error: null },
+    select: { attempts: true },
+  });
+  await prisma.operationRun.update({
+    where: { id: run.id },
+    data: { status: "RUNNING", startedAt: run.startedAt ?? new Date(), finishedAt: null },
+  });
+
+  let retryableError: ArcaError | undefined;
+  const context = await deps.browser.newContext();
+  try {
+    const operation = getOperation(run.operationType);
+    const parsed = operation.paramsSchema.safeParse(run.params);
+    if (!parsed.success)
+      throw new ArcaError("INVALID_PARAMS", "Los parámetros de la operación no son válidos");
+    if (!client.credential) {
+      throw new ArcaError("INVALID_CREDENTIALS", "El cliente no tiene clave fiscal cargada");
+    }
+
+    const password = decryptSecret(
+      client.credential.passwordCiphertext,
+      credentialsKeyFromEnv(),
+      client.id,
+    );
+    const page = await context.newPage();
+    await loginToArca(page, { cuit: client.credential.loginCuit, password }, deps.signal);
+    await prisma.arcaCredential.update({
+      where: { id: client.credential.id },
+      data: { lastLoginOk: true, lastLoginAt: new Date() },
+    });
+
+    const saved: SavedArtifact[] = [];
+    const saveInner = createArtifactSaver(deps.storageDir, run.id, job.id);
+    const operationContext: OperationContext = {
+      page,
+      client: { id: client.id, cuit: client.cuit, name: client.name },
+      saveArtifact: async (input) => {
+        const artifact = await saveInner(input);
+        saved.push(artifact);
+        return artifact;
+      },
+      log: (message) => deps.log(`[job ${job.id}] ${message}`),
+      signal: deps.signal,
+    };
+    const result = await operation.run(operationContext, parsed.data);
+
+    await prisma.$transaction([
+      prisma.artifact.createMany({ data: saved.map((a) => ({ ...a, jobId: job.id })) }),
+      prisma.operationJob.update({
+        where: { id: job.id },
+        data: {
+          status: "SUCCEEDED",
+          result: (result ?? null) as Prisma.InputJsonValue,
+          error: null,
+          finishedAt: new Date(),
+        },
+      }),
+    ]);
+  } catch (error) {
+    const arcaError = error instanceof ArcaError ? error : undefined;
+    // A retryable failure with attempts left goes back to QUEUED, so the run
+    // keeps reading RUNNING until pg-boss retries it; only the last attempt fails.
+    const willRetry = arcaError?.retryable === true && attempts < OPERATION_JOB_MAX_ATTEMPTS;
+    deps.log(
+      `job ${job.id} failed: ${arcaError?.code ?? "INTERNAL"}${willRetry ? " (will retry)" : ""}`,
+    );
+    await prisma.operationJob.update({
+      where: { id: job.id },
+      data: willRetry
+        ? { status: "QUEUED", error: userMessage(error) }
+        : { status: "FAILED", error: userMessage(error), finishedAt: new Date() },
+    });
+    if (arcaError?.code === "INVALID_CREDENTIALS" && client.credential) {
+      await prisma.arcaCredential.update({
+        where: { id: client.credential.id },
+        data: { lastLoginOk: false, lastLoginAt: new Date() },
+      });
+    }
+    if (willRetry) retryableError = arcaError;
+  } finally {
+    await context.close().catch(() => undefined);
+    await refreshRunStatus(run.id);
+  }
+  if (retryableError) throw retryableError;
+}

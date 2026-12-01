@@ -1,0 +1,31 @@
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+
+import { z } from "zod";
+
+const ROOT_ENV = resolve(import.meta.dirname, "../../../.env");
+if (existsSync(ROOT_ENV)) process.loadEnvFile(ROOT_ENV);
+
+const booleanString = z
+  .enum(["true", "false", "1", "0"])
+  .transform((value) => value === "true" || value === "1");
+
+const envSchema = z.object({
+  DATABASE_URL: z.string().min(1),
+  CREDENTIALS_ENCRYPTION_KEY: z.string().min(1),
+  STORAGE_DIR: z.string().min(1).default("./storage"),
+  WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(32).default(2),
+  HEADLESS: booleanString.default(true),
+});
+
+export type WorkerEnv = z.infer<typeof envSchema>;
+
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): WorkerEnv {
+  const parsed = envSchema.safeParse(source);
+  if (!parsed.success) {
+    // Only variable names and messages: never echo values.
+    const problems = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
+    throw new Error(`Invalid worker environment: ${problems.join("; ")}`);
+  }
+  return parsed.data;
+}
