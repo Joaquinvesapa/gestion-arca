@@ -4,7 +4,7 @@ import {
   operationJobMessageSchema,
 } from "@gestion-arca/arca";
 import { PgBoss } from "pg-boss";
-import { chromium } from "playwright";
+import { chromium, type Browser } from "playwright";
 
 import { loadEnv } from "./env.ts";
 import { runJob } from "./run-job.ts";
@@ -28,13 +28,21 @@ await boss.createQueue(OPERATION_JOB_QUEUE, {
 });
 let browser = await chromium.launch({ headless: env.HEADLESS });
 
-/** Relaunches Chromium if it crashed, so one crash does not fail every later job. */
-async function getBrowser() {
-  if (!browser.isConnected()) {
+/**
+ * Relaunches Chromium if it crashed, so one crash does not fail every later
+ * job. Concurrent callers share a single relaunch.
+ */
+let relaunching: Promise<Browser> | undefined;
+async function getBrowser(): Promise<Browser> {
+  if (browser.isConnected()) return browser;
+  relaunching ??= (async () => {
     log("browser disconnected, relaunching");
     browser = await chromium.launch({ headless: env.HEADLESS });
-  }
-  return browser;
+    return browser;
+  })().finally(() => {
+    relaunching = undefined;
+  });
+  return relaunching;
 }
 
 await boss.work(

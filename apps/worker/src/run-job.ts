@@ -126,7 +126,7 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
     // runs it again after the worker restarts.
     const interrupted = deps.signal.aborted;
     const willRetry =
-      interrupted || (arcaError?.retryable === true && attempts < OPERATION_JOB_MAX_ATTEMPTS);
+      (interrupted || arcaError?.retryable === true) && attempts < OPERATION_JOB_MAX_ATTEMPTS;
     deps.log(
       `job ${job.id} ${interrupted ? "interrupted" : `failed: ${arcaError?.code ?? "INTERNAL"}`}${willRetry ? " (will retry)" : ""}`,
     );
