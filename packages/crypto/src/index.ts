@@ -48,10 +48,16 @@ export function encryptSecret(plaintext: string, key: Buffer, aad: string): stri
 }
 
 export function decryptSecret(payload: string, key: Buffer, aad: string): string {
-  const parts = payload.split(".");
-  if (parts.length !== 4 || parts[0] !== VERSION)
+  const [version, ivPart, tagPart, ctPart, ...rest] = payload.split(".");
+  if (
+    version !== VERSION ||
+    ivPart === undefined ||
+    tagPart === undefined ||
+    ctPart === undefined ||
+    rest.length > 0
+  ) {
     throw new CryptoError("Unsupported payload format");
-  const [, ivPart, tagPart, ctPart] = parts as [string, string, string, string];
+  }
   const iv = Buffer.from(ivPart, "base64url");
   const tag = Buffer.from(tagPart, "base64url");
   if (iv.length !== IV_BYTES || tag.length !== TAG_BYTES)

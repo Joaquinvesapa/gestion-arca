@@ -32,12 +32,7 @@ describe("encryptSecret / decryptSecret", () => {
   });
 
   it("rejects a tampered ciphertext", () => {
-    const [v, iv, tag, ct] = encryptSecret("secret", key, aad).split(".") as [
-      string,
-      string,
-      string,
-      string,
-    ];
+    const [v, iv, tag, ct = ""] = encryptSecret("secret", key, aad).split(".");
     const flipped = Buffer.from(ct, "base64url");
     flipped[0] = (flipped[0] ?? 0) ^ 0xff;
     expect(() =>
