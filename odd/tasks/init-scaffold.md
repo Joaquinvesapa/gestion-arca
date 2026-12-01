@@ -14,9 +14,9 @@ Plan approved by the user on 2026-11-30.
 
 ## Tasks
 
-- T1 [S1,S2] Root monorepo config (workspace, turbo, tsconfig/oxlint/oxfmt, pnpm-only) — inline — commit: pending
-- T2 [S2,S3,S4,S6] packages/db + packages/crypto + local Docker Postgres + first migration — inline — commit: pending
-- T3 [S2,S5] packages/ui (shadcn + theme tokens) — inline — commit: pending
+- T1 [S1,S2] Root monorepo config (workspace, turbo, tsconfig/oxlint/oxfmt, pnpm-only) — inline — commit: 4e7f401 ✅
+- T2 [S2,S3,S4,S6] packages/db + packages/crypto + local Docker Postgres + first migration — inline — commit: bc8195c ✅
+- T3 [S2,S5] packages/ui (shadcn + theme tokens) — inline — commit: 17a0c3b ✅
 - T4 [S1,S2,S6] apps/landing + apps/app (Better Auth wiring, base pages) — inline — commit: pending
 - T5 [S1,S3,S6] packages/arca + apps/worker skeleton (pg-boss, Playwright) — inline — commit: pending
 - T6 [S4] Production Docker (Dockerfiles, compose.prod, Caddy, backups) — inline — commit: pending
@@ -29,3 +29,4 @@ Plan approved by the user on 2026-11-30.
 - L2 (user answers) Monorepo pnpm + Turborepo; one accountant per account; each client's own clave fiscal; production on "un cloud server de don web" (https://donweb.com/es-ar/hosting-cloud-servers-vps).
 - L3 (user) "Si te parece bien por ahora vamos con esto, confirmo y vamos a darle con este init"
 - L4 (evidence 2026-11-30) next 16.4.6, typescript 7.0.2, tailwindcss 4.3.5, oxlint 1.96.0, oxfmt 0.81.0, prisma 7.10.1 (npm `latest` tag points to 8.0.0-rc, pinned stable 7.10.1), better-auth 1.7.29, pg-boss 12.40.0, playwright 1.65.1, vitest 5.1.2, zod 4.6.7, turbo 2.11.13, Node 26.14.0 LTS.
+- L5 (evidence) Gentle safety policy blocks writing `.env*` files: the env template is `env.example` (user copies it to `.env`). Host port 5432 was taken by another local project; dev DB defaults to host port 5433 (`DB_PORT` override). Dropped `exactOptionalPropertyTypes` (incompatible with shadcn-generated code). shadcn CLI resolved the utils alias to the npm package `cn`; removed it and pointed imports to `@gestion-arca/ui/lib/utils`.

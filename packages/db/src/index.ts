@@ -10,9 +10,27 @@ function createPrismaClient(): PrismaClient {
   return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 }
 
-// Reuse one client across hot reloads in development.
-const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
+// One client per process, reused across hot reloads in development.
+declare global {
+  // oxlint-disable-next-line no-var -- global augmentation requires var
+  var gestionArcaPrisma: PrismaClient | undefined;
+}
 
-export const prisma: PrismaClient = globalForPrisma.prisma ?? createPrismaClient();
+function getPrisma(): PrismaClient {
+  globalThis.gestionArcaPrisma ??= createPrismaClient();
+  return globalThis.gestionArcaPrisma;
+}
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+/**
+ * Lazily-created Prisma client. Importing this module never touches the
+ * environment or the database, so `next build` and tooling can import it
+ * without DATABASE_URL; the first query creates the client (and fails fast
+ * with a clear error if DATABASE_URL is missing).
+ */
+export const prisma: PrismaClient = new Proxy({} as PrismaClient, {
+  get(_target, property) {
+    const client = getPrisma();
+    const value: unknown = Reflect.get(client, property);
+    return typeof value === "function" ? value.bind(client) : value;
+  },
+});
