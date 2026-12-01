@@ -1,0 +1,27 @@
+# Local development database. Usage: pnpm db:up / pnpm db:down
+name: gestion-arca-dev
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: gestion_arca
+      POSTGRES_PASSWORD: gestion_arca
+      POSTGRES_DB: gestion_arca
+    ports:
+      # Bound to localhost only: never expose the dev DB to the network.
+      # Host port 5433 by default to avoid clashing with other local Postgres
+      # instances; override with DB_PORT=xxxx pnpm db:up.
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
+    volumes:
+      # Postgres 18+ images keep PGDATA under /var/lib/postgresql/<major>/docker.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gestion_arca -d gestion_arca"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:

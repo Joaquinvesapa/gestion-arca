@@ -1,0 +1,198 @@
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  moduleFormat           = "esm"
+  importFileExtension    = "ts"
+  generatedFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Auth (Better Auth core schema). A User is an accountant (one per account).
+// ---------------------------------------------------------------------------
+
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+
+  clients       Client[]
+  operationRuns OperationRun[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// ---------------------------------------------------------------------------
+// Domain
+// ---------------------------------------------------------------------------
+
+/// A taxpayer managed by the accountant.
+model Client {
+  id         String          @id @default(uuid(7))
+  userId     String
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// 11-digit CUIT/CUIL without dashes.
+  cuit       String
+  name       String
+  notes      String?
+  archivedAt DateTime?
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+  credential ArcaCredential?
+  jobs       OperationJob[]
+
+  @@unique([userId, cuit])
+  @@index([userId])
+  @@map("client")
+}
+
+/// The client's own ARCA clave fiscal. The password is stored only as an
+/// AES-256-GCM payload produced by @gestion-arca/crypto (aad = client id); it
+/// is never logged and never sent back to the browser.
+model ArcaCredential {
+  id                 String    @id @default(uuid(7))
+  clientId           String    @unique
+  client             Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  /// CUIT used to log in to ARCA (usually the client's own CUIT).
+  loginCuit          String
+  passwordCiphertext String
+  /// Result of the last login attempt made by the worker.
+  lastLoginOk        Boolean?
+  lastLoginAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@map("arca_credential")
+}
+
+enum OperationRunStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  PARTIAL
+  FAILED
+  CANCELLED
+}
+
+enum OperationJobStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+/// A bulk operation ("gestión masiva") launched by the accountant over N clients.
+model OperationRun {
+  id            String             @id @default(uuid(7))
+  userId        String
+  user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Operation identifier from @gestion-arca/arca (e.g. "mis-comprobantes").
+  operationType String
+  /// Operation-specific input, validated by the operation's schema.
+  params        Json
+  status        OperationRunStatus @default(PENDING)
+  createdAt     DateTime           @default(now())
+  startedAt     DateTime?
+  finishedAt    DateTime?
+  jobs          OperationJob[]
+
+  @@index([userId, createdAt])
+  @@map("operation_run")
+}
+
+/// One client inside an OperationRun; executed by the worker.
+model OperationJob {
+  id         String             @id @default(uuid(7))
+  runId      String
+  run        OperationRun       @relation(fields: [runId], references: [id], onDelete: Cascade)
+  clientId   String
+  client     Client             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  status     OperationJobStatus @default(QUEUED)
+  attempts   Int                @default(0)
+  /// Human-readable error for the accountant; never contains credentials.
+  error      String?
+  result     Json?
+  startedAt  DateTime?
+  finishedAt DateTime?
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+  artifacts  Artifact[]
+
+  @@unique([runId, clientId])
+  @@index([clientId])
+  @@map("operation_job")
+}
+
+/// A file produced by a job (e.g. a downloaded comprobantes export).
+model Artifact {
+  id        String       @id @default(uuid(7))
+  jobId     String
+  job       OperationJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  kind      String
+  /// Path relative to STORAGE_DIR.
+  path      String
+  fileName  String
+  mimeType  String
+  sizeBytes Int
+  createdAt DateTime     @default(now())
+
+  @@index([jobId])
+  @@map("artifact")
+}
