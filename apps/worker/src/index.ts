@@ -15,6 +15,7 @@ const log = (message: string): void => {
 };
 
 const abort = new AbortController();
+const inFlight = new Set<Promise<void>>();
 const boss = new PgBoss(env.DATABASE_URL);
 boss.on("error", (error) => log(`pg-boss error: ${error.message}`));
 
@@ -25,7 +26,16 @@ await boss.createQueue(OPERATION_JOB_QUEUE, {
   retryBackoff: true,
   expireInSeconds: 900,
 });
-const browser = await chromium.launch({ headless: env.HEADLESS });
+let browser = await chromium.launch({ headless: env.HEADLESS });
+
+/** Relaunches Chromium if it crashed, so one crash does not fail every later job. */
+async function getBrowser() {
+  if (!browser.isConnected()) {
+    log("browser disconnected, relaunching");
+    browser = await chromium.launch({ headless: env.HEADLESS });
+  }
+  return browser;
+}
 
 await boss.work(
   OPERATION_JOB_QUEUE,
@@ -33,7 +43,18 @@ await boss.work(
   async (jobs) => {
     for (const queued of jobs) {
       const { jobId } = operationJobMessageSchema.parse(queued.data);
-      await runJob(jobId, { browser, storageDir: env.STORAGE_DIR, signal: abort.signal, log });
+      const running = runJob(jobId, {
+        getBrowser,
+        storageDir: env.STORAGE_DIR,
+        signal: abort.signal,
+        log,
+      });
+      inFlight.add(running);
+      try {
+        await running;
+      } finally {
+        inFlight.delete(running);
+      }
     }
   },
 );
@@ -44,10 +65,17 @@ async function shutdown(signal: string): Promise<void> {
   if (stopping) return;
   stopping = true;
   log(`${signal} received, shutting down`);
-  abort.abort();
+  // Let in-flight jobs finish first; only then abort what is still running,
+  // which run-job requeues (QUEUED) instead of failing.
   await boss
     .stop({ graceful: true, timeout: 20_000 })
     .catch((e: unknown) => log(`stop: ${String(e)}`));
+  abort.abort();
+  // Give aborted jobs a moment to persist their QUEUED state before exiting.
+  await Promise.race([
+    Promise.allSettled(inFlight),
+    new Promise((resolve) => setTimeout(resolve, 5_000)),
+  ]);
   await browser.close().catch(() => undefined);
   process.exit(0);
 }

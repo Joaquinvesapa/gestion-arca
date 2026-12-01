@@ -40,6 +40,14 @@ describe("encryptSecret / decryptSecret", () => {
     ).toThrow(CryptoError);
   });
 
+  it("rejects a truncated auth tag", () => {
+    const [v, iv, tag = "", ct] = encryptSecret("s", key, aad).split(".");
+    const short = Buffer.from(tag, "base64url").subarray(0, 12).toString("base64url");
+    expect(() => decryptSecret([v, iv, short, ct].join("."), key, aad)).toThrow(
+      "Malformed payload",
+    );
+  });
+
   it("rejects unknown payload formats", () => {
     expect(() => decryptSecret("v2.a.b.c", key, aad)).toThrow("Unsupported payload format");
     expect(() => decryptSecret("garbage", key, aad)).toThrow("Unsupported payload format");
@@ -53,6 +61,7 @@ describe("parseKey", () => {
 
   it("rejects a missing or wrong-size key", () => {
     expect(() => parseKey(undefined)).toThrow("Encryption key is not set");
+    expect(() => parseKey("CHANGE_ME")).toThrow("must be 32 bytes");
     expect(() => parseKey(randomBytes(16).toString("base64"))).toThrow("must be 32 bytes");
   });
 });

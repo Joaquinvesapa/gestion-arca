@@ -8,13 +8,14 @@ import {
 } from "@gestion-arca/arca";
 import { credentialsKeyFromEnv, decryptSecret } from "@gestion-arca/crypto";
 import { prisma, type Prisma } from "@gestion-arca/db";
-import type { Browser } from "playwright";
+import type { Browser, BrowserContext } from "playwright";
 
 import { computeRunStatus, isRunFinished } from "./run-status.ts";
 import { createArtifactSaver } from "./storage.ts";
 
 export interface RunJobDeps {
-  browser: Browser;
+  /** Returns a connected browser, relaunching it if it crashed. */
+  getBrowser: () => Promise<Browser>;
   storageDir: string;
   signal: AbortSignal;
   log: (message: string) => void;
@@ -52,7 +53,8 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
     deps.log(`job ${jobId} not found, skipping`);
     return;
   }
-  if (job.status === "SUCCEEDED" || job.status === "CANCELLED") return;
+  // Final states are never re-run, even if pg-boss redelivers the message.
+  if (job.status === "SUCCEEDED" || job.status === "FAILED" || job.status === "CANCELLED") return;
 
   const { run, client } = job;
   const { attempts } = await prisma.operationJob.update({
@@ -65,9 +67,10 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
     data: { status: "RUNNING", startedAt: run.startedAt ?? new Date(), finishedAt: null },
   });
 
-  let retryableError: ArcaError | undefined;
-  const context = await deps.browser.newContext();
+  let retryableError: Error | undefined;
+  let context: BrowserContext | undefined;
   try {
+    context = await (await deps.getBrowser()).newContext();
     const operation = getOperation(run.operationType);
     const parsed = operation.paramsSchema.safeParse(run.params);
     if (!parsed.success)
@@ -119,14 +122,23 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
     const arcaError = error instanceof ArcaError ? error : undefined;
     // A retryable failure with attempts left goes back to QUEUED, so the run
     // keeps reading RUNNING until pg-boss retries it; only the last attempt fails.
-    const willRetry = arcaError?.retryable === true && attempts < OPERATION_JOB_MAX_ATTEMPTS;
+    // A shutdown interruption is not the job's fault: requeue it so pg-boss
+    // runs it again after the worker restarts.
+    const interrupted = deps.signal.aborted;
+    const willRetry =
+      interrupted || (arcaError?.retryable === true && attempts < OPERATION_JOB_MAX_ATTEMPTS);
     deps.log(
-      `job ${job.id} failed: ${arcaError?.code ?? "INTERNAL"}${willRetry ? " (will retry)" : ""}`,
+      `job ${job.id} ${interrupted ? "interrupted" : `failed: ${arcaError?.code ?? "INTERNAL"}`}${willRetry ? " (will retry)" : ""}`,
     );
     await prisma.operationJob.update({
       where: { id: job.id },
       data: willRetry
-        ? { status: "QUEUED", error: userMessage(error) }
+        ? {
+            status: "QUEUED",
+            error: interrupted
+              ? "Interrumpido por un reinicio, se va a reintentar"
+              : userMessage(error),
+          }
         : { status: "FAILED", error: userMessage(error), finishedAt: new Date() },
     });
     if (arcaError?.code === "INVALID_CREDENTIALS" && client.credential) {
@@ -135,9 +147,9 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
         data: { lastLoginOk: false, lastLoginAt: new Date() },
       });
     }
-    if (willRetry) retryableError = arcaError;
+    if (willRetry) retryableError = arcaError ?? new Error("Job interrupted by shutdown");
   } finally {
-    await context.close().catch(() => undefined);
+    await context?.close().catch(() => undefined);
     await refreshRunStatus(run.id);
   }
   if (retryableError) throw retryableError;

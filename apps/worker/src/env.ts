@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
+import { parseKey } from "@gestion-arca/crypto";
 import { z } from "zod";
 
 const ROOT_ENV = resolve(import.meta.dirname, "../../../.env");
@@ -12,7 +13,17 @@ const booleanString = z
 
 const envSchema = z.object({
   DATABASE_URL: z.string().min(1),
-  CREDENTIALS_ENCRYPTION_KEY: z.string().min(1),
+  CREDENTIALS_ENCRYPTION_KEY: z.string().refine(
+    (value) => {
+      try {
+        parseKey(value);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    { message: "must be 32 random bytes encoded as base64 (openssl rand -base64 32)" },
+  ),
   STORAGE_DIR: z.string().min(1).default("./storage"),
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(32).default(2),
   HEADLESS: booleanString.default(true),
