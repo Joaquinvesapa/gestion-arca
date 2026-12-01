@@ -21,7 +21,7 @@ Plan approved by the user on 2026-11-30.
 - T5 [S1,S3,S6] packages/arca + apps/worker skeleton (pg-boss, Playwright) — worker mx43xrzc-1-bkff + parent fix — commit: 066ce8b ✅
 - T6 [S4] Production Docker (Dockerfiles, compose.prod, Caddy, backups) — worker mx43y8v3-2-dlye — commit: b18ecb8 ✅
 - T7 [S6] Docs (README, PRD, deploy) + Engram memories — inline — commit: this docs commit ✅
-- T8 [S3,S4] Independent verification (Risk: item 2 credentials, item 5 delivery/deps) — gentle-ai-verify — commit: n/a
+- T8 [S3,S4] Independent verification (Risk: item 2 credentials, item 5 delivery/deps) — gentle-ai-verify mx44hj8x-3-8kkh + re-verify mx44slvb-4-wpm7 — fixes: f749a7d, d344b6a, 0752488, 95337a1 ✅
 
 ## Log
 
@@ -30,3 +30,4 @@ Plan approved by the user on 2026-11-30.
 - L3 (user) "Si te parece bien por ahora vamos con esto, confirmo y vamos a darle con este init"
 - L4 (evidence 2026-11-30) next 16.4.6, typescript 7.0.2, tailwindcss 4.3.5, oxlint 1.96.0, oxfmt 0.81.0, prisma 7.10.1 (npm `latest` tag points to 8.0.0-rc, pinned stable 7.10.1), better-auth 1.7.29, pg-boss 12.40.0, playwright 1.65.1, vitest 5.1.2, zod 4.6.7, turbo 2.11.13, Node 26.14.0 LTS.
 - L5 (evidence) Gentle safety policy blocks writing `.env*` files: the env template is `env.example` (user copies it to `.env`). Host port 5432 was taken by another local project; dev DB defaults to host port 5433 (`DB_PORT` override). Dropped `exactOptionalPropertyTypes` (incompatible with shadcn-generated code). shadcn CLI resolved the utils alias to the npm package `cn`; removed it and pointed imports to `@gestion-arca/ui/lib/utils`.
+- L6 (verification) Verdict S1, S2, S3, S4, S5 met; S6 met (Engram memories saved by the parent under project gestion-arca: ids 11285-11289). Blocker B1 (restore over live DB failed with pg-boss partitions) fixed by restoring into `<db>_restore` then swap; M1 nested env files in Docker context, M2 shutdown failing in-flight jobs, M3 jobs stuck RUNNING on browser crash, M4 placeholder secrets accepted: all fixed and re-verified. Follow-ups (advisory, not done): restore.sh DROP+RENAME are two statements and a step-2 failure leaves app/worker stopped; a browser crash at newContext fails the job permanently instead of retrying; same-name artifacts in one job overwrite each other; floating Docker base tags (node:26-slim, postgres:18-alpine, caddy:2); Prisma 7.10.1 does not officially list Node 26.
