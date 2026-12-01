@@ -1,0 +1,124 @@
+# Production stack (DonWeb Cloud Server / any VPS with Docker Compose).
+# Run from the repo root:
+#   cp docker/prod.env.example docker/prod.env   # then edit it
+#   docker compose -f docker/compose.prod.yml --env-file docker/prod.env up -d --build
+# Variables come from --env-file (compose interpolation); see docs/deploy.md.
+name: gestion-arca
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    # No `ports:` on purpose: reachable only from the internal compose network.
+    expose:
+      - "5432"
+    volumes:
+      # Postgres 18+ images keep PGDATA under /var/lib/postgresql/<major>/docker.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks: [internal]
+
+  # One-shot: applies pending Prisma migrations, then exits 0.
+  migrate:
+    build:
+      context: ..
+      dockerfile: docker/worker.Dockerfile
+      target: migrate
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    networks: [internal]
+
+  app:
+    build:
+      context: ..
+      dockerfile: docker/app.Dockerfile
+      args:
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL}
+        NEXT_PUBLIC_LANDING_URL: ${NEXT_PUBLIC_LANDING_URL}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL}
+      CREDENTIALS_ENCRYPTION_KEY: ${CREDENTIALS_ENCRYPTION_KEY}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL}
+      NEXT_PUBLIC_LANDING_URL: ${NEXT_PUBLIC_LANDING_URL}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    expose:
+      - "3001"
+    networks: [internal]
+
+  landing:
+    build:
+      context: ..
+      dockerfile: docker/landing.Dockerfile
+      args:
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL}
+        NEXT_PUBLIC_LANDING_URL: ${NEXT_PUBLIC_LANDING_URL}
+    restart: unless-stopped
+    expose:
+      - "3000"
+    networks: [internal]
+
+  worker:
+    build:
+      context: ..
+      dockerfile: docker/worker.Dockerfile
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      CREDENTIALS_ENCRYPTION_KEY: ${CREDENTIALS_ENCRYPTION_KEY}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
+      STORAGE_DIR: /data/storage
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - worker_storage:/data/storage
+    # Chromium needs more than Docker's 64 MB default /dev/shm.
+    shm_size: "1gb"
+    init: true
+    networks: [internal]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      DOMAIN_APP: ${DOMAIN_APP}
+      DOMAIN_LANDING: ${DOMAIN_LANDING}
+      ACME_EMAIL: ${ACME_EMAIL}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+      - landing
+    networks: [internal]
+
+networks:
+  internal:
+
+volumes:
+  pgdata:
+  worker_storage:
+  caddy_data:
+  caddy_config:
