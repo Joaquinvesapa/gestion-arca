@@ -1,7 +1,13 @@
 "use client";
 
 import { Button } from "@gestion-arca/ui/components/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@gestion-arca/ui/components/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@gestion-arca/ui/components/card";
 import { Input } from "@gestion-arca/ui/components/input";
 import { Label } from "@gestion-arca/ui/components/label";
 import { useRouter } from "next/navigation";
@@ -44,38 +50,50 @@ export function LoginForm() {
   }
 
   return (
-    <Card className="w-full max-w-sm">
-      <CardHeader>
-        <CardTitle>Ingresar</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="username">Usuario</Label>
-            <Input
-              id="username"
-              name="username"
-              autoComplete="username"
-              autoCapitalize="none"
-              spellCheck={false}
-              required
-            />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="password">Contraseña</Label>
-            <Input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-            />
-          </div>
-          <Button type="submit" disabled={pending}>
-            Ingresar
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+    <div className="flex w-full max-w-sm flex-col gap-8">
+      <div className="flex items-center gap-3">
+        <span
+          aria-hidden="true"
+          className="grid size-9 place-items-center rounded-xl bg-sidebar-primary font-serif text-lg text-sidebar-primary-foreground italic"
+        >
+          g
+        </span>
+        <span className="font-serif text-xl font-semibold">gestión arca</span>
+      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-2xl">Ingresar</CardTitle>
+          <CardDescription>Accedé con tu usuario del estudio.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="username">Usuario</Label>
+              <Input
+                id="username"
+                name="username"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                required
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="password">Contraseña</Label>
+              <Input
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                required
+              />
+            </div>
+            <Button type="submit" disabled={pending}>
+              Ingresar
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
   );
 }
