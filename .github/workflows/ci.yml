@@ -24,7 +24,8 @@ jobs:
   receipt:
     name: receipt
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Release PRs may wait up to 10 minutes for development's run (ci-receipt.mjs).
+    timeout-minutes: 15
     permissions:
       contents: read
       actions: read

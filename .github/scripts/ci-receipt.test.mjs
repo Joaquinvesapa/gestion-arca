@@ -180,7 +180,7 @@ describe("findReceipt", () => {
     });
     assert.deepEqual(api.calls[0], [
       "successfulRuns",
-      { event: "push", headSha: HEAD_SHA, branch: "development" },
+      { event: "push", headSha: HEAD_SHA, branch: "development", waitForPending: true },
     ]);
   });
 
@@ -262,3 +262,113 @@ describe("buildReceipt", () => {
     );
   });
 });
+
+describe("regressions from the independent verification", () => {
+  const pushExpected = { context: pushContext, tree: TREE };
+
+  /** @param {unknown} receipt */
+  async function verifyPush(receipt) {
+    return findReceipt({ ...pushExpected, api: fakeApi({ receipts: { 100: receipt } }) });
+  }
+
+  it("rejects a receipt from another PR with the same tree", async () => {
+    assert.equal((await verifyPush(prReceipt({ pr: 8 }))).verified, false);
+  });
+
+  it("rejects a push receipt on the push path", async () => {
+    assert.equal((await verifyPush(prReceipt({ event: "push" }))).verified, false);
+  });
+
+  it("rejects a receipt whose run id is not the run it came from", async () => {
+    assert.equal((await verifyPush(prReceipt({ runId: 101 }))).verified, false);
+  });
+
+  it("rejects receipts with an unknown format", async () => {
+    for (const receipt of [prReceipt({ version: "1" }), [prReceipt()], "receipt", 1]) {
+      // oxlint-disable-next-line no-await-in-loop
+      assert.equal((await verifyPush(receipt)).verified, false, JSON.stringify(receipt));
+    }
+  });
+
+  it("reports every stale receipt when none matches", async () => {
+    const api = fakeApi({
+      runs: [{ id: 101 }, { id: 100 }],
+      receipts: {
+        101: prReceipt({ runId: 101, tree: OTHER_TREE }),
+        100: prReceipt({ tree: OTHER_TREE }),
+      },
+    });
+    const result = await findReceipt({ ...pushExpected, api });
+    assert.equal(result.verified, false);
+    assert.equal(result.reasons.length, 2);
+  });
+
+  it("reads at most five runs", async () => {
+    const runs = [1, 2, 3, 4, 5, 6].map((id) => ({ id }));
+    const api = fakeApi({ runs, receipts: { 6: prReceipt({ runId: 6 }) } });
+    const result = await findReceipt({ ...pushExpected, api });
+    assert.equal(result.verified, false);
+    assert.equal(api.calls.filter(([name]) => name === "readReceipt").length, 5);
+  });
+
+  it("falls back to the full CI when any lookup throws", async () => {
+    for (const method of ["mergedPullRequest", "successfulRuns", "readReceipt"]) {
+      const api = fakeApi({ receipts: { 100: prReceipt() } });
+      api[method] = async () => {
+        throw new Error("boom");
+      };
+      // oxlint-disable-next-line no-await-in-loop
+      const result = await findReceipt({ ...pushExpected, api });
+      assert.deepEqual(result, notVerifiedResult(["No se pudo buscar el recibo: boom"]), method);
+    }
+  });
+
+  it("accepts a development receipt that was itself carried over", async () => {
+    const receipt = developmentReceipt({ verifiedBy: "receipt", sourceRunId: 50 });
+    const api = fakeApi({ receipts: { 100: receipt } });
+    assert.equal((await findReceipt({ context: releaseContext, tree: TREE, api })).verified, true);
+  });
+
+  it("rejects a release when main diverged (different tree)", async () => {
+    const api = fakeApi({ receipts: { 100: developmentReceipt({ tree: OTHER_TREE }) } });
+    assert.equal((await findReceipt({ context: releaseContext, tree: TREE, api })).verified, false);
+  });
+
+  it("rejects a pull_request receipt or another commit on the release path", async () => {
+    for (const receipt of [prReceipt(), developmentReceipt({ commit: OTHER_TREE })]) {
+      const api = fakeApi({ receipts: { 100: receipt } });
+      // oxlint-disable-next-line no-await-in-loop
+      const result = await findReceipt({ context: releaseContext, tree: TREE, api });
+      assert.equal(result.verified, false, JSON.stringify(receipt));
+    }
+  });
+
+  it("has no receipt source for other branches, forks, other events or missing PR data", () => {
+    const pr = releaseContext.pr;
+    for (const context of [
+      { ...releaseContext, pr: { ...pr, headRef: "feat/x" } },
+      { ...releaseContext, pr: { ...pr, headRepo: "fork/gestion-arca" } },
+      { ...releaseContext, event: "workflow_dispatch" },
+      { ...releaseContext, pr: null },
+    ]) {
+      assert.equal(receiptSource(context), null, JSON.stringify(context));
+    }
+  });
+
+  it("refuses uppercase, short or padded trees", () => {
+    const env = { GITHUB_EVENT_NAME: "push", GITHUB_SHA: MERGE_SHA, GITHUB_RUN_ID: "1" };
+    for (const tree of [TREE.toUpperCase(), TREE.slice(0, 39), ` ${TREE}`]) {
+      assert.throws(() => buildReceipt({ ...env, TREE: tree }), /TREE/, tree);
+    }
+  });
+});
+
+/** Receipt as development's push run for HEAD_SHA writes it. */
+function developmentReceipt(overrides = {}) {
+  return prReceipt({ event: "push", pr: null, headSha: null, commit: HEAD_SHA, ...overrides });
+}
+
+/** @param {string[]} reasons */
+function notVerifiedResult(reasons) {
+  return { verified: false, sourceRunId: null, reasons };
+}
