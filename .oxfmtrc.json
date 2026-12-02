@@ -9,5 +9,11 @@
     "stylesheet": "./packages/ui/src/styles/globals.css",
     "functions": ["cn", "cva", "clsx"]
   },
-  "ignorePatterns": ["pnpm-lock.yaml", "**/generated/**", "**/.next/**", "**/migrations/**"]
+  "ignorePatterns": [
+    "pnpm-lock.yaml",
+    "**/generated/**",
+    "**/.next/**",
+    "**/migrations/**",
+    "design/**"
+  ]
 }

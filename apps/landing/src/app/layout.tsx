@@ -1,11 +1,16 @@
+import { ThemeProvider } from "@gestion-arca/ui/components/theme-provider";
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { IBM_Plex_Mono, Inter, Source_Serif_4 } from "next/font/google";
 
 import "./globals.css";
 
-// Placeholder fonts: replace once the visual identity is defined.
-const fontSans = Geist({ variable: "--font-sans", subsets: ["latin"] });
-const fontMono = Geist_Mono({ variable: "--font-mono", subsets: ["latin"] });
+const fontSans = Inter({ variable: "--font-inter", subsets: ["latin"] });
+const fontSerif = Source_Serif_4({ variable: "--font-source-serif", subsets: ["latin"] });
+const fontMono = IBM_Plex_Mono({
+  variable: "--font-plex-mono",
+  subsets: ["latin"],
+  weight: ["400", "500"],
+});
 
 export const metadata: Metadata = {
   title: "gestion-arca — Automatizá ARCA para todos tus clientes",
@@ -14,8 +19,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es-AR">
-      <body className={`${fontSans.variable} ${fontMono.variable}`}>{children}</body>
+    <html lang="es-AR" suppressHydrationWarning>
+      <body className={`${fontSans.variable} ${fontSerif.variable} ${fontMono.variable}`}>
+        <ThemeProvider>{children}</ThemeProvider>
+      </body>
     </html>
   );
 }
