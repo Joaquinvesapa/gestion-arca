@@ -1,0 +1,8 @@
+name: spoof
+on: pull_request
+jobs:
+  pr-policy:
+    name: pr-policy
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo spoofed
