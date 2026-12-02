@@ -23,7 +23,7 @@ Plan approved by the user on 2026-12-02.
   | `--destructive`                                   | `#b3261e`                                         | `#ff9b8f`                                         |
   | `--destructive-foreground` (new)                  | `#fdfbff`                                         | `#16142b`                                         |
   | `--border`                                        | `#e2d9f2`                                         | `#322d57`                                         |
-  | `--input`                                         | `#c3b6e3`                                         | `#4a4478`                                         |
+  | `--input`                                         | `#8f84bb`                                         | `#6e66a3`                                         |
   | `--ring`                                          | `#5652d9`                                         | `#cdc1ff`                                         |
   | `--sidebar`                                       | `#e5d9f2`                                         | `#100e22`                                         |
   | `--sidebar-foreground`                            | `#241f4a`                                         | `#f5efff`                                         |
@@ -58,7 +58,7 @@ Plan approved by the user on 2026-12-02.
 - T2 [S1,S2,S3,S4,S6,S7] Tokens, fonts, theme provider, component variants; restyle `/login` and the landing. Route: worker. — commit: ea8d03b ✅
 - T3 [S5,S6,S7] Sidebar component, theme toggle, authenticated app shell and restyled panel `/`. Route: worker, after T2. — commit: e3cfe5d ✅
 - T4 [S8] Documentation. Route: worker, in parallel with T2. — commit: 5c5206f ✅
-- T5 [S1–S8] Independent verification (no automated test covers visual regressions). Route: gentle-ai-verify.
+- T5 [S1–S8] Independent verification (no automated test covers visual regressions). Route: gentle-ai-verify. — fixes: 714377f ✅
 
 ## Log
 
@@ -67,3 +67,5 @@ Plan approved by the user on 2026-12-02.
 - L3 Design source: `design/design-system-directions/` (artboards 01–07, chosen 07; 01–06 are alternatives). Exploration found no UI tests, no theme provider, fonts via `next/font/google`, `text-white` in destructive button/badge, and `--font-sans` self-reference in `globals.css`.
 - L4 T2: `pnpm fmt` reformatted the design artboards; reverted them and added `design/**` to `.oxfmtrc.json` ignorePatterns (generated design files, not source). Fixed font fallbacks in `design/system.md` to match `globals.css`. Slice note: commit 7577b37 is ~2.4k lines, almost all artboard HTML; code commits stay small.
 - L5 T3 done by worker; parent fixed `.sb-brand` using `var(--font-serif)` (not emitted with `@theme inline`) → `@apply font-serif`. Deviations from docs reported by the worker: disabled items show "Próximamente" stacked under the label; user block shows the username (no studio name in session); hover shadow and avatar use tokens; lucide icons re-exported from `sidebar.tsx`; dev-only React warning about the pre-paint inline script. Throwaway user `t3-throwaway` left in the dev DB.
+- L6 T5 verify (gentle-ai-verify): S1, S4, S6, S7, S9 pass; S2, S3, S8 partial; S5 fail. Defects: D1 blocker, hydration error #418 on every full load of `/` in production (server-only inline script in `sidebar.tsx`); D2 font variables on `<body>` so `<html>`/`<code>` fall back to system fonts; D3 `--input` below 3:1 (1.75 light); D4 badge icons stroke 2 vs docs "1.5 everywhere"; D5 docs user block text; D6 docs claim disabled items are announced as disabled and reduced motion stops spinners, neither implemented. `pnpm check` and both builds pass. Decision (parent): fix D3 by changing the token, not the doc — S1 `--input` becomes light `#8f84bb`, dark `#6e66a3` (WCAG 1.4.11 input boundary ≥3:1). Fixes delegated to a worker.
+- L7 D1–D6 fixed in 714377f. Parent also moved the sidebar storage key, breakpoint and init script to `packages/ui/src/lib/sidebar-state.ts` (no duplication). Re-check on a production build (port 3005): 0 console errors on full reload of `/` at default, 900px and dark; no flash (panel 72 at DOMContentLoaded when stored unpinned); hover 248 with content at 72; Tab and `[` work; disabled items exposed as `link "… Próximamente" [disabled]`; computed fonts html Inter, code IBM Plex Mono. `pnpm lint` 0 errors, `pnpm test` 5/5 tasks, both builds pass. Not observed in a browser: the spinner stopping under reduced motion (CSS only). Leftovers: dev user `t3-throwaway` and its sessions in the dev DB (no delete script).
