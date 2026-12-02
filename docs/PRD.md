@@ -91,7 +91,7 @@ repetitivo, lento y propenso a errores.
 - Operar en ARCA con la clave del contador y relaciones delegadas. Por ahora se usa la clave fiscal de cada cliente.
 - Cobro y suscripciones (pagos, planes, facturación del servicio).
 - Operaciones de ARCA distintas de "Descargar Mis Comprobantes". Se agregan de a una, cada una con su propio PRD o anexo.
-- Identidad visual definitiva (paleta, tipografías, marca) y nombre definitivo del producto.
+- Marca (logo) y nombre definitivo del producto. La paleta y las tipografías ya están definidas en [`docs/design-system.md`](design-system.md).
 - Recuperación de contraseña por email y verificación de email.
 - App mobile.
 

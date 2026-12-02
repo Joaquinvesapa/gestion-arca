@@ -1,26 +1,891 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sistema actual — placeholder shadcn neutral</title>
-<style>
-:root{font-family:system-ui,sans-serif;color:#1a1a1a;background:#fff}
-body{margin:0;padding:48px;width:1344px}
-h1{font-size:28px;margin:0 0 4px}h2{font-size:18px;margin:40px 0 12px}
-.note{color:#555;max-width:70ch}
-.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
-.dark{background:#252525;color:#eee;padding:16px;border-radius:12px}
-.sw{display:flex;flex-direction:column;gap:4px;font-size:12px}
-.sw span{height:48px;border-radius:8px;border:1px solid #8884}
-.sw small{color:inherit;opacity:.7}
-.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-button{font:inherit;padding:8px 16px;border-radius:8px;border:1px solid #e5e5e5;background:#fff;cursor:pointer}
-button.p{background:#343434;color:#fafafa;border-color:#343434}
-button:focus-visible,input:focus-visible{outline:3px solid #b5b5b5;outline-offset:2px}
-input{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid #e5e5e5}
-.badge{font-size:12px;padding:2px 8px;border-radius:6px;background:#f5f5f5;border:1px solid #e5e5e5}
-</style></head><body><main>
-<h1>Sistema actual (línea base)</h1>
-<p class="note">Valores de <code>packages/ui/src/styles/globals.css</code>. Son los <strong>placeholders</strong> de shadcn neutral: blanco/negro sin identidad. Las propuestas nuevas están en <code>design/design-system-directions/</code>.</p>
-<h2>Paleta clara (:root)</h2><div class="grid"><div class="sw"><span style="background:oklch(1 0 0)"></span><code>--background</code><small>oklch(1 0 0)</small></div><div class="sw"><span style="background:oklch(0.145 0 0)"></span><code>--foreground</code><small>oklch(0.145 0 0)</small></div><div class="sw"><span style="background:oklch(1 0 0)"></span><code>--card</code><small>oklch(1 0 0)</small></div><div class="sw"><span style="background:oklch(0.145 0 0)"></span><code>--card-foreground</code><small>oklch(0.145 0 0)</small></div><div class="sw"><span style="background:oklch(1 0 0)"></span><code>--popover</code><small>oklch(1 0 0)</small></div><div class="sw"><span style="background:oklch(0.145 0 0)"></span><code>--popover-foreground</code><small>oklch(0.145 0 0)</small></div><div class="sw"><span style="background:oklch(0.205 0 0)"></span><code>--primary</code><small>oklch(0.205 0 0)</small></div><div class="sw"><span style="background:oklch(0.985 0 0)"></span><code>--primary-foreground</code><small>oklch(0.985 0 0)</small></div><div class="sw"><span style="background:oklch(0.97 0 0)"></span><code>--secondary</code><small>oklch(0.97 0 0)</small></div><div class="sw"><span style="background:oklch(0.205 0 0)"></span><code>--secondary-foreground</code><small>oklch(0.205 0 0)</small></div><div class="sw"><span style="background:oklch(0.97 0 0)"></span><code>--muted</code><small>oklch(0.97 0 0)</small></div><div class="sw"><span style="background:oklch(0.556 0 0)"></span><code>--muted-foreground</code><small>oklch(0.556 0 0)</small></div><div class="sw"><span style="background:oklch(0.97 0 0)"></span><code>--accent</code><small>oklch(0.97 0 0)</small></div><div class="sw"><span style="background:oklch(0.205 0 0)"></span><code>--accent-foreground</code><small>oklch(0.205 0 0)</small></div><div class="sw"><span style="background:oklch(0.577 0.245 27.325)"></span><code>--destructive</code><small>oklch(0.577 0.245 27.325)</small></div><div class="sw"><span style="background:oklch(0.922 0 0)"></span><code>--border</code><small>oklch(0.922 0 0)</small></div><div class="sw"><span style="background:oklch(0.922 0 0)"></span><code>--input</code><small>oklch(0.922 0 0)</small></div><div class="sw"><span style="background:oklch(0.708 0 0)"></span><code>--ring</code><small>oklch(0.708 0 0)</small></div><div class="sw"><span style="background:oklch(0.646 0.222 41.116)"></span><code>--chart-1</code><small>oklch(0.646 0.222 41.116)</small></div><div class="sw"><span style="background:oklch(0.6 0.118 184.704)"></span><code>--chart-2</code><small>oklch(0.6 0.118 184.704)</small></div><div class="sw"><span style="background:oklch(0.398 0.07 227.392)"></span><code>--chart-3</code><small>oklch(0.398 0.07 227.392)</small></div><div class="sw"><span style="background:oklch(0.828 0.189 84.429)"></span><code>--chart-4</code><small>oklch(0.828 0.189 84.429)</small></div><div class="sw"><span style="background:oklch(0.769 0.188 70.08)"></span><code>--chart-5</code><small>oklch(0.769 0.188 70.08)</small></div><div class="sw"><span style="background:oklch(0.985 0 0)"></span><code>--sidebar</code><small>oklch(0.985 0 0)</small></div><div class="sw"><span style="background:oklch(0.145 0 0)"></span><code>--sidebar-foreground</code><small>oklch(0.145 0 0)</small></div><div class="sw"><span style="background:oklch(0.205 0 0)"></span><code>--sidebar-primary</code><small>oklch(0.205 0 0)</small></div><div class="sw"><span style="background:oklch(0.985 0 0)"></span><code>--sidebar-primary-foreground</code><small>oklch(0.985 0 0)</small></div><div class="sw"><span style="background:oklch(0.97 0 0)"></span><code>--sidebar-accent</code><small>oklch(0.97 0 0)</small></div><div class="sw"><span style="background:oklch(0.205 0 0)"></span><code>--sidebar-accent-foreground</code><small>oklch(0.205 0 0)</small></div><div class="sw"><span style="background:oklch(0.922 0 0)"></span><code>--sidebar-border</code><small>oklch(0.922 0 0)</small></div><div class="sw"><span style="background:oklch(0.708 0 0)"></span><code>--sidebar-ring</code><small>oklch(0.708 0 0)</small></div></div>
-<h2>Paleta oscura (.dark)</h2><div class="grid dark"><div class="sw"><span style="background:oklch(0.145 0 0)"></span><code>--background</code><small>oklch(0.145 0 0)</small></div><div class="sw"><span style="background:oklch(0.985 0 0)"></span><code>--foreground</code><small>oklch(0.985 0 0)</small></div><div class="sw"><span style="background:oklch(0.205 0 0)"></span><code>--card</code><small>oklch(0.205 0 0)</small></div><div class="sw"><span style="background:oklch(0.985 0 0)"></span><code>--card-foreground</code><small>oklch(0.985 0 0)</small></div><div class="sw"><span style="background:oklch(0.205 0 0)"></span><code>--popover</code><small>oklch(0.205 0 0)</small></div><div class="sw"><span style="background:oklch(0.985 0 0)"></span><code>--popover-foreground</code><small>oklch(0.985 0 0)</small></div><div class="sw"><span style="background:oklch(0.922 0 0)"></span><code>--primary</code><small>oklch(0.922 0 0)</small></div><div class="sw"><span style="background:oklch(0.205 0 0)"></span><code>--primary-foreground</code><small>oklch(0.205 0 0)</small></div><div class="sw"><span style="background:oklch(0.269 0 0)"></span><code>--secondary</code><small>oklch(0.269 0 0)</small></div><div class="sw"><span style="background:oklch(0.985 0 0)"></span><code>--secondary-foreground</code><small>oklch(0.985 0 0)</small></div><div class="sw"><span style="background:oklch(0.269 0 0)"></span><code>--muted</code><small>oklch(0.269 0 0)</small></div><div class="sw"><span style="background:oklch(0.708 0 0)"></span><code>--muted-foreground</code><small>oklch(0.708 0 0)</small></div><div class="sw"><span style="background:oklch(0.269 0 0)"></span><code>--accent</code><small>oklch(0.269 0 0)</small></div><div class="sw"><span style="background:oklch(0.985 0 0)"></span><code>--accent-foreground</code><small>oklch(0.985 0 0)</small></div><div class="sw"><span style="background:oklch(0.704 0.191 22.216)"></span><code>--destructive</code><small>oklch(0.704 0.191 22.216)</small></div><div class="sw"><span style="background:oklch(1 0 0 / 10%)"></span><code>--border</code><small>oklch(1 0 0 / 10%)</small></div><div class="sw"><span style="background:oklch(1 0 0 / 15%)"></span><code>--input</code><small>oklch(1 0 0 / 15%)</small></div><div class="sw"><span style="background:oklch(0.556 0 0)"></span><code>--ring</code><small>oklch(0.556 0 0)</small></div><div class="sw"><span style="background:oklch(0.488 0.243 264.376)"></span><code>--chart-1</code><small>oklch(0.488 0.243 264.376)</small></div><div class="sw"><span style="background:oklch(0.696 0.17 162.48)"></span><code>--chart-2</code><small>oklch(0.696 0.17 162.48)</small></div><div class="sw"><span style="background:oklch(0.769 0.188 70.08)"></span><code>--chart-3</code><small>oklch(0.769 0.188 70.08)</small></div><div class="sw"><span style="background:oklch(0.627 0.265 303.9)"></span><code>--chart-4</code><small>oklch(0.627 0.265 303.9)</small></div><div class="sw"><span style="background:oklch(0.645 0.246 16.439)"></span><code>--chart-5</code><small>oklch(0.645 0.246 16.439)</small></div><div class="sw"><span style="background:oklch(0.205 0 0)"></span><code>--sidebar</code><small>oklch(0.205 0 0)</small></div><div class="sw"><span style="background:oklch(0.985 0 0)"></span><code>--sidebar-foreground</code><small>oklch(0.985 0 0)</small></div><div class="sw"><span style="background:oklch(0.488 0.243 264.376)"></span><code>--sidebar-primary</code><small>oklch(0.488 0.243 264.376)</small></div><div class="sw"><span style="background:oklch(0.985 0 0)"></span><code>--sidebar-primary-foreground</code><small>oklch(0.985 0 0)</small></div><div class="sw"><span style="background:oklch(0.269 0 0)"></span><code>--sidebar-accent</code><small>oklch(0.269 0 0)</small></div><div class="sw"><span style="background:oklch(0.985 0 0)"></span><code>--sidebar-accent-foreground</code><small>oklch(0.985 0 0)</small></div><div class="sw"><span style="background:oklch(1 0 0 / 10%)"></span><code>--sidebar-border</code><small>oklch(1 0 0 / 10%)</small></div><div class="sw"><span style="background:oklch(0.556 0 0)"></span><code>--sidebar-ring</code><small>oklch(0.556 0 0)</small></div></div>
-<h2>Tipografía</h2><p style="font-size:24px;margin:0">Geist (placeholder) — Gestiones masivas en ARCA</p><p style="font-family:ui-monospace,monospace">Geist Mono — 30-71234567-8</p>
-<h2>Componentes</h2><div class="row"><button class="p">Lanzar gestión</button><button>Cancelar</button><label>CUIT <input value="30-71234567-8"></label><span class="badge">En cola</span></div>
-<p class="note">Radio base: 0.625rem (10px). Íconos: Lucide.</p>
-</main></body></html>
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Design system · gestion-arca</title>
+    <style>
+      :root {
+        --background: #f8f5ff;
+        --foreground: #241f4a;
+        --card: #fdfbff;
+        --popover: #fdfbff;
+        --card-foreground: #241f4a;
+        --popover-foreground: #241f4a;
+        --secondary: #f0eafb;
+        --muted: #f0eafb;
+        --secondary-foreground: #241f4a;
+        --muted-foreground: #5b547a;
+        --accent: #ece6ff;
+        --accent-foreground: #241f4a;
+        --border: #e2d9f2;
+        --primary: #5652d9;
+        --primary-foreground: #fdfbff;
+        --destructive: #b3261e;
+        --destructive-foreground: #fdfbff;
+        --input: #c3b6e3;
+        --ring: #5652d9;
+        --status-queued: #59537a;
+        --status-queued-bg: #ece7f6;
+        --status-running: #7a4f00;
+        --status-running-bg: #fbeac2;
+        --status-success: #357a54;
+        --status-success-bg: #e6f4ea;
+        --status-failed: #b3261e;
+        --status-failed-bg: #fbe0dc;
+        --sidebar: #e5d9f2;
+        --sidebar-foreground: #241f4a;
+        --sidebar-muted-foreground: #534b73;
+        --sidebar-primary: #4f4bd0;
+        --sidebar-primary-foreground: #e5d9f2;
+        --sidebar-accent: #cdc1ff;
+        --sidebar-accent-foreground: #241f4a;
+        --sidebar-hover: #dacdf0;
+        --sidebar-border: #241f4a1f;
+        --sidebar-ring: #4f4bd0;
+        --chart-1: #5652d9;
+        --chart-2: #a594f9;
+        --chart-3: #357a54;
+        --chart-4: #c98a1a;
+        --chart-5: #b3261e;
+      }
+      .dark {
+        --background: #16142b;
+        --foreground: #f5efff;
+        --card: #1e1b38;
+        --popover: #1e1b38;
+        --card-foreground: #f5efff;
+        --popover-foreground: #f5efff;
+        --secondary: #27234a;
+        --muted: #27234a;
+        --secondary-foreground: #f5efff;
+        --muted-foreground: #b9b1d9;
+        --accent: #2c2756;
+        --accent-foreground: #f5efff;
+        --border: #322d57;
+        --primary: #a594f9;
+        --primary-foreground: #16142b;
+        --destructive: #ff9b8f;
+        --destructive-foreground: #16142b;
+        --input: #4a4478;
+        --ring: #cdc1ff;
+        --status-queued: #c9c2e3;
+        --status-queued-bg: #27234a;
+        --status-running: #f2c56b;
+        --status-running-bg: #3a2f14;
+        --status-success: #7cbf98;
+        --status-success-bg: #1a3025;
+        --status-failed: #ff9b8f;
+        --status-failed-bg: #47221f;
+        --sidebar: #100e22;
+        --sidebar-foreground: #f5efff;
+        --sidebar-muted-foreground: #a59dc9;
+        --sidebar-primary: #a594f9;
+        --sidebar-primary-foreground: #100e22;
+        --sidebar-accent: #2c2756;
+        --sidebar-accent-foreground: #f5efff;
+        --sidebar-hover: #1e1b38;
+        --sidebar-border: #f5efff1a;
+        --sidebar-ring: #cdc1ff;
+        --chart-1: #a594f9;
+        --chart-2: #cdc1ff;
+        --chart-3: #7cbf98;
+        --chart-4: #f2c56b;
+        --chart-5: #ff9b8f;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        width: 1440px;
+        background: #f8f5ff;
+        color: #241f4a;
+        font:
+          15px/1.5 "Inter",
+          system-ui,
+          sans-serif;
+      }
+      code {
+        font:
+          12px "IBM Plex Mono",
+          ui-monospace,
+          monospace;
+      }
+      h1,
+      h2,
+      h3.serif {
+        font-family: "Source Serif 4", Charter, P052, Georgia, serif;
+      }
+      header {
+        padding: 40px 48px 8px;
+      }
+      h1 {
+        font-size: 40px;
+        margin: 0 0 4px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+      header p {
+        margin: 0;
+        color: #5b547a;
+        max-width: 760px;
+      }
+      .wrap {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0;
+        margin-top: 24px;
+      }
+      .mode {
+        padding: 32px 48px 40px;
+        background: var(--background);
+        color: var(--foreground);
+      }
+      .mode h2 {
+        font-family: "Source Serif 4", Charter, P052, Georgia, serif;
+        font-size: 28px;
+        margin: 0 0 8px;
+        font-weight: 600;
+      }
+      .mode h3 {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--muted-foreground);
+        margin: 26px 0 10px;
+        font-weight: 600;
+      }
+      .sw {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+      }
+      .sw li {
+        display: grid;
+        grid-template-columns: 36px 1fr;
+        grid-template-rows: auto auto auto;
+        column-gap: 10px;
+        padding: 8px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+      }
+      .chip {
+        grid-row: 1/4;
+        width: 36px;
+        height: 36px;
+        border-radius: 6px;
+        border: 1px solid var(--input);
+      }
+      .nm {
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .sw code {
+        color: var(--muted-foreground);
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: flex-start;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 10px 3px 8px;
+        border-radius: 999px;
+        font-size: 12.5px;
+        font-weight: 600;
+      }
+      .badge.queued {
+        color: var(--status-queued);
+        background: var(--status-queued-bg);
+      }
+      .badge.running {
+        color: var(--status-running);
+        background: var(--status-running-bg);
+      }
+      .badge.success {
+        color: var(--status-success);
+        background: var(--status-success-bg);
+      }
+      .badge.failed {
+        color: var(--status-failed);
+        background: var(--status-failed-bg);
+      }
+      .i {
+        width: 16px;
+        height: 16px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex: none;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .spin {
+          animation: spin 1.2s linear infinite;
+        }
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      .btn {
+        font:
+          600 14px "Inter",
+          system-ui,
+          sans-serif;
+        padding: 8px 16px;
+        border-radius: 6px;
+        border: 1px solid transparent;
+        cursor: pointer;
+      }
+      .btn.default {
+        background: var(--primary);
+        color: var(--primary-foreground);
+      }
+      .btn.secondary {
+        background: var(--secondary);
+        color: var(--secondary-foreground);
+        border-color: var(--border);
+      }
+      .btn.outline {
+        background: transparent;
+        color: var(--foreground);
+        border-color: var(--input);
+      }
+      .btn.ghost {
+        background: transparent;
+        color: var(--foreground);
+      }
+      .btn.link {
+        background: transparent;
+        color: var(--primary);
+        text-decoration: underline;
+        padding-left: 4px;
+        padding-right: 4px;
+      }
+      .btn.destructive {
+        background: var(--destructive);
+        color: var(--destructive-foreground);
+      }
+      .btn:focus-visible,
+      input:focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+      }
+      .fields label {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted-foreground);
+      }
+      input {
+        width: 210px;
+        font:
+          15px "IBM Plex Mono",
+          ui-monospace,
+          monospace;
+        padding: 8px 10px;
+        border: 1px solid var(--input);
+        border-radius: 6px;
+        background: var(--card);
+        color: var(--foreground);
+      }
+      input.focus {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+      }
+      input.invalid {
+        border-color: var(--destructive);
+      }
+      .err {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        color: var(--destructive);
+        font:
+          500 13px "Inter",
+          system-ui,
+          sans-serif;
+        text-transform: none;
+        letter-spacing: 0;
+      }
+      .side-demo {
+        gap: 20px;
+      }
+      .sb {
+        background: var(--sidebar);
+        color: var(--sidebar-foreground);
+        border: 1px solid var(--sidebar-border);
+        border-radius: 10px;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .sb.pinned {
+        width: 248px;
+      }
+      .sb.rail {
+        width: 72px;
+        align-items: center;
+      }
+      .sbh {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 8px;
+        width: 100%;
+      }
+      .rail .sbh {
+        justify-content: center;
+      }
+      .mark {
+        width: 28px;
+        height: 28px;
+        border-radius: 6px;
+        background: var(--sidebar-primary);
+        color: var(--sidebar-primary-foreground);
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+      }
+      .pn {
+        margin-left: auto;
+        color: var(--sidebar-muted-foreground);
+      }
+      .it {
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        font-size: 14px;
+        width: 100%;
+      }
+      .rail .it {
+        width: 44px;
+        justify-content: center;
+        padding: 8px;
+      }
+      .it.act {
+        background: var(--sidebar-accent);
+        color: var(--sidebar-accent-foreground);
+        font-weight: 600;
+      }
+      .it.dis {
+        color: var(--sidebar-muted-foreground);
+      }
+      .it em {
+        margin-left: auto;
+        font-size: 11px;
+        font-style: normal;
+      }
+      .sb small {
+        color: var(--sidebar-muted-foreground);
+        font-size: 12px;
+        margin-top: 6px;
+      }
+      .scale {
+        padding: 8px 48px 24px;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 24px;
+        background: #f8f5ff;
+      }
+      .scale > div {
+        background: #fdfbff;
+        border: 1px solid #e2d9f2;
+        border-radius: 10px;
+        padding: 20px;
+      }
+      .scale h3 {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #5b547a;
+        margin: 0 0 12px;
+      }
+      .d {
+        font:
+          600 40px/1.1 "Source Serif 4",
+          Charter,
+          P052,
+          Georgia,
+          serif;
+        margin: 0;
+      }
+      .h1 {
+        font:
+          600 28px/1.2 "Source Serif 4",
+          Charter,
+          P052,
+          Georgia,
+          serif;
+        margin: 8px 0;
+      }
+      .lb {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        font-weight: 600;
+        color: #5b547a;
+      }
+      .num {
+        font:
+          15px "IBM Plex Mono",
+          ui-monospace,
+          monospace;
+        font-variant-numeric: tabular-nums;
+      }
+      .rad {
+        display: flex;
+        gap: 16px;
+        align-items: center;
+      }
+      .rad span {
+        display: grid;
+        place-items: center;
+        width: 96px;
+        height: 64px;
+        border: 1px solid #c3b6e3;
+        background: #f0eafb;
+        font-size: 12px;
+        color: #241f4a;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Design system · gestion-arca</h1>
+      <p>
+        Dirección 07 «Lavanda y violeta». Valores de la spec S1; fuente de verdad:
+        <code>packages/ui/src/styles/globals.css</code>. Sin sombras, bordes finos, estado siempre
+        con ícono y texto.
+      </p>
+    </header>
+    <div class="scale">
+      <div>
+        <h3>Tipografía</h3>
+        <p class="d">Display 40</p>
+        <p class="h1">Título h1 28 · Source Serif 4</p>
+        <p>Cuerpo 15 · Inter, para toda la interfaz.</p>
+        <p class="lb">Etiqueta 12 mayúsculas</p>
+        <p class="num">CUIT 20-12345678-9 · $ 1.234.567,00</p>
+      </div>
+      <div>
+        <h3>Forma</h3>
+        <div class="rad">
+          <span style="border-radius: 6px">Controles 6px</span
+          ><span style="border-radius: 10px">Tarjetas 10px</span>
+        </div>
+        <p style="color: #5b547a; font-size: 13px">
+          Bordes finos <code>--border</code> en lugar de sombras. Íconos Lucide, trazo 1.5.
+        </p>
+      </div>
+      <div>
+        <h3>Paleta de origen</h3>
+        <p class="num">e5d9f2 · f5efff · cdc1ff · a594f9 · 7371fc</p>
+        <p style="color: #5b547a; font-size: 13px">
+          <code>#7371fc</code> es solo referencia: con texto blanco llega a 3.9:1. Las acciones usan
+          <code>#5652d9</code>.
+        </p>
+      </div>
+    </div>
+    <div class="wrap">
+      <section class="mode light" aria-labelledby="h-light">
+        <h2 id="h-light">Modo claro</h2>
+        <h3>Colores</h3>
+        <ul class="sw">
+          <li>
+            <span class="chip" style="background: var(--background)"></span
+            ><span class="nm">Fondo</span><code>--background</code><code>#f8f5ff</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--card)"></span><span class="nm">Tarjeta</span
+            ><code>--card</code><code>#fdfbff</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--secondary)"></span
+            ><span class="nm">Secundario</span><code>--secondary</code><code>#f0eafb</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--accent)"></span
+            ><span class="nm">Acento</span><code>--accent</code><code>#ece6ff</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--border)"></span><span class="nm">Borde</span
+            ><code>--border</code><code>#e2d9f2</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--input)"></span><span class="nm">Input</span
+            ><code>--input</code><code>#c3b6e3</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--foreground)"></span
+            ><span class="nm">Texto</span><code>--foreground</code><code>#241f4a</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--muted-foreground)"></span
+            ><span class="nm">Texto de apoyo</span><code>--muted-foreground</code
+            ><code>#5b547a</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--primary)"></span
+            ><span class="nm">Acción</span><code>--primary</code><code>#5652d9</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--ring)"></span><span class="nm">Foco</span
+            ><code>--ring</code><code>#5652d9</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--destructive)"></span
+            ><span class="nm">Destructivo</span><code>--destructive</code><code>#b3261e</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--sidebar)"></span
+            ><span class="nm">Barra</span><code>--sidebar</code><code>#e5d9f2</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--sidebar-primary)"></span
+            ><span class="nm">Marca barra</span><code>--sidebar-primary</code><code>#4f4bd0</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--sidebar-accent)"></span
+            ><span class="nm">Ítem activo</span><code>--sidebar-accent</code><code>#cdc1ff</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--chart-1)"></span
+            ><span class="nm">Gráfico 1</span><code>--chart-1</code><code>#5652d9</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--chart-2)"></span
+            ><span class="nm">Gráfico 2</span><code>--chart-2</code><code>#a594f9</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--chart-3)"></span
+            ><span class="nm">Gráfico 3</span><code>--chart-3</code><code>#357a54</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--chart-4)"></span
+            ><span class="nm">Gráfico 4</span><code>--chart-4</code><code>#c98a1a</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--chart-5)"></span
+            ><span class="nm">Gráfico 5</span><code>--chart-5</code><code>#b3261e</code>
+          </li>
+        </ul>
+        <h3>Estados</h3>
+        <div class="row">
+          <span class="badge queued"
+            ><svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M12 6v6l4 2" /></svg
+            >En cola</span
+          ><span class="badge running"
+            ><svg class="i spin" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-6.219-8.56" /></svg
+            >En curso</span
+          ><span class="badge success"
+            ><svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <path d="m9 12 2 2 4-4" /></svg
+            >Completado</span
+          ><span class="badge failed"
+            ><svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <path d="m15 9-6 6M9 9l6 6" /></svg
+            >Fallido</span
+          >
+        </div>
+        <h3>Botones</h3>
+        <div class="row">
+          <button class="btn default">Default</button
+          ><button class="btn secondary">Secondary</button
+          ><button class="btn outline">Outline</button><button class="btn ghost">Ghost</button
+          ><button class="btn link">Link</button
+          ><button class="btn destructive">Destructive</button>
+        </div>
+        <h3>Campos</h3>
+        <div class="row fields">
+          <label>Normal<input value="Estudio Pérez" aria-label="Normal" /></label>
+          <label>Foco<input class="focus" value="20-12345678-9" aria-label="Foco" /></label>
+          <label
+            >Inválido<input
+              class="invalid"
+              value="20-1234"
+              aria-invalid="true"
+              aria-describedby="e-light"
+            /><span id="e-light" class="err"
+              ><svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <path d="m15 9-6 6M9 9l6 6" /></svg
+              >CUIT incompleto</span
+            ></label
+          >
+        </div>
+        <h3>Barra lateral</h3>
+        <div class="row side-demo">
+          <div class="sb pinned">
+            <div class="sbh">
+              <span class="mark">A</span><b>Arca</b
+              ><span class="pn" title="Fijada"
+                ><svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
+                  /></svg
+              ></span>
+            </div>
+            <p class="it act">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                <rect width="7" height="9" x="3" y="3" rx="1" />
+                <rect width="7" height="5" x="14" y="3" rx="1" />
+                <rect width="7" height="9" x="14" y="12" rx="1" />
+                <rect width="7" height="5" x="3" y="16" rx="1" /></svg
+              ><span>Panel</span>
+            </p>
+            <p class="it dis">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" /></svg
+              ><span>Clientes</span><em>Próximamente</em>
+            </p>
+            <p class="it dis">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /></svg
+              ><span>Gestiones</span><em>Próximamente</em>
+            </p>
+            <small>Fijada · 248px</small>
+          </div>
+          <div class="sb rail">
+            <div class="sbh"><span class="mark">A</span></div>
+            <p class="it act" aria-label="Panel">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                <rect width="7" height="9" x="3" y="3" rx="1" />
+                <rect width="7" height="5" x="14" y="3" rx="1" />
+                <rect width="7" height="9" x="14" y="12" rx="1" />
+                <rect width="7" height="5" x="3" y="16" rx="1" />
+              </svg>
+            </p>
+            <p class="it dis" aria-label="Clientes">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+              </svg>
+            </p>
+            <p class="it dis" aria-label="Gestiones">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+              </svg>
+            </p>
+            <small>72px</small>
+          </div>
+        </div>
+      </section>
+      <section class="mode dark" aria-labelledby="h-dark">
+        <h2 id="h-dark">Modo oscuro</h2>
+        <h3>Colores</h3>
+        <ul class="sw">
+          <li>
+            <span class="chip" style="background: var(--background)"></span
+            ><span class="nm">Fondo</span><code>--background</code><code>#16142b</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--card)"></span><span class="nm">Tarjeta</span
+            ><code>--card</code><code>#1e1b38</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--secondary)"></span
+            ><span class="nm">Secundario</span><code>--secondary</code><code>#27234a</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--accent)"></span
+            ><span class="nm">Acento</span><code>--accent</code><code>#2c2756</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--border)"></span><span class="nm">Borde</span
+            ><code>--border</code><code>#322d57</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--input)"></span><span class="nm">Input</span
+            ><code>--input</code><code>#4a4478</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--foreground)"></span
+            ><span class="nm">Texto</span><code>--foreground</code><code>#f5efff</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--muted-foreground)"></span
+            ><span class="nm">Texto de apoyo</span><code>--muted-foreground</code
+            ><code>#b9b1d9</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--primary)"></span
+            ><span class="nm">Acción</span><code>--primary</code><code>#a594f9</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--ring)"></span><span class="nm">Foco</span
+            ><code>--ring</code><code>#cdc1ff</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--destructive)"></span
+            ><span class="nm">Destructivo</span><code>--destructive</code><code>#ff9b8f</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--sidebar)"></span
+            ><span class="nm">Barra</span><code>--sidebar</code><code>#100e22</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--sidebar-primary)"></span
+            ><span class="nm">Marca barra</span><code>--sidebar-primary</code><code>#a594f9</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--sidebar-accent)"></span
+            ><span class="nm">Ítem activo</span><code>--sidebar-accent</code><code>#2c2756</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--chart-1)"></span
+            ><span class="nm">Gráfico 1</span><code>--chart-1</code><code>#a594f9</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--chart-2)"></span
+            ><span class="nm">Gráfico 2</span><code>--chart-2</code><code>#cdc1ff</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--chart-3)"></span
+            ><span class="nm">Gráfico 3</span><code>--chart-3</code><code>#7cbf98</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--chart-4)"></span
+            ><span class="nm">Gráfico 4</span><code>--chart-4</code><code>#f2c56b</code>
+          </li>
+          <li>
+            <span class="chip" style="background: var(--chart-5)"></span
+            ><span class="nm">Gráfico 5</span><code>--chart-5</code><code>#ff9b8f</code>
+          </li>
+        </ul>
+        <h3>Estados</h3>
+        <div class="row">
+          <span class="badge queued"
+            ><svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M12 6v6l4 2" /></svg
+            >En cola</span
+          ><span class="badge running"
+            ><svg class="i spin" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-6.219-8.56" /></svg
+            >En curso</span
+          ><span class="badge success"
+            ><svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <path d="m9 12 2 2 4-4" /></svg
+            >Completado</span
+          ><span class="badge failed"
+            ><svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <path d="m15 9-6 6M9 9l6 6" /></svg
+            >Fallido</span
+          >
+        </div>
+        <h3>Botones</h3>
+        <div class="row">
+          <button class="btn default">Default</button
+          ><button class="btn secondary">Secondary</button
+          ><button class="btn outline">Outline</button><button class="btn ghost">Ghost</button
+          ><button class="btn link">Link</button
+          ><button class="btn destructive">Destructive</button>
+        </div>
+        <h3>Campos</h3>
+        <div class="row fields">
+          <label>Normal<input value="Estudio Pérez" aria-label="Normal" /></label>
+          <label>Foco<input class="focus" value="20-12345678-9" aria-label="Foco" /></label>
+          <label
+            >Inválido<input
+              class="invalid"
+              value="20-1234"
+              aria-invalid="true"
+              aria-describedby="e-dark"
+            /><span id="e-dark" class="err"
+              ><svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <path d="m15 9-6 6M9 9l6 6" /></svg
+              >CUIT incompleto</span
+            ></label
+          >
+        </div>
+        <h3>Barra lateral</h3>
+        <div class="row side-demo">
+          <div class="sb pinned">
+            <div class="sbh">
+              <span class="mark">A</span><b>Arca</b
+              ><span class="pn" title="Fijada"
+                ><svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
+                  /></svg
+              ></span>
+            </div>
+            <p class="it act">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                <rect width="7" height="9" x="3" y="3" rx="1" />
+                <rect width="7" height="5" x="14" y="3" rx="1" />
+                <rect width="7" height="9" x="14" y="12" rx="1" />
+                <rect width="7" height="5" x="3" y="16" rx="1" /></svg
+              ><span>Panel</span>
+            </p>
+            <p class="it dis">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" /></svg
+              ><span>Clientes</span><em>Próximamente</em>
+            </p>
+            <p class="it dis">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /></svg
+              ><span>Gestiones</span><em>Próximamente</em>
+            </p>
+            <small>Fijada · 248px</small>
+          </div>
+          <div class="sb rail">
+            <div class="sbh"><span class="mark">A</span></div>
+            <p class="it act" aria-label="Panel">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                <rect width="7" height="9" x="3" y="3" rx="1" />
+                <rect width="7" height="5" x="14" y="3" rx="1" />
+                <rect width="7" height="9" x="14" y="12" rx="1" />
+                <rect width="7" height="5" x="3" y="16" rx="1" />
+              </svg>
+            </p>
+            <p class="it dis" aria-label="Clientes">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+              </svg>
+            </p>
+            <p class="it dis" aria-label="Gestiones">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+              </svg>
+            </p>
+            <small>72px</small>
+          </div>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>

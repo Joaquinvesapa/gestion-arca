@@ -7,41 +7,42 @@ Plan approved by the user on 2026-12-02.
 
 - S1 Palette. User: "voy a elegir esta ultima verison, la 07". Tokens live only in `packages/ui/src/styles/globals.css`, mapped to shadcn variable names. Exact values:
 
-  | Token | Light | Dark |
-  | --- | --- | --- |
-  | `--background` | `#f8f5ff` | `#16142b` |
-  | `--foreground` | `#241f4a` | `#f5efff` |
-  | `--card` / `--popover` | `#fdfbff` | `#1e1b38` |
-  | `--card-foreground` / `--popover-foreground` | `#241f4a` | `#f5efff` |
-  | `--primary` | `#5652d9` | `#a594f9` |
-  | `--primary-foreground` | `#fdfbff` | `#16142b` |
-  | `--secondary` / `--muted` | `#f0eafb` | `#27234a` |
-  | `--secondary-foreground` | `#241f4a` | `#f5efff` |
-  | `--muted-foreground` | `#5b547a` | `#b9b1d9` |
-  | `--accent` | `#ece6ff` | `#2c2756` |
-  | `--accent-foreground` | `#241f4a` | `#f5efff` |
-  | `--destructive` | `#b3261e` | `#ff9b8f` |
-  | `--destructive-foreground` (new) | `#fdfbff` | `#16142b` |
-  | `--border` | `#e2d9f2` | `#322d57` |
-  | `--input` | `#c3b6e3` | `#4a4478` |
-  | `--ring` | `#5652d9` | `#cdc1ff` |
-  | `--sidebar` | `#e5d9f2` | `#100e22` |
-  | `--sidebar-foreground` | `#241f4a` | `#f5efff` |
-  | `--sidebar-muted-foreground` (new) | `#534b73` | `#a59dc9` |
-  | `--sidebar-primary` (active mark, logo, badge bg) | `#4f4bd0` | `#a594f9` |
-  | `--sidebar-primary-foreground` | `#e5d9f2` | `#100e22` |
-  | `--sidebar-accent` (active item) | `#cdc1ff` | `#2c2756` |
-  | `--sidebar-accent-foreground` | `#241f4a` | `#f5efff` |
-  | `--sidebar-hover` (new) | `#dacdf0` | `#1e1b38` |
-  | `--sidebar-border` | `#241f4a1f` | `#f5efff1a` |
-  | `--sidebar-ring` | `#4f4bd0` | `#cdc1ff` |
-  | `--status-queued` / `--status-queued-bg` (new) | `#59537a` / `#ece7f6` | `#c9c2e3` / `#27234a` |
-  | `--status-running` / `--status-running-bg` (new) | `#7a4f00` / `#fbeac2` | `#f2c56b` / `#3a2f14` |
-  | `--status-success` / `--status-success-bg` (new) | `#357a54` / `#e6f4ea` | `#7cbf98` / `#1a3025` |
-  | `--status-failed` / `--status-failed-bg` (new) | `#b3261e` / `#fbe0dc` | `#ff9b8f` / `#47221f` |
-  | `--chart-1..5` | `#5652d9` `#a594f9` `#357a54` `#c98a1a` `#b3261e` | `#a594f9` `#cdc1ff` `#7cbf98` `#f2c56b` `#ff9b8f` |
+  | Token                                             | Light                                             | Dark                                              |
+  | ------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------- |
+  | `--background`                                    | `#f8f5ff`                                         | `#16142b`                                         |
+  | `--foreground`                                    | `#241f4a`                                         | `#f5efff`                                         |
+  | `--card` / `--popover`                            | `#fdfbff`                                         | `#1e1b38`                                         |
+  | `--card-foreground` / `--popover-foreground`      | `#241f4a`                                         | `#f5efff`                                         |
+  | `--primary`                                       | `#5652d9`                                         | `#a594f9`                                         |
+  | `--primary-foreground`                            | `#fdfbff`                                         | `#16142b`                                         |
+  | `--secondary` / `--muted`                         | `#f0eafb`                                         | `#27234a`                                         |
+  | `--secondary-foreground`                          | `#241f4a`                                         | `#f5efff`                                         |
+  | `--muted-foreground`                              | `#5b547a`                                         | `#b9b1d9`                                         |
+  | `--accent`                                        | `#ece6ff`                                         | `#2c2756`                                         |
+  | `--accent-foreground`                             | `#241f4a`                                         | `#f5efff`                                         |
+  | `--destructive`                                   | `#b3261e`                                         | `#ff9b8f`                                         |
+  | `--destructive-foreground` (new)                  | `#fdfbff`                                         | `#16142b`                                         |
+  | `--border`                                        | `#e2d9f2`                                         | `#322d57`                                         |
+  | `--input`                                         | `#c3b6e3`                                         | `#4a4478`                                         |
+  | `--ring`                                          | `#5652d9`                                         | `#cdc1ff`                                         |
+  | `--sidebar`                                       | `#e5d9f2`                                         | `#100e22`                                         |
+  | `--sidebar-foreground`                            | `#241f4a`                                         | `#f5efff`                                         |
+  | `--sidebar-muted-foreground` (new)                | `#534b73`                                         | `#a59dc9`                                         |
+  | `--sidebar-primary` (active mark, logo, badge bg) | `#4f4bd0`                                         | `#a594f9`                                         |
+  | `--sidebar-primary-foreground`                    | `#e5d9f2`                                         | `#100e22`                                         |
+  | `--sidebar-accent` (active item)                  | `#cdc1ff`                                         | `#2c2756`                                         |
+  | `--sidebar-accent-foreground`                     | `#241f4a`                                         | `#f5efff`                                         |
+  | `--sidebar-hover` (new)                           | `#dacdf0`                                         | `#1e1b38`                                         |
+  | `--sidebar-border`                                | `#241f4a1f`                                       | `#f5efff1a`                                       |
+  | `--sidebar-ring`                                  | `#4f4bd0`                                         | `#cdc1ff`                                         |
+  | `--status-queued` / `--status-queued-bg` (new)    | `#59537a` / `#ece7f6`                             | `#c9c2e3` / `#27234a`                             |
+  | `--status-running` / `--status-running-bg` (new)  | `#7a4f00` / `#fbeac2`                             | `#f2c56b` / `#3a2f14`                             |
+  | `--status-success` / `--status-success-bg` (new)  | `#357a54` / `#e6f4ea`                             | `#7cbf98` / `#1a3025`                             |
+  | `--status-failed` / `--status-failed-bg` (new)    | `#b3261e` / `#fbe0dc`                             | `#ff9b8f` / `#47221f`                             |
+  | `--chart-1..5`                                    | `#5652d9` `#a594f9` `#357a54` `#c98a1a` `#b3261e` | `#a594f9` `#cdc1ff` `#7cbf98` `#f2c56b` `#ff9b8f` |
 
   Source palette (coolors): `e5d9f2 f5efff cdc1ff a594f9 7371fc`. `#7371fc` is reference only: with white text it reaches 3.9:1, so actions use `#5652d9`. No pure white or pure black anywhere. New tokens get `@theme inline` color mappings (`bg-status-success`, `text-sidebar-muted-foreground`, etc.).
+
 - S2 Typography: Source Serif 4 for page titles and section headings (h1–h3, card titles); Inter for body and UI; IBM Plex Mono for CUIT, ids and amounts. Numbers in tables use tabular figures. Loaded with `next/font/google` in each app layout (no new dependencies). Fix the self-referencing `--font-sans: var(--font-sans)` in `@theme inline` by giving next/font distinct variable names (`--font-inter`, `--font-source-serif`, `--font-plex-mono`) and mapping `--font-sans`, `--font-serif`, `--font-mono` with system fallbacks.
 - S3 Shape and icons: `--radius: 0.375rem` (6px controls; derived `rounded-xl` ≈ 10px for cards and sidebar items). Thin borders instead of shadows (cards have no shadow). Icons: Lucide (already installed) with stroke width 1.5 globally. Status is never color-only: icon + text.
 - S4 Components (`packages/ui/src/components/`): Button keeps variants `default|destructive|outline|secondary|ghost|link`; destructive uses `--destructive` + `--destructive-foreground` (no hardcoded `text-white`). Badge keeps its variants and adds `queued|running|success|failed` using the status tokens, pill-shaped, sized for an icon + label. Card: no shadow, `CardTitle` in the serif font. Input: border `--input`, background `--card`, focus ring `--ring`, invalid state uses `--destructive`. Sonner toaster keeps working with the new tokens.
