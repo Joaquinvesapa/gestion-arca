@@ -30,7 +30,16 @@ RUN pnpm --filter @gestion-arca/db db:generate \
  && mkdir -p apps/app/public \
  && pnpm --filter @gestion-arca/app build
 
-# 3. Minimal runtime: standalone server + static assets, non-root.
+# 3. Operator CLI to create accountant accounts (there is no public sign-up).
+#    Not part of the running stack; used via the compose `tools` profile:
+#    docker compose ... run --rm user-create --username <usuario> [--name <nombre>]
+FROM build AS cli
+ENV NODE_ENV=production
+USER node
+WORKDIR /repo/apps/app
+ENTRYPOINT ["node", "--conditions=react-server", "src/scripts/create-user.ts"]
+
+# 4. Minimal runtime (default target): standalone server + static assets, non-root.
 FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3001 HOSTNAME=0.0.0.0
 WORKDIR /app

@@ -97,7 +97,9 @@ docker compose -f docker/compose.prod.yml --env-file docker/prod.env logs -f mig
 Verificar:
 
 - `https://<DOMAIN_LANDING>` muestra la landing.
-- `https://<DOMAIN_APP>/login` muestra el login. Crear la primera cuenta desde `/register`.
+- `https://<DOMAIN_APP>/login` muestra el login. No hay registro público: la
+  primera cuenta se crea con el servicio `user-create` (ver Operación) y después
+  se ingresa con ese usuario y contraseña.
 
 Para no repetir los flags:
 `alias dc='docker compose -f /opt/gestion-arca/docker/compose.prod.yml --env-file /opt/gestion-arca/docker/prod.env'`.
@@ -145,6 +147,7 @@ Si hay que conservarlos, se respaldan aparte.
 | Consola SQL            | `dc exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'` |
 | Dump puntual           | `docker/scripts/backup.sh`, y bajarlo con `scp`                       |
 | Reiniciar el worker    | `dc restart worker`                                                   |
+| Crear una cuenta       | `dc run --rm user-create --username <usuario> [--name "<nombre>"]`    |
 | Escalar el paralelismo | Subir `WORKER_CONCURRENCY` en `prod.env` y correr `dc up -d worker`   |
 
 ## Del local a producción, en resumen

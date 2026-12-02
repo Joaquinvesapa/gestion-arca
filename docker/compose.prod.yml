@@ -96,6 +96,28 @@ services:
     init: true
     networks: [internal]
 
+  # Operator CLI, never started by `up` (profile `tools`). Creates an account:
+  #   docker compose ... run --rm user-create --username estudio-perez --name "Estudio Pérez"
+  # It asks for the password twice without echo.
+  user-create:
+    profiles: [tools]
+    build:
+      context: ..
+      dockerfile: docker/app.Dockerfile
+      target: cli
+      args:
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL}
+        NEXT_PUBLIC_LANDING_URL: ${NEXT_PUBLIC_LANDING_URL}
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+    networks: [internal]
+
   caddy:
     image: caddy:2
     restart: unless-stopped
