@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dirección 04 · Cálido «Papel contable» con barra lateral</title>
+<style>
+/* Tokens — direction 01 palette + collapsible sidebar (rail style from 03). */
+:root{
+  --bg:#faf6ec; --surface:#fffdf7; --surface-2:#f3ecdc; --line:#e2d7bd; --line-strong:#cbbd9a;
+  --ink:#283618; --ink-2:#645c43; --primary:#a4511f; --primary-hover:#8c4319; --on-primary:#fffdf7;
+  --secondary:#606c38; --accent:#dda15e; --accent-soft:#f6e3c4; --focus:#bc6c25;
+  --q-fg:#5f5840; --q-bg:#eee6d2; --r-fg:#7a4f00; --r-bg:#fbeac2; --ok-fg:#36601f; --ok-bg:#e1ead0; --err-fg:#9c2419; --err-bg:#f7dbd3;
+  --rail:#283618; --rail-ink:#f3ecdc; --rail-ink-2:#b9b79a; --rail-hover:#34451f; --rail-active:#3e5126; --rail-mark:#dda15e; --rail-focus:#dda15e; --rail-line:#f3ecdc26;
+  --serif:"Source Serif 4","Newsreader",Charter,"Iowan Old Style",P052,C059,Georgia,serif;
+  --sans:"Inter","Adwaita Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono","iA Writer Mono S",ui-monospace,monospace;
+  --r:6px; --side-open:248px; --side-rail:72px;
+}
+[data-theme=dark]{
+  --bg:#1c1a14; --surface:#24211a; --surface-2:#2e2a20; --line:#3a3528; --line-strong:#544c39;
+  --ink:#f3ecdc; --ink-2:#bdb497; --primary:#e39463; --primary-hover:#eeaa80; --on-primary:#1c1a14;
+  --secondary:#a9b77a; --accent:#dda15e; --accent-soft:#3b2f1d; --focus:#e9b27a;
+  --q-fg:#cfc6a8; --q-bg:#34301f; --r-fg:#f2c56b; --r-bg:#3d3015; --ok-fg:#b6d08f; --ok-bg:#283418; --err-fg:#f4a497; --err-bg:#43201b;
+  --rail:#14120d; --rail-ink:#f3ecdc; --rail-ink-2:#a39b80; --rail-hover:#24211a; --rail-active:#2e2a20; --rail-mark:#e9b27a; --rail-focus:#e9b27a; --rail-line:#f3ecdc1a;
+}
+*{box-sizing:border-box}
+html{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5}
+body{margin:0;width:1440px}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:var(--mono);font-size:13px}
+h1,h2,h3{font-family:var(--serif);font-weight:600;letter-spacing:-.01em;margin:0}
+@media (prefers-reduced-motion:no-preference){.spin{animation:spin 1.2s linear infinite;transform-origin:center}}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---------- App shell + collapsible sidebar ---------- */
+.app{display:grid;grid-template-columns:var(--side-open) 1fr;height:900px}
+.app[data-pinned=false]{grid-template-columns:var(--side-rail) 1fr}
+.side{position:relative;z-index:5}
+.panel{position:absolute;inset:0 auto 0 0;width:var(--side-open);background:var(--rail);color:var(--rail-ink);display:flex;flex-direction:column;padding:16px 0;overflow:hidden;
+  transition:width .18s ease .25s,box-shadow .18s ease .25s}
+.app[data-pinned=false] .panel{width:var(--side-rail)}
+/* Unpinned: hover (after a short intent delay) or keyboard focus opens it OVER the content, without moving it. */
+.app[data-pinned=false] .side:hover .panel,
+.app[data-pinned=false] .side:has(:focus-visible) .panel{width:var(--side-open);box-shadow:12px 0 32px #0000002e;transition-delay:.12s}
+@media (prefers-reduced-motion:reduce){.panel{transition-duration:0s!important}}
+.side :focus-visible{outline-color:var(--rail-focus)}
+
+.s-head{display:flex;align-items:center;height:48px;padding:0 12px;margin-bottom:16px;gap:8px}
+.brand{display:flex;align-items:center;gap:12px;height:48px;padding:0 6px;color:var(--rail-ink);text-decoration:none;font-family:var(--serif);font-size:19px;font-weight:600;white-space:nowrap;flex:none;border-radius:10px}
+.stamp{width:36px;height:36px;border-radius:10px;background:var(--rail-mark);color:var(--rail);display:grid;place-items:center;font-size:18px;font-style:italic;flex:none}
+.pin{margin-left:auto;flex:none;width:36px;height:36px;border-radius:8px;display:grid;place-items:center;background:none;border:0;color:var(--rail-ink-2);cursor:pointer}
+.pin:hover{background:var(--rail-hover);color:var(--rail-ink)}
+.pin[aria-pressed=true] svg{fill:currentColor;fill-opacity:.35}
+.pin[aria-pressed=true]{color:var(--rail-mark)}
+
+.s-nav ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.s-group{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--rail-ink-2);font-weight:600;padding:20px 28px 6px;white-space:nowrap;height:44px}
+.item{position:relative;display:flex;align-items:center;gap:14px;height:44px;margin:0 12px;padding:0 14px;border-radius:10px;color:var(--rail-ink-2);text-decoration:none;white-space:nowrap;overflow:hidden;background:none;border:0;font:inherit;cursor:pointer;width:calc(100% - 24px);text-align:left}
+.item:hover{background:var(--rail-hover);color:var(--rail-ink)}
+.item[aria-current]{background:var(--rail-active);color:var(--rail-ink);font-weight:600}
+.item[aria-current] .i{color:var(--rail-mark)}
+.item[aria-current]::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--rail-mark)}
+.item .count{margin-left:auto;font-size:12px;color:var(--rail-ink-2);font-weight:500}
+.item .live{margin-left:auto;font-size:12px;font-weight:600;color:var(--rail);background:var(--rail-mark);padding:1px 8px;border-radius:999px}
+.ic{position:relative;display:grid;flex:none}
+.ic .dot{position:absolute;top:-3px;right:-4px;width:8px;height:8px;border-radius:50%;background:var(--rail-mark);box-shadow:0 0 0 2px var(--rail)}
+.item[aria-current] .ic .dot{box-shadow:0 0 0 2px var(--rail-active)}
+.lbl{transition:opacity .12s ease .25s}
+.app[data-pinned=false] .side:not(:hover):not(:has(:focus-visible)) .lbl{opacity:0;transition-delay:0s}
+.app[data-pinned=false] .side:hover .lbl,.app[data-pinned=false] .side:has(:focus-visible) .lbl{transition-delay:.15s}
+.s-group{position:relative}
+.s-group::after{content:"";position:absolute;left:24px;width:24px;top:30px;border-top:1px solid var(--rail-line);opacity:0;transition:opacity .12s}
+.app[data-pinned=false] .side:not(:hover):not(:has(:focus-visible)) .s-group::after{opacity:1}
+@media (prefers-reduced-motion:reduce){.lbl,.s-group::after{transition:none!important}}
+.s-foot{margin-top:auto;display:flex;flex-direction:column;gap:2px}
+.user{display:flex;align-items:center;gap:12px;margin:10px 12px 0;padding:10px 8px;border-top:1px solid var(--rail-line);white-space:nowrap;overflow:hidden}
+.avatar{width:32px;height:32px;border-radius:50%;background:var(--primary);color:var(--on-primary);display:grid;place-items:center;font-size:12px;font-weight:600;flex:none}
+[data-theme=dark] .avatar{background:#a4511f;color:#fffdf7}
+.user .lbl b{display:block;font-size:14px;font-weight:600;line-height:1.3}
+.user .lbl span{display:block;font-size:12px;color:var(--rail-ink-2);line-height:1.3}
+
+/* ---------- Content ---------- */
+.content{overflow:auto;padding:36px 48px 32px}
+.btn{display:inline-flex;align-items:center;gap:8px;font:inherit;font-weight:500;padding:9px 16px;border-radius:var(--r);border:1px solid transparent;cursor:pointer;text-decoration:none;line-height:1.2}
+.btn .i{width:18px;height:18px}
+.btn-p{background:var(--primary);color:var(--on-primary)} .btn-p:hover{background:var(--primary-hover)}
+.btn-s{background:var(--surface);color:var(--ink);border-color:var(--line-strong)} .btn-s:hover{background:var(--surface-2)}
+.btn-g{background:transparent;color:var(--ink-2)} .btn-g:hover{background:var(--surface-2);color:var(--ink)}
+.btn-d{background:var(--surface);color:var(--err-fg);border-color:currentColor}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;padding:2px 10px 2px 8px;border-radius:999px;white-space:nowrap}
+.badge .i{width:14px;height:14px;stroke-width:2}
+.b-q{color:var(--q-fg);background:var(--q-bg)} .b-r{color:var(--r-fg);background:var(--r-bg)} .b-ok{color:var(--ok-fg);background:var(--ok-bg)} .b-err{color:var(--err-fg);background:var(--err-bg)}
+.crumb{font-size:14px;color:var(--ink-2);margin-bottom:12px}
+.crumb a{color:inherit}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:32px}
+.head h1{font-size:38px;line-height:1.1}
+.head p{margin:8px 0 0;color:var(--ink-2)}
+.actions{display:flex;gap:8px;flex:none}
+.summary{margin:28px 0 8px;font-size:17px;max-width:75ch}
+.summary strong{font-weight:600}
+.bar{display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--q-bg);margin:12px 0 8px;max-width:880px}
+.bar span{display:block;height:100%}
+.legend{display:flex;gap:20px;font-size:13px;color:var(--ink-2);margin:0 0 28px;padding:0;list-style:none}
+.legend li{display:flex;align-items:center;gap:6px}
+.sq{width:10px;height:10px;border-radius:2px}
+table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line)}
+caption{text-align:left;font-family:var(--serif);font-size:20px;font-weight:600;padding:0 0 12px}
+th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);font-weight:600;text-align:left;padding:11px 20px;border-bottom:1px solid var(--line);background:var(--surface-2)}
+td{padding:12px 20px;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}
+td.mono,td:first-child,td:nth-child(3){white-space:nowrap}
+.r{text-align:right}
+.detail{color:var(--ink-2);font-size:14px} .detail.err{color:var(--err-fg)}
+.link{color:var(--primary);font-weight:500;display:inline-flex;align-items:center;gap:6px;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.link .i{width:15px;height:15px}
+.more{padding:12px 20px;font-size:14px;color:var(--ink-2)}
+
+/* ---------- Specimen ---------- */
+.spec{padding:56px 48px 64px;border-top:1px solid var(--line);background:var(--surface)}
+.spec-head{margin-bottom:36px}
+.spec-head h2{font-size:32px}
+.spec-head p{color:var(--ink-2);margin:6px 0 0;max-width:80ch}
+.spec h3{font-size:20px;margin-bottom:16px}
+.spec section+section{margin-top:44px}
+.demos{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.demo{margin:0}
+.scr{position:relative;height:180px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg);display:flex}
+.sb{background:var(--rail);display:flex;flex-direction:column;gap:9px;padding:14px 10px;flex:none}
+.sb i{display:flex;align-items:center;gap:7px;height:10px}
+.sb i::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--rail-ink-2);flex:none}
+.sb i::after{content:"";height:5px;border-radius:3px;background:var(--rail-ink-2);opacity:.6;flex:1}
+.sb i.on::before{background:var(--rail-mark)}
+.sb.wide{width:96px} .sb.rail{width:30px} .sb.rail i::after{display:none}
+.sb.over{position:absolute;left:0;top:0;bottom:0;width:96px;box-shadow:10px 0 22px #0003}
+.ct{flex:1;padding:16px;display:flex;flex-direction:column;gap:8px}
+.ct b{display:block;height:12px;width:55%;background:var(--ink);opacity:.8;border-radius:3px;margin-bottom:6px}
+.ct span{display:block;height:16px;background:var(--surface-2);border:1px solid var(--line);border-radius:3px}
+.cursor{position:absolute;left:58px;top:64px;width:14px;height:14px}
+.demo figcaption{margin-top:10px;font-size:14px}
+.demo figcaption b{display:block;font-weight:600}
+.demo figcaption span{color:var(--ink-2)}
+.rules{display:grid;grid-template-columns:1fr 1fr;gap:10px 40px;margin:24px 0 0;padding:0;list-style:none;font-size:14px}
+.rules li{display:flex;gap:10px;color:var(--ink-2)}
+.rules li b{color:var(--ink);font-weight:600}
+.rules .i{width:18px;height:18px;color:var(--primary);margin-top:1px}
+kbd{font-family:var(--mono);font-size:12px;border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--bg);color:var(--ink)}
+.swatches{display:grid;grid-template-columns:repeat(10,1fr);gap:10px}
+.sw{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg);font-size:12px}
+.sw .c{height:52px}
+.sw div:last-child{padding:6px 8px}
+.sw b{display:block;font-weight:600}
+.sw code{font-family:var(--mono);font-size:11px;color:var(--ink-2)}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.note{font-size:14px;color:var(--ink-2);max-width:80ch}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-dash" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3 20 12 6 21Z"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M3 7h9.5M17.5 7H21M3 17h3.5M11.5 17H21"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></symbol>
+  <symbol id="i-pin-off" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89"/><path d="m2 2 20 20"/><path d="M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-load" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.22-8.56"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/></symbol>
+  <symbol id="i-retry" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+</svg>
+
+<div class="app" data-pinned="true">
+  <aside class="side" aria-label="Barra lateral">
+    <div class="panel">
+      <div class="s-head">
+        <a class="brand" href="#"><span class="stamp" aria-hidden="true">g</span><span class="lbl">gestión arca</span></a>
+        <button class="pin" id="pin" aria-pressed="true" title="Desfijar: se achica a íconos y se abre al pasar el mouse ( [ )">
+          <svg class="i" aria-hidden="true"><use href="#i-pin"/></svg>
+          <span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Fijar barra lateral</span>
+        </button>
+      </div>
+      <nav class="s-nav" aria-label="Principal">
+        <ul>
+          <li><a class="item" href="#"><span class="ic"><svg class="i"><use href="#i-dash"/></svg></span><span class="lbl">Panel</span></a></li>
+          <li><a class="item" href="#"><span class="ic"><svg class="i"><use href="#i-users"/></svg></span><span class="lbl">Clientes</span><span class="count num lbl">86</span></a></li>
+          <li><a class="item" href="#" aria-current="page"><span class="ic"><svg class="i"><use href="#i-play"/></svg><span class="dot" aria-hidden="true"></span></span><span class="lbl">Gestiones</span><span class="live num lbl">1 en curso</span></a></li>
+          <li><a class="item" href="#"><span class="ic"><svg class="i"><use href="#i-folder"/></svg></span><span class="lbl">Archivos</span></a></li>
+        </ul>
+        <div class="s-group"><span class="lbl">Estudio</span></div>
+        <ul>
+          <li><a class="item" href="#"><span class="ic"><svg class="i"><use href="#i-settings"/></svg></span><span class="lbl">Configuración</span></a></li>
+        </ul>
+      </nav>
+      <div class="s-foot">
+        <button class="item" id="theme" aria-pressed="false"><span class="ic"><svg class="i"><use href="#i-moon"/></svg></span><span class="tl lbl">Modo oscuro</span></button>
+        <div class="user"><span class="avatar" aria-hidden="true">LF</span><div class="lbl"><b>Lucía Ferrari</b><span>Estudio Ferrari &amp; Asoc.</span></div></div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="content">
+    <div class="crumb"><a href="#">Gestiones</a> / N.º 0142</div>
+    <div class="head">
+      <div>
+        <h1>Descargar Mis Comprobantes</h1>
+        <p>Noviembre 2026 · emitidos y recibidos · lanzada hoy a las 09:42 sobre 48 clientes</p>
+      </div>
+      <div class="actions">
+        <button class="btn btn-s"><svg class="i"><use href="#i-retry"/></svg>Reintentar 1 fallido</button>
+        <button class="btn btn-p"><svg class="i"><use href="#i-down"/></svg>Descargar 31 archivos (.zip)</button>
+      </div>
+    </div>
+
+    <p class="summary"><strong>31 de 48 clientes listos.</strong> Quedan 3 en curso y 11 en cola; a este ritmo termina cerca de las 10:20. Hay 3 fallidos: 2 por clave fiscal rechazada, que hay que corregir en la ficha del cliente.</p>
+    <div class="bar" role="img" aria-label="31 completados, 3 en curso, 11 en cola, 3 fallidos">
+      <span style="width:64.6%;background:var(--ok-fg)"></span><span style="width:6.25%;background:var(--accent)"></span><span style="width:22.9%;background:transparent"></span><span style="width:6.25%;background:var(--err-fg)"></span>
+    </div>
+    <ul class="legend">
+      <li><span class="sq" style="background:var(--ok-fg)"></span>Completados 31</li>
+      <li><span class="sq" style="background:var(--accent)"></span>En curso 3</li>
+      <li><span class="sq" style="background:var(--q-bg);outline:1px solid var(--line-strong)"></span>En cola 11</li>
+      <li><span class="sq" style="background:var(--err-fg)"></span>Fallidos 3</li>
+    </ul>
+
+    <table>
+      <caption>Clientes de esta gestión</caption>
+      <thead><tr><th scope="col">Cliente</th><th scope="col">CUIT</th><th scope="col">Estado</th><th scope="col">Detalle</th><th scope="col" class="r">Comprobantes</th></tr></thead>
+      <tbody>
+        <tr><td>Panadería La Espiga SRL</td><td class="mono num">30-71234567-8</td><td><span class="badge b-ok"><svg class="i"><use href="#i-check"/></svg>Completado</span></td><td class="detail">Terminó 09:51 · 1 min 12 s</td><td class="r num"><a class="link" href="#">312 <svg class="i"><use href="#i-down"/></svg></a></td></tr>
+        <tr><td>Distribuidora Norte SA</td><td class="mono num">30-70985412-3</td><td><span class="badge b-ok"><svg class="i"><use href="#i-check"/></svg>Completado</span></td><td class="detail">Terminó 09:53 · 2 min 40 s</td><td class="r num"><a class="link" href="#">1.208 <svg class="i"><use href="#i-down"/></svg></a></td></tr>
+        <tr><td>Martín Gutiérrez</td><td class="mono num">20-28456123-4</td><td><span class="badge b-r"><svg class="i spin"><use href="#i-load"/></svg>En curso</span></td><td class="detail">Descargando recibidos…</td><td class="r num">—</td></tr>
+        <tr><td>Carolina Benítez</td><td class="mono num">27-31987456-2</td><td><span class="badge b-err"><svg class="i"><use href="#i-x"/></svg>Fallido</span></td><td class="detail err">ARCA rechazó la clave fiscal. No se reintenta: actualizala en la ficha.</td><td class="r"><a class="link" href="#"><svg class="i"><use href="#i-key"/></svg>Corregir clave</a></td></tr>
+        <tr><td>Talleres Rivas SH</td><td class="mono num">30-71566320-9</td><td><span class="badge b-err"><svg class="i"><use href="#i-x"/></svg>Fallido</span></td><td class="detail err">ARCA no respondió después de 2 reintentos.</td><td class="r"><a class="link" href="#"><svg class="i"><use href="#i-retry"/></svg>Reintentar</a></td></tr>
+        <tr><td>Sofía Alonso</td><td class="mono num">27-35210987-6</td><td><span class="badge b-q"><svg class="i"><use href="#i-clock"/></svg>En cola</span></td><td class="detail">Posición 4 de 11</td><td class="r num">—</td></tr>
+      </tbody>
+    </table>
+    <div class="more">Mostrando 6 de 48 · <a class="link" href="#">Ver todos</a></div>
+  </main>
+</div>
+
+<div class="spec">
+  <div class="spec-head">
+    <h2>Sistema · «Papel contable» con barra lateral</h2>
+    <p>Paleta y tipografía de la dirección 01, sin cambios. La navegación pasa a una barra lateral en tinta oliva, como el riel de la 03: abierta por defecto, se puede desfijar para ganar ancho y, desfijada, se abre al pasar el mouse.</p>
+  </div>
+
+  <section aria-labelledby="h-side">
+    <h3 id="h-side">Barra lateral · tres estados</h3>
+    <div class="demos">
+      <figure class="demo">
+        <div class="scr"><div class="sb wide"><i></i><i></i><i class="on"></i><i></i></div><div class="ct"><b></b><span></span><span></span><span></span><span></span></div></div>
+        <figcaption><b>1 · Fijada (por defecto)</b><span>248 px. Íconos y nombres; empuja el contenido.</span></figcaption>
+      </figure>
+      <figure class="demo">
+        <div class="scr"><div class="sb rail"><i></i><i></i><i class="on"></i><i></i></div><div class="ct"><b></b><span></span><span></span><span></span><span></span></div></div>
+        <figcaption><b>2 · Desfijada</b><span>Riel de 72 px, solo íconos. La tabla gana unos 176 px.</span></figcaption>
+      </figure>
+      <figure class="demo">
+        <div class="scr"><div class="sb rail"></div><div class="ct"><b></b><span></span><span></span><span></span><span></span></div><div class="sb over"><i></i><i></i><i class="on"></i><i></i></div>
+          <svg class="cursor" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3l7 17 2.5-7.5L21 10z" fill="var(--ink)" stroke="var(--bg)" stroke-width="1.5"/></svg></div>
+        <figcaption><b>3 · Desfijada + mouse encima</b><span>Se abre por encima del contenido, sin moverlo.</span></figcaption>
+      </figure>
+    </div>
+    <ul class="rules">
+      <li><svg class="i"><use href="#i-arrow"/></svg><span><b>Se abre a los 120 ms</b> del hover y se cierra 250 ms después de salir: cruzar la barra con el mouse no la dispara.</span></li>
+      <li><svg class="i"><use href="#i-arrow"/></svg><span><b>Teclado:</b> con <kbd>Tab</kbd> también se abre; <kbd>[</kbd> fija o desfija desde cualquier pantalla.</span></li>
+      <li><svg class="i"><use href="#i-arrow"/></svg><span><b>El botón del pin</b> queda arriba a la derecha y solo se ve con la barra abierta.</span></li>
+      <li><svg class="i"><use href="#i-arrow"/></svg><span><b>Se recuerda por usuario:</b> si la desfija, sigue desfijada la próxima vez.</span></li>
+      <li><svg class="i"><use href="#i-arrow"/></svg><span><b>Gestiones activas:</b> un punto ocre sobre el ícono avisa aunque la barra esté cerrada.</span></li>
+      <li><svg class="i"><use href="#i-arrow"/></svg><span><b>En pantallas angostas</b> (&lt; 1024 px) arranca desfijada.</span></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="h-pal">
+    <h3 id="h-pal">Paleta (con los tokens de la barra)</h3>
+    <div class="swatches">
+      <div class="sw"><div class="c" style="background:var(--bg)"></div><div><b>Papel</b><code id="v-bg"></code></div></div>
+      <div class="sw"><div class="c" style="background:var(--surface-2)"></div><div><b>Pergamino</b><code id="v-surface-2"></code></div></div>
+      <div class="sw"><div class="c" style="background:var(--ink)"></div><div><b>Tinta</b><code id="v-ink"></code></div></div>
+      <div class="sw"><div class="c" style="background:var(--primary)"></div><div><b>Acción</b><code id="v-primary"></code></div></div>
+      <div class="sw"><div class="c" style="background:var(--accent)"></div><div><b>Ocre</b><code id="v-accent"></code></div></div>
+      <div class="sw"><div class="c" style="background:var(--rail)"></div><div><b>Barra</b><code id="v-rail"></code></div></div>
+      <div class="sw"><div class="c" style="background:var(--rail-active)"></div><div><b>Barra activa</b><code id="v-rail-active"></code></div></div>
+      <div class="sw"><div class="c" style="background:var(--rail-mark)"></div><div><b>Marca activa</b><code id="v-rail-mark"></code></div></div>
+      <div class="sw"><div class="c" style="background:var(--ok-fg)"></div><div><b>Éxito</b><code id="v-ok-fg"></code></div></div>
+      <div class="sw"><div class="c" style="background:var(--err-fg)"></div><div><b>Error</b><code id="v-err-fg"></code></div></div>
+    </div>
+    <p class="note">Los valores cambian con el modo: probá el botón de modo oscuro de la barra.</p>
+  </section>
+
+  <section aria-labelledby="h-comp">
+    <h3 id="h-comp">Componentes</h3>
+    <div class="row" style="margin-bottom:16px">
+      <button class="btn btn-p"><svg class="i"><use href="#i-play"/></svg>Lanzar gestión</button>
+      <button class="btn btn-s">Cancelar</button>
+      <button class="btn btn-g">Ver detalle</button>
+      <button class="btn btn-d">Eliminar cliente</button>
+      <button class="btn btn-p" disabled>Sin clientes elegidos</button>
+    </div>
+    <div class="row">
+      <span class="badge b-q"><svg class="i"><use href="#i-clock"/></svg>En cola</span>
+      <span class="badge b-r"><svg class="i spin"><use href="#i-load"/></svg>En curso</span>
+      <span class="badge b-ok"><svg class="i"><use href="#i-check"/></svg>Completado</span>
+      <span class="badge b-err"><svg class="i"><use href="#i-x"/></svg>Fallido</span>
+    </div>
+    <p class="note">Tipografía: Source Serif 4 (títulos), Inter (cuerpo), IBM Plex Mono (CUIT y montos). Íconos: Lucide con trazo 1.5. Radio 6 px en controles y 10 px en la barra.</p>
+  </section>
+</div>
+
+<script>
+const app=document.querySelector('.app'), pin=document.getElementById('pin'), theme=document.getElementById('theme');
+function setPinned(v){
+  app.dataset.pinned=String(v); pin.setAttribute('aria-pressed',String(v));
+  pin.title=v?'Desfijar: se achica a íconos y se abre al pasar el mouse ( [ )':'Fijar barra lateral ( [ )';
+}
+pin.addEventListener('click',()=>setPinned(app.dataset.pinned!=='true'));
+document.addEventListener('keydown',e=>{
+  if(e.key==='['&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){setPinned(app.dataset.pinned!=='true');}
+});
+function paintValues(){
+  const cs=getComputedStyle(document.documentElement);
+  document.querySelectorAll('code[id^="v-"]').forEach(c=>{c.textContent=cs.getPropertyValue('--'+c.id.slice(2)).trim();});
+}
+theme.addEventListener('click',()=>{
+  const d=document.documentElement.dataset.theme==='dark';
+  document.documentElement.dataset.theme=d?'light':'dark';
+  theme.setAttribute('aria-pressed',String(!d));
+  theme.querySelector('.tl').textContent=d?'Modo oscuro':'Modo claro';
+  theme.querySelector('use').setAttribute('href',d?'#i-moon':'#i-sun');
+  paintValues();
+});
+paintValues();
+</script>
+</body>
+</html>
