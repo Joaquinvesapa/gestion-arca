@@ -163,7 +163,7 @@ export async function findReceipt({ context, tree, api }) {
     return notVerified(reasons);
   } catch (error) {
     return notVerified([
-      `No se pudo buscar el recibo: ${error instanceof Error ? error.message : error}`,
+      `No se pudo buscar el recibo: ${error instanceof Error ? error.message : String(error)}`,
     ]);
   }
 }
