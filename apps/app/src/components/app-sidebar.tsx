@@ -27,14 +27,17 @@ type AppSidebarProps = {
   userName: string;
   /** Secondary line under the name (username; there is no studio name yet). */
   userDetail?: string;
+  /** Pre-paint script rendered by a Server Component. */
+  prelude?: React.ReactNode;
   children: React.ReactNode;
 };
 
-export function AppSidebar({ userName, userDetail, children }: AppSidebarProps) {
+export function AppSidebar({ userName, userDetail, prelude, children }: AppSidebarProps) {
   const pathname = usePathname();
 
   return (
     <Sidebar
+      prelude={prelude}
       content={
         <main id="contenido" className="min-w-0 overflow-auto px-12 pt-9 pb-8">
           {children}

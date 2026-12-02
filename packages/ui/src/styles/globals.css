@@ -31,7 +31,7 @@
   --destructive: #b3261e;
   --destructive-foreground: #fdfbff;
   --border: #e2d9f2;
-  --input: #c3b6e3;
+  --input: #8f84bb;
   --ring: #5652d9;
   --chart-1: #5652d9;
   --chart-2: #a594f9;
@@ -76,7 +76,7 @@
   --destructive: #ff9b8f;
   --destructive-foreground: #16142b;
   --border: #322d57;
-  --input: #4a4478;
+  --input: #6e66a3;
   --ring: #cdc1ff;
   --chart-1: #a594f9;
   --chart-2: #cdc1ff;
@@ -502,6 +502,9 @@
     .sb-lbl,
     .sb-group::after {
       transition: none !important;
+    }
+    .animate-spin {
+      animation: none !important;
     }
   }
 }

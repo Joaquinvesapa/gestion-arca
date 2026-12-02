@@ -35,7 +35,7 @@ white text); actions use `#5652d9`. No pure white or pure black anywhere.
 | `--primary-foreground`     | `#fdfbff` | Texto sobre `--primary`                   | `packages/ui/src/styles/globals.css` |
 | `--destructive`            | `#b3261e` | Acción destructiva y error de campo       | `packages/ui/src/styles/globals.css` |
 | `--destructive-foreground` | `#fdfbff` | Texto sobre `--destructive` (token nuevo) | `packages/ui/src/styles/globals.css` |
-| `--input`                  | `#c3b6e3` | Borde de campos (3:1 contra el fondo)     | `packages/ui/src/styles/globals.css` |
+| `--input`                  | `#8f84bb` | Borde de campos (3:1 contra el fondo)     | `packages/ui/src/styles/globals.css` |
 | `--ring`                   | `#5652d9` | Anillo de foco                            | `packages/ui/src/styles/globals.css` |
 
 ## Colors — light · Estados
@@ -102,7 +102,7 @@ white text); actions use `#5652d9`. No pure white or pure black anywhere.
 | `--primary-foreground`     | `#16142b` | Texto sobre `--primary`                   | `packages/ui/src/styles/globals.css` |
 | `--destructive`            | `#ff9b8f` | Acción destructiva y error de campo       | `packages/ui/src/styles/globals.css` |
 | `--destructive-foreground` | `#16142b` | Texto sobre `--destructive` (token nuevo) | `packages/ui/src/styles/globals.css` |
-| `--input`                  | `#4a4478` | Borde de campos (3:1 contra el fondo)     | `packages/ui/src/styles/globals.css` |
+| `--input`                  | `#6e66a3` | Borde de campos (3:1 contra el fondo)     | `packages/ui/src/styles/globals.css` |
 | `--ring`                   | `#cdc1ff` | Anillo de foco                            | `packages/ui/src/styles/globals.css` |
 
 ## Colors — dark · Estados

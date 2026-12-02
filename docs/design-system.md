@@ -61,7 +61,7 @@ Tokens nuevos respecto de shadcn: `--destructive-foreground`, `--sidebar-muted-f
 | `--primary-foreground`     | `#fdfbff` | `#16142b` | Texto sobre `--primary`                   |
 | `--destructive`            | `#b3261e` | `#ff9b8f` | Acción destructiva y error de campo       |
 | `--destructive-foreground` | `#fdfbff` | `#16142b` | Texto sobre `--destructive` (token nuevo) |
-| `--input`                  | `#c3b6e3` | `#4a4478` | Borde de campos (3:1 contra el fondo)     |
+| `--input`                  | `#8f84bb` | `#6e66a3` | Borde de campos (3:1 contra el fondo)     |
 | `--ring`                   | `#5652d9` | `#cdc1ff` | Anillo de foco                            |
 
 #### Estados
@@ -133,7 +133,7 @@ Las tarjetas no tienen sombra.
 
 ## Íconos
 
-Lucide, trazo 1.5 en todo el sistema. Un ícono va **siempre con texto** o con `aria-label`; un ícono suelto sin nombre accesible no se acepta.
+Lucide, trazo 1.5 en todo el sistema, salvo dentro de los badges, que usan 2 para que se lean bien a 14px. Un ícono va **siempre con texto** o con `aria-label`; un ícono suelto sin nombre accesible no se acepta.
 
 ## Componentes
 
@@ -181,22 +181,22 @@ Sonner funciona con los mismos tokens; no necesita estilos propios.
 
 Componente en `packages/ui`, usado por el shell de la app. Solo **Panel** navega; Clientes, Gestiones, Archivos y Configuración aparecen deshabilitados con "Próximamente".
 
-| Aspecto            | Comportamiento                                                                       |
-| ------------------ | ------------------------------------------------------------------------------------ |
-| Por defecto        | Fijada (pinned), 248px, empuja el contenido                                          |
-| Despinada          | Rail de 72px solo con íconos; el contenido ocupa el ancho                            |
-| Hover              | Con la barra despinada, a los 120ms abre a 248px **sobre** el contenido, sin moverlo |
-| Salida             | Se cierra 250ms después de que el mouse se va                                        |
-| Teclado            | Abre con `:focus-visible` dentro de la barra (no con `:focus-within` a secas)        |
-| Etiquetas          | Se desvanecen cuando está colapsada                                                  |
-| Botón de fijar     | Arriba a la derecha, con `aria-pressed`                                              |
-| Atajo              | `[` alterna fijar; se ignora dentro de campos o con modificadores                    |
-| Persistencia       | La elección se guarda en `localStorage`                                              |
-| Pantallas angostas | Sin elección guardada y con viewport menor a 1024px, arranca despinada               |
-| Movimiento         | Con `prefers-reduced-motion` no hay animación                                        |
-| Pie                | Botón de tema y bloque de usuario (nombre, estudio) con cerrar sesión                |
+| Aspecto            | Comportamiento                                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| Por defecto        | Fijada (pinned), 248px, empuja el contenido                                                                         |
+| Despinada          | Rail de 72px solo con íconos; el contenido ocupa el ancho                                                           |
+| Hover              | Con la barra despinada, a los 120ms abre a 248px **sobre** el contenido, sin moverlo                                |
+| Salida             | Se cierra 250ms después de que el mouse se va                                                                       |
+| Teclado            | Abre con `:focus-visible` dentro de la barra (no con `:focus-within` a secas)                                       |
+| Etiquetas          | Se desvanecen cuando está colapsada                                                                                 |
+| Botón de fijar     | Arriba a la derecha, con `aria-pressed`                                                                             |
+| Atajo              | `[` alterna fijar; se ignora dentro de campos o con modificadores                                                   |
+| Persistencia       | La elección se guarda en `localStorage`                                                                             |
+| Pantallas angostas | Sin elección guardada y con viewport menor a 1024px, arranca despinada                                              |
+| Movimiento         | Con `prefers-reduced-motion` no hay animación                                                                       |
+| Pie                | Botón de tema y bloque de usuario (nombre y usuario, hasta que la sesión tenga nombre de estudio) con cerrar sesión |
 
-Accesibilidad: el botón de fijar expone `aria-pressed`, los ítems deshabilitados se anuncian como tales, el foco por teclado abre la barra y siempre se ve.
+Accesibilidad: el botón de fijar expone `aria-pressed`, los ítems deshabilitados se exponen como enlaces con `aria-disabled="true"` (sin foco, con "Próximamente" en el nombre accesible), el foco por teclado abre la barra y siempre se ve.
 
 ## Tema
 

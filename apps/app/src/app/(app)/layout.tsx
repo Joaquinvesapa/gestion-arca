@@ -1,3 +1,4 @@
+import { SIDEBAR_INIT_SCRIPT } from "@gestion-arca/ui/lib/sidebar-state";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -10,7 +11,13 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   if (!session) redirect("/login");
 
   return (
-    <AppSidebar userName={session.user.name} userDetail={session.user.username ?? undefined}>
+    <AppSidebar
+      // Pre-paint script (see @gestion-arca/ui/lib/sidebar-state): rendered by this Server
+      // Component so server and client trees match and a stored "unpinned" never flashes.
+      prelude={<script dangerouslySetInnerHTML={{ __html: SIDEBAR_INIT_SCRIPT }} />}
+      userName={session.user.name}
+      userDetail={session.user.username ?? undefined}
+    >
       {children}
     </AppSidebar>
   );
