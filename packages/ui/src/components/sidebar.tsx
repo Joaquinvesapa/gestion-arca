@@ -1,18 +1,9 @@
 "use client";
 
+import { SIDEBAR_NARROW_QUERY, SIDEBAR_STORAGE_KEY } from "@gestion-arca/ui/lib/sidebar-state";
 import { cn } from "@gestion-arca/ui/lib/utils";
 import { Pin } from "lucide-react";
 import * as React from "react";
-
-const STORAGE_KEY = "gestion-arca:sidebar-pinned";
-const NARROW_QUERY = "(max-width: 1023px)";
-
-/**
- * Runs before first paint (inline, right after the shell opens) so a stored
- * "unpinned" choice never flashes the pinned layout. The server always
- * renders pinned; React reconciles the same value on mount.
- */
-const INIT_SCRIPT = `(function(){try{var s=localStorage.getItem(${JSON.stringify(STORAGE_KEY)});var p=s===null?!window.matchMedia(${JSON.stringify(NARROW_QUERY)}).matches:s==="true";document.currentScript.parentElement.setAttribute("data-pinned",String(p))}catch(e){}})()`;
 
 type SidebarContextValue = { pinned: boolean; togglePinned: () => void };
 
@@ -26,12 +17,12 @@ function useSidebar(): SidebarContextValue {
 
 function readPinned(): boolean {
   try {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
+    const stored = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
     if (stored !== null) return stored === "true";
   } catch {
     // Storage unavailable: fall back to the viewport rule.
   }
-  return !window.matchMedia(NARROW_QUERY).matches;
+  return !window.matchMedia(SIDEBAR_NARROW_QUERY).matches;
 }
 
 const listeners = new Set<() => void>();
@@ -60,15 +51,25 @@ type SidebarProps = {
   children: React.ReactNode;
   /** Page content, placed in the main column next to the sidebar. */
   content: React.ReactNode;
+  /**
+   * Rendered first inside the shell. Pass the pre-paint init script from a Server
+   * Component here (see apps/app/src/app/(app)/layout.tsx).
+   */
+  prelude?: React.ReactNode;
   "aria-label"?: string;
 };
 
-function Sidebar({ children, content, "aria-label": ariaLabel = "Barra lateral" }: SidebarProps) {
+function Sidebar({
+  children,
+  content,
+  prelude,
+  "aria-label": ariaLabel = "Barra lateral",
+}: SidebarProps) {
   const pinned = React.useSyncExternalStore(subscribe, readPinned, getServerPinned);
 
   const togglePinned = React.useCallback(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, String(!readPinned()));
+      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(!readPinned()));
     } catch {
       // Not persisted; the choice is not kept.
     }
@@ -91,10 +92,7 @@ function Sidebar({ children, content, "aria-label": ariaLabel = "Barra lateral" 
   return (
     <SidebarContext.Provider value={value}>
       <div className="sb-shell" data-pinned={String(pinned)} suppressHydrationWarning>
-        {/* Server-only: the browser runs it once while parsing; React never re-executes it. */}
-        {typeof window === "undefined" ? (
-          <script dangerouslySetInnerHTML={{ __html: INIT_SCRIPT }} suppressHydrationWarning />
-        ) : null}
+        {prelude}
         <aside className="sb-side" aria-label={ariaLabel}>
           <div className="sb-panel">{children}</div>
         </aside>
@@ -159,7 +157,7 @@ type SidebarItemProps = {
   label: string;
   /** Without href the item is a plain button (or disabled when `disabled`). */
   href?: string;
-  /** Not available yet: not a link, announced as disabled, shows "Próximamente". */
+  /** Not available yet: not a link, exposed as a disabled link, shows "Próximamente". */
   disabled?: boolean;
   active?: boolean;
   /** Small muted number at the end (e.g. clients). */
@@ -203,7 +201,8 @@ function SidebarItem({
   if (disabled) {
     return (
       <li>
-        <div aria-disabled="true" className="sb-item">
+        {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an <a> without href is invalid and is not exposed as a link; role+aria-disabled is the disabled-link pattern. */}
+        <div role="link" aria-disabled="true" className="sb-item">
           {body}
         </div>
       </li>
