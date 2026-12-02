@@ -48,7 +48,10 @@ tampoco el dueño del repo. Todo entra por PR.
   no lo vuelve a correr. Tests: `pnpm test:github`.
 - **`ci`** (`.github/workflows/ci.yml`): formato, lint, typecheck, tests, tests
   de los scripts de `.github` y build. En cada PR a `development` corre
-  completo, sobre el código tal como quedaría mergeado.
+  completo, sobre el código tal como quedaría mergeado. En las corridas por
+  push (después de un merge) el job se llama `ci (push)`: así un push a
+  `development` no puede cumplir el check `ci` del PR de release, que apunta
+  al mismo commit.
 
 ### Recibos del CI
 

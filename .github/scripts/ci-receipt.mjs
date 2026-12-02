@@ -32,7 +32,6 @@ const RELEASE_BASE = "main";
 const RELEASE_HEAD = "development";
 const WORKFLOW_FILE = "ci.yml";
 const ARTIFACT_NAME = "ci-receipt";
-const CI_JOB = "ci";
 const POLL_MS = 15_000;
 const WAIT_FOR_START_MS = 60_000;
 const WAIT_FOR_RUN_MS = 10 * 60_000;
@@ -55,6 +54,17 @@ const GIT_SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
  *   readReceipt: (runId: number) => Promise<unknown>,
  * }} ReceiptApi
  */
+
+/**
+ * Name of the job that gates a run (and of its check). Only pull_request runs
+ * produce `ci`, the required check: a push run on development shares the
+ * release PR's head commit, and its check must not satisfy the PR's.
+ * Keep in sync with jobs.ci.name in .github/workflows/ci.yml.
+ * @param {string} event
+ */
+export function ciJobName(event) {
+  return event === "push" ? "ci (push)" : "ci";
+}
 
 /**
  * @param {string[]} reasons
@@ -230,7 +240,8 @@ function ciJobStates(repo, { event, headSha, branch }) {
     const { jobs } = JSON.parse(
       gh(["api", `repos/${repo}/actions/runs/${run.id}/jobs?filter=latest`]),
     );
-    const job = jobs.find((candidate) => candidate.name === CI_JOB);
+    const jobName = ciJobName(event);
+    const job = jobs.find((candidate) => candidate.name === jobName);
     if (job?.status === "completed" && job.conclusion === "success") passed.push({ id: run.id });
     else if (job === undefined || job.status !== "completed") pending += 1;
   }
@@ -249,7 +260,7 @@ function githubApi(repo) {
       const pr = pulls.find((pull) => pull.merged_at !== null && pull.merge_commit_sha === sha);
       return pr ? { number: pr.number, headSha: pr.head.sha } : null;
     },
-    // Runs whose `ci` job passed. Not the run's own conclusion: the required
+    // Runs whose gating job (ciJobName) passed. Not the run's own conclusion: the required
     // check `ci` can pass (and auto-merge fire) seconds before GitHub marks the
     // whole run completed, and the receipt is uploaded inside that job.
     // With waitForPending (release PRs), a push to development starts its own
