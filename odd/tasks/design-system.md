@@ -56,7 +56,7 @@ Plan approved by the user on 2026-12-02.
 
 - T1 [S1–S9] Commit the design artboards and this document. Route: inline. — commit: 7577b37 ✅
 - T2 [S1,S2,S3,S4,S6,S7] Tokens, fonts, theme provider, component variants; restyle `/login` and the landing. Route: worker. — commit: ea8d03b ✅
-- T3 [S5,S6,S7] Sidebar component, theme toggle, authenticated app shell and restyled panel `/`. Route: worker, after T2. — commit: see L5 ✅
+- T3 [S5,S6,S7] Sidebar component, theme toggle, authenticated app shell and restyled panel `/`. Route: worker, after T2. — commit: e3cfe5d ✅
 - T4 [S8] Documentation. Route: worker, in parallel with T2. — commit: 5c5206f ✅
 - T5 [S1–S8] Independent verification (no automated test covers visual regressions). Route: gentle-ai-verify.
 
