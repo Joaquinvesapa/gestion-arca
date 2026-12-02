@@ -7,7 +7,8 @@ prevista es descargar "Mis Comprobantes". Incluye una landing pública, en otro
 dominio, para atraer contadores.
 
 > Nombre provisorio. Qué hay que construir y en qué orden: [`docs/PRD.md`](docs/PRD.md).
-> Cómo se despliega: [`docs/deploy.md`](docs/deploy.md).
+> Cómo se despliega: [`docs/deploy.md`](docs/deploy.md). Plan de infraestructura
+> por etapas: [`docs/infra-roadmap.md`](docs/infra-roadmap.md).
 
 ## Arquitectura
 
