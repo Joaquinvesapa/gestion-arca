@@ -57,8 +57,16 @@ cp env.example .env                 # completá CREDENTIALS_ENCRYPTION_KEY y BET
 pnpm db:up                          # Postgres 18 en localhost:5433
 pnpm db:migrate                     # aplica las migraciones
 pnpm --filter @gestion-arca/worker exec playwright install chromium   # una vez
+pnpm --filter @gestion-arca/app user:create --username <usuario>    # tu usuario
 pnpm dev                            # landing :3000, app :3001, worker
 ```
+
+No hay registro público: se ingresa con **usuario y contraseña**, y las cuentas
+las crea un operador con `user:create`, que pide la contraseña dos veces sin
+mostrarla. `--name "Estudio Pérez"` es opcional. El usuario admite letras,
+números, `.`, `-` y `_` (de 3 a 30 caracteres), y se guarda en minúsculas. Como
+Better Auth exige un email único, la cuenta queda con `<usuario>@users.invalid`
+hasta que el contador configure el suyo.
 
 El `.env` de la raíz lo leen todas las apps y paquetes. Si el puerto 5433 está
 ocupado: `DB_PORT=5434 pnpm db:up`, y ajustá `DATABASE_URL`.

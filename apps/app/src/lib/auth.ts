@@ -3,8 +3,15 @@ import { prisma } from "@gestion-arca/db";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
+import { username } from "better-auth/plugins";
 
-/** Accountant authentication: email + password, sessions stored in Postgres. */
+import { isUsernameAllowed, USERNAME_MAX_LENGTH, USERNAME_MIN_LENGTH } from "./user-accounts.ts";
+
+/**
+ * Accountant authentication: username + password, sessions stored in Postgres.
+ * There is no public sign-up: accounts are created by an operator with
+ * `pnpm --filter @gestion-arca/app user:create` (see src/scripts/create-user.ts).
+ */
 function requireSecret(): string | undefined {
   const secret = process.env.BETTER_AUTH_SECRET;
   if (process.env.NODE_ENV === "production" && (!secret || secret.length < 32)) {
@@ -17,12 +24,25 @@ function createAuth() {
   return betterAuth({
     secret: requireSecret(),
     database: prismaAdapter(prisma, { provider: "postgresql" }),
+    // Login is by username only. /sign-in/email would be a second route with the
+    // same credentials (placeholder emails), and /is-username-available would let
+    // anyone probe which usernames exist. Both answer 404.
+    disabledPaths: ["/sign-in/email", "/is-username-available"],
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 10,
+      // Blocks /sign-up/email, including server-side auth.api.signUpEmail calls.
+      disableSignUp: true,
     },
-    // nextCookies must stay last so server actions can set auth cookies.
-    plugins: [nextCookies()],
+    plugins: [
+      username({
+        minUsernameLength: USERNAME_MIN_LENGTH,
+        maxUsernameLength: USERNAME_MAX_LENGTH,
+        usernameValidator: isUsernameAllowed,
+      }),
+      // nextCookies must stay last so server actions can set auth cookies.
+      nextCookies(),
+    ],
   });
 }
 
