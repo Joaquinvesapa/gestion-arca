@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { buildReceipt, checkReceipt, findReceipt, receiptSource } from "./ci-receipt.mjs";
+import {
+  buildReceipt,
+  checkReceipt,
+  ciJobName,
+  findReceipt,
+  receiptSource,
+} from "./ci-receipt.mjs";
 
 const REPO = "Joaquinvesapa/gestion-arca";
 const TREE = "a".repeat(40);
@@ -372,3 +378,13 @@ function developmentReceipt(overrides = {}) {
 function notVerifiedResult(reasons) {
   return { verified: false, sourceRunId: null, reasons };
 }
+
+describe("ciJobName", () => {
+  it("names the job `ci` only on pull requests, the run that the required check must come from", () => {
+    assert.equal(ciJobName("pull_request"), "ci");
+  });
+
+  it("names it `ci (push)` on pushes, so a push run never satisfies a PR's required check", () => {
+    assert.equal(ciJobName("push"), "ci (push)");
+  });
+});
