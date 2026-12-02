@@ -37,11 +37,15 @@ tampoco el dueño del repo. Todo entra por PR.
 ## Checks requeridos
 
 - **`pr-policy`** (`.github/workflows/pr-policy.yml`): el PR tiene que cerrar un
-  issue abierto de este repo (`Closes`, `Fixes` o `Resolves #N`), y a `main`
-  solo entra `development`. Corre con `pull_request_target`: las reglas se
-  toman de la rama destino, así que un PR no puede cambiar el check que lo
-  evalúa. Si editás la descripción del PR, el check vuelve a correr solo.
-  Tests: `pnpm test:github`.
+  issue abierto de este repo (`Closes`, `Fixes` o `Resolves #N`, en la misma
+  línea; no cuentan las referencias dentro de código ni de comentarios HTML).
+  A `main` solo entra `development`, y el issue tiene que tener el label
+  `release`. Corre con `pull_request_target`: las reglas se toman de la rama
+  destino, así que un PR no puede cambiar la versión del check que lo evalúa. Si
+  un PR agrega otro job llamado `pr-policy`, no sirve para saltearlo: GitHub
+  exige que pasen todas las corridas con ese nombre (verificado). Si editás la
+  descripción del PR, el check vuelve a correr solo; cerrar el issue después
+  no lo vuelve a correr. Tests: `pnpm test:github`.
 
 ## Configuración del repo (referencia)
 

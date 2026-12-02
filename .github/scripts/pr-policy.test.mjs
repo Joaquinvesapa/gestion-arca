@@ -6,9 +6,10 @@ import { evaluatePullRequest, findClosingIssueNumbers } from "./pr-policy.mjs";
 const REPO = "Joaquinvesapa/gestion-arca";
 
 const issues = {
-  7: { state: "open", isPullRequest: false },
-  8: { state: "closed", isPullRequest: false },
-  9: { state: "open", isPullRequest: true },
+  7: { state: "open", isPullRequest: false, labels: ["enhancement"] },
+  8: { state: "closed", isPullRequest: false, labels: [] },
+  9: { state: "open", isPullRequest: true, labels: [] },
+  10: { state: "open", isPullRequest: false, labels: ["release"] },
 };
 
 /** @param {number} number */
@@ -44,6 +45,24 @@ describe("findClosingIssueNumbers", () => {
     assert.deepEqual(findClosingIssueNumbers("Closes other/repo#5 and prefixes #6"), []);
   });
 
+  it("ignores references GitHub does not link: code, comments and line breaks", () => {
+    for (const body of [
+      "`Closes #7`",
+      "```\nCloses #7\n```",
+      "~~~\nCloses #7\n~~~",
+      "<!-- Closes #7 -->",
+      "<!-- unterminated\nCloses #7",
+      "Closes\n\n#7",
+      "Closes#7",
+    ]) {
+      assert.deepEqual(findClosingIssueNumbers(body), [], body);
+    }
+  });
+
+  it("keeps references next to code and after a comment", () => {
+    assert.deepEqual(findClosingIssueNumbers("Closes #7 `x`\n<!-- c -->\nFixes #8"), [7, 8]);
+  });
+
   it("handles an empty or missing body", () => {
     assert.deepEqual(findClosingIssueNumbers(""), []);
     assert.deepEqual(findClosingIssueNumbers(null), []);
@@ -77,25 +96,55 @@ describe("evaluatePullRequest", () => {
     assert.deepEqual(await pr({ body: "Closes #404\nCloses #7" }), { ok: true, errors: [] });
   });
 
-  it("passes a release PR from development into main that closes an issue", async () => {
-    assert.deepEqual(await pr({ baseRef: "main", headRef: "development" }), {
+  it("rejects cross-repo, URL and unfilled-template references", async () => {
+    const bodies = [
+      "Closes other/repo#7",
+      "Closes https://github.com/x/y/issues/7",
+      "Closes #\n\n## Qué cambia",
+      "Closes#7",
+    ];
+    const results = await Promise.all(bodies.map((body) => pr({ body })));
+    results.forEach((result, index) => assert.equal(result.ok, false, bodies[index]));
+  });
+
+  it("passes a release PR from development into main that closes a release issue", async () => {
+    assert.deepEqual(await pr({ baseRef: "main", headRef: "development", body: "Closes #10" }), {
+      ok: true,
+      errors: [],
+    });
+  });
+
+  it("fails a release PR whose issue is not labeled release", async () => {
+    assert.deepEqual(await pr({ baseRef: "main", headRef: "development", body: "Closes #7" }), {
+      ok: false,
+      errors: [
+        "#7 no es un issue de release: a main solo entra con un issue con el label `release`.",
+      ],
+    });
+  });
+
+  it("allows a fork's development branch into development", async () => {
+    assert.deepEqual(await pr({ headRepo: "fork/x", headRef: "development" }), {
       ok: true,
       errors: [],
     });
   });
 
   it("fails a PR into main from any branch other than development", async () => {
-    assert.deepEqual(await pr({ baseRef: "main", headRef: "feat/x" }), {
+    assert.deepEqual(await pr({ baseRef: "main", headRef: "feat/x", body: "Closes #10" }), {
       ok: false,
       errors: ["A main solo se mergea desde development (recibido: feat/x)."],
     });
   });
 
   it("fails a PR into main from a fork's development branch", async () => {
-    assert.deepEqual(await pr({ baseRef: "main", headRef: "development", headRepo: "fork/x" }), {
-      ok: false,
-      errors: ["A main solo se mergea desde development (recibido: fork/x:development)."],
-    });
+    assert.deepEqual(
+      await pr({ baseRef: "main", headRef: "development", headRepo: "fork/x", body: "Closes #10" }),
+      {
+        ok: false,
+        errors: ["A main solo se mergea desde development (recibido: fork/x:development)."],
+      },
+    );
   });
 
   it("reports both the branch and the issue errors together", async () => {
