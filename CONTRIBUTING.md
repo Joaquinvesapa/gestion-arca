@@ -46,6 +46,30 @@ tampoco el dueño del repo. Todo entra por PR.
   exige que pasen todas las corridas con ese nombre (verificado). Si editás la
   descripción del PR, el check vuelve a correr solo; cerrar el issue después
   no lo vuelve a correr. Tests: `pnpm test:github`.
+- **`ci`** (`.github/workflows/ci.yml`): formato, lint, typecheck, tests, tests
+  de los scripts de `.github` y build. En cada PR a `development` corre
+  completo, sobre el código tal como quedaría mergeado.
+
+### Recibos del CI
+
+Cada corrida de `ci` que pasa sube un **recibo** (artifact `ci-receipt`): el
+hash del _tree_ de Git que se probó (`git rev-parse HEAD^{tree}`, la huella del
+contenido exacto), el commit, el evento, el PR y la corrida. Sirve para no
+correr el CI dos veces sobre el mismo código:
+
+- **Después del merge a `development` o `main`:** la corrida busca el PR que
+  generó el commit, la corrida de `ci` en verde del último head de ese PR y su
+  recibo. Calcula el tree del commit mergeado y exige que sea **igual** al del
+  recibo (y que coincidan la corrida, el PR y el head). Si coincide, termina en
+  segundos; si falta o no coincide, corre el CI completo.
+- **En el PR de release (`development` → `main`):** busca el recibo de la
+  corrida en verde de `development` para ese commit y lo compara igual. Como
+  `main` solo recibe `development`, el tree es el mismo.
+
+El recibo no se busca por su hash: se llega a él por el origen del commit y
+después se compara. Script y tests: `.github/scripts/ci-receipt.mjs`. Límite:
+un PR que modifica `ci.yml` o los scripts de `.github` cambia su propio CI; eso
+se revisa en el diff como cualquier otro cambio.
 
 ## Configuración del repo (referencia)
 
@@ -58,6 +82,6 @@ Vive en GitHub, no en el código. Si hay que rehacerla:
 - Actions: token `GITHUB_TOKEN` de solo lectura por defecto; los PRs de forks
   necesitan aprobación para correr workflows.
 - Rulesets `development` y `main`, sin bypass: bloquean borrado y force push,
-  exigen PR y el check `pr-policy` (de la app GitHub Actions). `development`:
+  exigen PR y los checks `pr-policy` y `ci` (de la app GitHub Actions). `development`:
   solo squash, historial lineal y rama al día. `main`: solo merge commit; no
   exige rama al día porque solo recibe `development`.
