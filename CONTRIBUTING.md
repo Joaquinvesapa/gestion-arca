@@ -64,7 +64,9 @@ correr el CI dos veces sobre el mismo código:
   segundos; si falta o no coincide, corre el CI completo.
 - **En el PR de release (`development` → `main`):** busca el recibo de la
   corrida en verde de `development` para ese commit y lo compara igual. Como
-  `main` solo recibe `development`, el tree es el mismo.
+  `main` solo recibe `development`, el tree es el mismo. Si esa corrida todavía
+  está en curso (por ejemplo, porque entró algo a `development` con el PR de
+  release abierto), la espera hasta 10 minutos antes de correr el CI completo.
 
 El recibo no se busca por su hash: se llega a él por el origen del commit y
 después se compara. Script y tests: `.github/scripts/ci-receipt.mjs`. Límite:

@@ -33,6 +33,9 @@ const RELEASE_HEAD = "development";
 const WORKFLOW_FILE = "ci.yml";
 const ARTIFACT_NAME = "ci-receipt";
 const CI_JOB = "ci";
+const POLL_MS = 15_000;
+const WAIT_FOR_START_MS = 60_000;
+const WAIT_FOR_RUN_MS = 10 * 60_000;
 const RECEIPT_FILE = "receipt.json";
 const MAX_RUNS = 5;
 const GIT_SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
@@ -48,7 +51,7 @@ const GIT_SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
  * @typedef {{ tree: string, runId: number, event: string, pr?: number, headSha?: string, commit?: string }} ExpectedReceipt
  * @typedef {{
  *   mergedPullRequest: (sha: string) => Promise<{ number: number, headSha: string } | null>,
- *   successfulRuns: (query: { event: string, headSha: string, branch?: string }) => Promise<{ id: number }[]>,
+ *   successfulRuns: (query: { event: string, headSha: string, branch?: string, waitForPending?: boolean }) => Promise<{ id: number }[]>,
  *   readReceipt: (runId: number) => Promise<unknown>,
  * }} ReceiptApi
  */
@@ -145,7 +148,12 @@ export async function findReceipt({ context, tree, api }) {
       });
     } else {
       const headSha = /** @type {PullRequestContext} */ (context.pr).headSha;
-      runs = await api.successfulRuns({ event: "push", headSha, branch: RELEASE_HEAD });
+      runs = await api.successfulRuns({
+        event: "push",
+        headSha,
+        branch: RELEASE_HEAD,
+        waitForPending: true,
+      });
       if (runs.length === 0)
         return notVerified([
           `No hay una corrida exitosa de CI en ${RELEASE_HEAD} para ${headSha}.`,
@@ -200,6 +208,36 @@ function gh(args) {
 }
 
 /**
+ * State of the `ci` job in the latest runs of ci.yml for one head.
+ * @param {string} repo
+ * @param {{ event: string, headSha: string, branch?: string }} query
+ * @returns {{ passed: { id: number }[], pending: number, seen: number }}
+ */
+function ciJobStates(repo, { event, headSha, branch }) {
+  const params = new URLSearchParams({ event, head_sha: headSha, per_page: "20" });
+  if (branch) params.set("branch", branch);
+  /** @type {{ workflow_runs: { id: number, event: string, head_sha: string }[] }} */
+  const page = JSON.parse(
+    gh(["api", `repos/${repo}/actions/workflows/${WORKFLOW_FILE}/runs?${params}`]),
+  );
+  const candidates = page.workflow_runs
+    .filter((run) => run.event === event && run.head_sha === headSha)
+    .slice(0, MAX_RUNS);
+  const passed = [];
+  let pending = 0;
+  for (const run of candidates) {
+    /** @type {{ jobs: { name: string, status: string, conclusion: string | null }[] }} */
+    const { jobs } = JSON.parse(
+      gh(["api", `repos/${repo}/actions/runs/${run.id}/jobs?filter=latest`]),
+    );
+    const job = jobs.find((candidate) => candidate.name === CI_JOB);
+    if (job?.status === "completed" && job.conclusion === "success") passed.push({ id: run.id });
+    else if (job === undefined || job.status !== "completed") pending += 1;
+  }
+  return { passed, pending, seen: candidates.length };
+}
+
+/**
  * @param {string} repo
  * @returns {ReceiptApi}
  */
@@ -214,28 +252,22 @@ function githubApi(repo) {
     // Runs whose `ci` job passed. Not the run's own conclusion: the required
     // check `ci` can pass (and auto-merge fire) seconds before GitHub marks the
     // whole run completed, and the receipt is uploaded inside that job.
-    async successfulRuns({ event, headSha, branch }) {
-      const query = new URLSearchParams({ event, head_sha: headSha, per_page: "20" });
-      if (branch) query.set("branch", branch);
-      /** @type {{ workflow_runs: { id: number, event: string, head_sha: string }[] }} */
-      const page = JSON.parse(
-        gh(["api", `repos/${repo}/actions/workflows/${WORKFLOW_FILE}/runs?${query}`]),
-      );
-      const candidates = page.workflow_runs
-        .filter((run) => run.event === event && run.head_sha === headSha)
-        .slice(0, MAX_RUNS);
-      return candidates
-        .filter((run) => {
-          /** @type {{ jobs: { name: string, status: string, conclusion: string | null }[] }} */
-          const { jobs } = JSON.parse(
-            gh(["api", `repos/${repo}/actions/runs/${run.id}/jobs?filter=latest`]),
-          );
-          return jobs.some(
-            (job) =>
-              job.name === CI_JOB && job.status === "completed" && job.conclusion === "success",
-          );
-        })
-        .map((run) => ({ id: run.id }));
+    // With waitForPending (release PRs), a push to development starts its own
+    // run and the release PR's run at once: wait a bounded time for it.
+    async successfulRuns({ event, headSha, branch, waitForPending = false }) {
+      const started = Date.now();
+      for (;;) {
+        const { passed, pending, seen } = ciJobStates(repo, { event, headSha, branch });
+        const waited = Date.now() - started;
+        const keepWaiting =
+          waitForPending &&
+          passed.length === 0 &&
+          ((pending > 0 && waited < WAIT_FOR_RUN_MS) || (seen === 0 && waited < WAIT_FOR_START_MS));
+        if (!keepWaiting) return passed;
+        console.log(`Esperando la corrida de ${branch ?? event} para ${headSha}...`);
+        // oxlint-disable-next-line no-await-in-loop
+        await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+      }
     },
     async readReceipt(runId) {
       const dir = mkdtempSync(join(tmpdir(), "ci-receipt-"));
