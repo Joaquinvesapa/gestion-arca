@@ -178,5 +178,8 @@ pnpm db:admin
   Los tokens viven en `packages/ui/src/styles/globals.css` y las fuentes en el
   `layout.tsx` de cada app. Componentes nuevos:
   `pnpm dlx shadcn@latest add <componente>` dentro de `packages/ui`.
+- **Ramas, issues y PRs:** `development` es la rama por defecto y `main` es
+  producción. Todo cambio entra por issue + PR, sin push directo. Ver
+  [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Commits:** Conventional Commits, con la descripción en español e imperativo.
 - **Código:** en inglés. Textos de la UI: en español rioplatense.

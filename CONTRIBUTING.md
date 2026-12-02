@@ -1,0 +1,59 @@
+# Cómo trabajamos en el repo
+
+## Ramas
+
+| Rama          | Para qué                                      | Cómo entra código                         |
+| ------------- | --------------------------------------------- | ----------------------------------------- |
+| `development` | Rama por defecto. Integración del día a día.  | PR desde una rama de trabajo, con squash. |
+| `main`        | Producción. Cada tag `vX.Y.Z` es una versión. | PR desde `development`, con merge commit. |
+
+Nadie puede hacer push directo, force push ni borrar `development` o `main`,
+tampoco el dueño del repo. Todo entra por PR.
+
+## Flujo de un cambio
+
+1. **Issue.** Creá un issue (funcionalidad o bug) que diga qué hay que lograr.
+2. **Rama.** Desde `development` actualizada:
+   `git switch development && git pull && git switch -c feat/<algo>`.
+   Prefijos: `feat/`, `fix/`, `chore/`, `docs/`, `refactor/`.
+3. **Commits.** Conventional Commits, con la descripción en español e imperativo.
+4. **PR a `development`.** La descripción tiene que tener `Closes #<issue>`
+   (el template ya lo trae). El título del PR es el mensaje del commit que
+   queda en `development`, así que también va en Conventional Commits.
+5. **Checks.** El PR solo se puede mergear con los checks requeridos en verde y
+   la rama al día con `development` (botón _Update branch_ si quedó atrás).
+6. **Merge.** Squash. La rama se borra sola y el issue se cierra solo.
+
+## Releases
+
+1. Creá un issue con el template **Release** (`release: vX.Y.Z`).
+2. Abrí un PR `development` → `main` con `Closes #<issue de release>`.
+3. Mergealo con **merge commit** (no squash: así `main` y `development` no divergen).
+4. Creá el tag `vX.Y.Z` sobre ese merge commit. El deploy por tag se configura
+   con el primer deploy.
+5. Cerrá el issue de release a mano: los PRs a `main` no cierran issues solos,
+   porque GitHub solo lo hace en la rama por defecto.
+
+## Checks requeridos
+
+- **`pr-policy`** (`.github/workflows/pr-policy.yml`): el PR tiene que cerrar un
+  issue abierto de este repo (`Closes`, `Fixes` o `Resolves #N`), y a `main`
+  solo entra `development`. Corre con `pull_request_target`: las reglas se
+  toman de la rama destino, así que un PR no puede cambiar el check que lo
+  evalúa. Si editás la descripción del PR, el check vuelve a correr solo.
+  Tests: `pnpm test:github`.
+
+## Configuración del repo (referencia)
+
+Vive en GitHub, no en el código. Si hay que rehacerla:
+
+- Repo público (los rulesets en repos privados piden GitHub Pro).
+- Rama por defecto `development`. Merge con squash y merge commit; rebase
+  deshabilitado. Auto-merge y _Update branch_ habilitados. Borrar ramas al
+  mergear.
+- Actions: token `GITHUB_TOKEN` de solo lectura por defecto; los PRs de forks
+  necesitan aprobación para correr workflows.
+- Rulesets `development` y `main`, sin bypass: bloquean borrado y force push,
+  exigen PR y el check `pr-policy` (de la app GitHub Actions). `development`:
+  solo squash, historial lineal y rama al día. `main`: solo merge commit; no
+  exige rama al día porque solo recibe `development`.

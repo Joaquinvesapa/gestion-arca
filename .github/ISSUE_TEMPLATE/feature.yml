@@ -1,0 +1,24 @@
+name: Funcionalidad o cambio
+description: Algo nuevo, una mejora o una tarea técnica.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Qué queremos lograr
+      description: El problema o la necesidad, no la solución.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Criterios de aceptación
+      description: Cómo sabemos que está terminado.
+      placeholder: "- [ ] ..."
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notas
+      description: Contexto, enlaces, decisiones, fuera de alcance.
