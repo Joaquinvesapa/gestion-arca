@@ -19,7 +19,7 @@ apps/
   worker/    Node — consume la cola y ejecuta operaciones en ARCA con Playwright
 packages/
   db/        Prisma 7: schema, migraciones y cliente (Postgres)
-  ui/        shadcn + tokens de tema (paleta y fuentes en un solo archivo)
+  ui/        shadcn + design system (tokens de tema en un solo archivo)
   arca/      operaciones de ARCA: interfaz común, registro, login, errores tipados
   crypto/    AES-256-GCM para las claves fiscales
   config/    tsconfig compartidos
@@ -173,8 +173,10 @@ pnpm db:admin
   del backup de la DB.
 - **Sesión:** `proxy.ts` solo hace una redirección optimista. Cada página y
   cada server action valida la sesión con `getAuth().api.getSession(...)`.
-- **Estilos:** la paleta y las fuentes viven en `packages/ui/src/styles/globals.css`
-  y en el `layout.tsx` de cada app (hoy son placeholders). Componentes nuevos:
+- **Estilos:** el design system (lavanda y violeta, claro y oscuro, Source Serif 4 /
+  Inter / IBM Plex Mono) está documentado en [`docs/design-system.md`](docs/design-system.md).
+  Los tokens viven en `packages/ui/src/styles/globals.css` y las fuentes en el
+  `layout.tsx` de cada app. Componentes nuevos:
   `pnpm dlx shadcn@latest add <componente>` dentro de `packages/ui`.
 - **Commits:** Conventional Commits, con la descripción en español e imperativo.
 - **Código:** en inglés. Textos de la UI: en español rioplatense.
