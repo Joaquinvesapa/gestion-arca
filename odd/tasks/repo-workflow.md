@@ -17,8 +17,8 @@ Plan agreed with the user on 2026-12-02. CI (S6) waits for the user's go-ahead a
 
 - T1 S1-S2 Audit history and make the repo public (GitHub Free blocks rulesets on private repos). Inline. Done (gitleaks: 24 commits, no leaks).
 - T2 S1, S5 Create `development`, make it default, merge settings, read-only Actions token, fork approval. Inline. Done.
-- T3 S3-S4 `pr-policy` check (script + tests + workflow), PR and issue templates, CONTRIBUTING. Inline. Commit: pending.
-- T4 S2-S5 Rulesets for `development` and `main` with the required check; verify with throwaway PRs and direct pushes. Inline.
+- T3 S3-S4 `pr-policy` check (script + tests + workflow), PR and issue templates, CONTRIBUTING. Inline. Done: commit 57c2276 (PR #3, issue #2).
+- T4 S2-S5 Rulesets for `development` and `main` with the required check; verify with throwaway PRs and direct pushes. Inline. Done: rulesets 28596764 (`development`) and 28596768 (`main`); evidence in L5.
 - T5 S6 CI with tree-hash receipts. Waits for the user.
 - T6 S7 Tag-driven deploy and tag protection. Waits for the first deploy.
 
@@ -28,3 +28,4 @@ Plan agreed with the user on 2026-12-02. CI (S6) waits for the user's go-ahead a
 - L2 Evidence: the repo was private on GitHub Free; `GET /rulesets` and `GET /branches/main/protection` answered 403 "Upgrade to GitHub Pro or make this repository public to enable this feature." Merge queue is unavailable for repos owned by personal accounts.
 - L3 User decisions: make the repo public; release PRs need a release issue; squash into `development`, merge commit into `main`; no required approvals. Author email stays in history ("Dejamos ese mail total es mi proyecto").
 - L4 Design: `pr-policy` runs on `pull_request_target` so the rules come from the base branch and a PR cannot change the check that judges it; it never checks out PR code. `main` does not require up-to-date branches: it only receives `development`, so the merge tree equals `development`'s tree, and requiring it would force back-merges of every release merge commit.
+- L5 Verification (2026-12-02), against GitHub: direct push to `development` and `main` rejected (GH013); deleting `main` rejected (GH013) and `development` refused as default branch; PR #5 without issue failed `pr-policy` and stayed BLOCKED, `gh pr merge --admin` did not merge it; editing its body to `Closes #4` re-ran the check, which passed (CLEAN); merge commit into `development` rejected ("Merge commits are not allowed on this repository"); PR #6 from `test/policy-check` into `main` failed with "A main solo se mergea desde development". Throwaway PRs #5, #6 and issue #4 were closed. Bootstrap: PR #3 merged before the rulesets existed (base had no workflow yet), then `main` was fast-forwarded to `development` (57c2276).
