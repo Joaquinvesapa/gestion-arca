@@ -54,10 +54,10 @@ Plan approved by the user on 2026-12-02.
 
 ## Tasks
 
-- T1 [S1–S9] Commit the design artboards and this document. Route: inline.
-- T2 [S1,S2,S3,S4,S6,S7] Tokens, fonts, theme provider, component variants; restyle `/login` and the landing. Route: worker.
-- T3 [S5,S6,S7] Sidebar component, theme toggle, authenticated app shell and restyled panel `/`. Route: worker, after T2.
-- T4 [S8] Documentation. Route: worker, in parallel with T2.
+- T1 [S1–S9] Commit the design artboards and this document. Route: inline. — commit: 7577b37 ✅
+- T2 [S1,S2,S3,S4,S6,S7] Tokens, fonts, theme provider, component variants; restyle `/login` and the landing. Route: worker. — commit: ea8d03b ✅
+- T3 [S5,S6,S7] Sidebar component, theme toggle, authenticated app shell and restyled panel `/`. Route: worker, after T2. — commit: see L5 ✅
+- T4 [S8] Documentation. Route: worker, in parallel with T2. — commit: 5c5206f ✅
 - T5 [S1–S8] Independent verification (no automated test covers visual regressions). Route: gentle-ai-verify.
 
 ## Log
@@ -65,3 +65,5 @@ Plan approved by the user on 2026-12-02.
 - L1 (user) "Bueno, voy a elegir esta ultima verison, la 07 y quiero que armemos el design system en basea esas ideas. Tenemos que hcer tambien documentacion sobre este design system y quiero que ya adaptemos lo que tenemos a este nuevo diseño, no vamos a hacer ninguna funcionalidad todavia"
 - L2 (user) Sidebar scope: "Componente + shell en la app (Recomendada)". Theme: "Sigue al sistema + botón (Recomendada)".
 - L3 Design source: `design/design-system-directions/` (artboards 01–07, chosen 07; 01–06 are alternatives). Exploration found no UI tests, no theme provider, fonts via `next/font/google`, `text-white` in destructive button/badge, and `--font-sans` self-reference in `globals.css`.
+- L4 T2: `pnpm fmt` reformatted the design artboards; reverted them and added `design/**` to `.oxfmtrc.json` ignorePatterns (generated design files, not source). Fixed font fallbacks in `design/system.md` to match `globals.css`. Slice note: commit 7577b37 is ~2.4k lines, almost all artboard HTML; code commits stay small.
+- L5 T3 done by worker; parent fixed `.sb-brand` using `var(--font-serif)` (not emitted with `@theme inline`) → `@apply font-serif`. Deviations from docs reported by the worker: disabled items show "Próximamente" stacked under the label; user block shows the username (no studio name in session); hover shadow and avatar use tokens; lucide icons re-exported from `sidebar.tsx`; dev-only React warning about the pre-paint inline script. Throwaway user `t3-throwaway` left in the dev DB.
