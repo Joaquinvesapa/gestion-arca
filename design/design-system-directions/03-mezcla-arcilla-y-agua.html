@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dirección 03 · Mezcla «Arcilla y agua»</title>
+<style>
+/* Tokens — direction 03 (warm + cool mix, dark-first). Palette based on coolors 264653-2a9d8f-e9c46a-f4a261-e76f51, tuned for AA. */
+:root{
+  --bg:#11232a; --surface:#17303a; --surface-2:#1e3b46; --line:#2a4a55; --line-strong:#3e6572;
+  --ink:#f1ead8; --ink-2:#a9bfc0; --primary:#e9c46a; --primary-hover:#f2d68f; --on-primary:#11232a;
+  --accent:#2a9d8f; --accent-ink:#7fd6ca; --clay:#e76f51; --sand:#f4a261; --focus:#f4a261;
+  --rail:#0b1a1f; --rail-ink:#a9bfc0; --rail-active:#1e3b46;
+  --q-fg:#b9cccc; --q-bg:#21404b; --r-fg:#f7b27a; --r-bg:#3d2b1d; --ok-fg:#7fd6ca; --ok-bg:#133f3b; --err-fg:#ff9f8a; --err-bg:#45231c;
+  --serif:"Fraunces","Newsreader","Source Serif 4",P052,C059,Georgia,serif;
+  --sans:"Figtree","Instrument Sans","Adwaita Sans",system-ui,sans-serif;
+  --mono:"JetBrains Mono","iA Writer Mono S",ui-monospace,monospace;
+  --r:10px;
+}
+[data-theme=light]{
+  --bg:#f7f1e3; --surface:#fffaf0; --surface-2:#efe5cf; --line:#e0d3b5; --line-strong:#c8b78f;
+  --ink:#1d3640; --ink-2:#55696d; --primary:#264653; --primary-hover:#1b3540; --on-primary:#fffaf0;
+  --accent:#1f7a70; --accent-ink:#1a6b62; --clay:#c4502f; --sand:#d9822f; --focus:#c4502f;
+  --rail:#264653; --rail-ink:#c9dcdc; --rail-active:#2f5a69;
+  --q-fg:#4a5d61; --q-bg:#e8e0cc; --r-fg:#8a4b12; --r-bg:#fbe3c8; --ok-fg:#1a6b62; --ok-bg:#d3ece6; --err-fg:#a83a20; --err-bg:#f8dcd2;
+}
+*{box-sizing:border-box}
+html{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5}
+body{margin:0;width:1440px}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:var(--mono);font-size:13px}
+h1,h2,h3{font-family:var(--serif);font-weight:500;margin:0;letter-spacing:-.01em}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+.app{display:grid;grid-template-columns:76px 1fr;min-height:900px}
+.rail{background:var(--rail);display:flex;flex-direction:column;align-items:center;padding:18px 0;gap:6px}
+.rail .logo{width:40px;height:40px;border-radius:12px;background:var(--primary);color:var(--on-primary);display:grid;place-items:center;font-family:var(--serif);font-size:20px;font-style:italic;margin-bottom:18px;text-decoration:none}
+[data-theme=light] .rail .logo{background:#e9c46a;color:#264653}
+.rail a,.rail button{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;color:var(--rail-ink);text-decoration:none;background:none;border:0;cursor:pointer}
+.rail a:hover,.rail button:hover{background:var(--rail-active);color:var(--ink)}
+[data-theme=light] .rail a:hover,[data-theme=light] .rail button:hover{color:#fffaf0}
+.rail a[aria-current]{background:var(--rail-active);color:var(--primary)}
+[data-theme=light] .rail a[aria-current]{color:#e9c46a}
+.rail .bottom{margin-top:auto}
+.avatar{width:36px;height:36px;border-radius:50%;background:var(--clay);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:600;margin-top:10px}
+
+main{padding:40px 48px}
+.hello{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:32px}
+.hello h1{font-size:38px;line-height:1.1}
+.hello h1 em{font-style:italic;color:var(--primary)}
+[data-theme=light] .hello h1 em{color:var(--clay)}
+.hello p{margin:8px 0 0;color:var(--ink-2)}
+
+.btn{display:inline-flex;align-items:center;gap:8px;font:inherit;font-weight:600;padding:10px 18px;border-radius:999px;border:1px solid transparent;cursor:pointer;line-height:1.2}
+.btn-p{background:var(--primary);color:var(--on-primary)} .btn-p:hover{background:var(--primary-hover)}
+.btn-s{background:transparent;color:var(--ink);border-color:var(--line-strong)} .btn-s:hover{background:var(--surface-2)}
+.btn-g{background:transparent;color:var(--ink-2);font-weight:500} .btn-g:hover{background:var(--surface-2);color:var(--ink)}
+.btn-d{background:transparent;color:var(--err-fg);border-color:currentColor}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+
+.grid{display:grid;grid-template-columns:1fr 1.25fr;gap:24px;align-items:start}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:24px}
+.card h2{font-size:22px;margin-bottom:4px}
+.card .sub{color:var(--ink-2);font-size:14px;margin:0 0 20px}
+.steps{list-style:none;margin:0 0 20px;padding:0;display:flex;flex-direction:column;gap:10px}
+.steps li{display:flex;gap:14px;align-items:center;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.steps .n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--surface-2);color:var(--ink-2);flex:none}
+.steps .done .n{background:var(--accent);color:#fff}
+.steps li b{display:block;font-weight:600}
+.steps li span.v{color:var(--ink-2);font-size:14px}
+.steps li .edit{margin-left:auto}
+.ops{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line-strong);border-radius:999px;padding:5px 12px;font-size:13px;color:var(--ink-2)}
+.chip[aria-pressed=true]{border-color:var(--primary);color:var(--ink);background:color-mix(in oklab,var(--primary) 14%,transparent)}
+
+.run-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.big{display:flex;gap:28px;margin:18px 0 20px}
+.big div{display:flex;flex-direction:column}
+.big b{font-family:var(--serif);font-size:34px;font-weight:500;line-height:1}
+.big span{font-size:13px;color:var(--ink-2);display:flex;align-items:center;gap:6px;margin-top:6px}
+.matrix{display:grid;grid-template-columns:repeat(16,1fr);gap:6px;margin-bottom:12px}
+.cell{aspect-ratio:1;border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:700}
+.c-ok{background:var(--accent)}
+.c-r{background:repeating-linear-gradient(135deg,var(--sand) 0 4px,color-mix(in oklab,var(--sand) 55%,transparent) 4px 8px)}
+.c-q{border:1.5px dashed var(--line-strong)}
+.c-err{background:var(--clay);color:#fff}
+.legend{display:flex;gap:18px;font-size:13px;color:var(--ink-2);list-style:none;margin:0;padding:0}
+.legend li{display:flex;align-items:center;gap:6px}
+.legend .cell{width:14px;border-radius:3px}
+.fails{margin-top:20px;border-top:1px solid var(--line);padding-top:16px}
+.fail{display:flex;align-items:center;gap:12px;padding:8px 0}
+.fail .who{flex:1}
+.fail .who small{display:block;color:var(--err-fg);font-size:13px}
+
+.recent{margin-top:24px}
+.recent h2{font-size:22px;margin-bottom:12px}
+.rows{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface)}
+.rows li{display:grid;grid-template-columns:90px 1.6fr 1fr 1.2fr 150px;gap:16px;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line)}
+.rows li:last-child{border-bottom:0}
+.rows li>.btn{justify-self:end}
+.rows .id{color:var(--ink-2)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:3px 10px 3px 6px;border-radius:999px;width:max-content}
+.pill .i{width:16px;height:16px}
+.p-q{color:var(--q-fg);background:var(--q-bg)} .p-r{color:var(--r-fg);background:var(--r-bg)} .p-ok{color:var(--ok-fg);background:var(--ok-bg)} .p-err{color:var(--err-fg);background:var(--err-bg)}
+
+.spec{border-top:1px solid var(--line);background:var(--surface);padding:56px 48px 64px}
+.spec-head{display:flex;justify-content:space-between;align-items:baseline;gap:24px;margin-bottom:36px}
+.spec-head h2{font-size:34px}
+.spec-head p{color:var(--ink-2);margin:6px 0 0;max-width:72ch}
+.code{font-family:var(--mono);font-size:12px;color:var(--ink-2)}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:40px}
+.spec h3{font-size:21px;margin-bottom:16px}
+.dots{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px}
+.dot{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;text-align:center}
+.dot i{width:64px;height:64px;border-radius:50%;border:1px solid var(--line)}
+.dot code{font-family:var(--mono);font-size:11px;color:var(--ink-2)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pair div{border-radius:12px;padding:14px;font-size:13px}
+.tline{padding:10px 0;border-bottom:1px solid var(--line)}
+.tline small{display:block;font-size:11px;color:var(--ink-2);font-family:var(--mono);margin-bottom:2px}
+.stack{display:flex;flex-direction:column;gap:14px;align-items:flex-start}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.field{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px;width:100%}
+.field input,.field select{font:inherit;font-weight:400;padding:10px 14px;border:1px solid var(--line-strong);border-radius:var(--r);background:var(--bg);color:var(--ink)}
+.field small{font-weight:400;color:var(--ink-2);font-size:13px}
+.icons{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.icons figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 4px;border:1px solid var(--line);border-radius:12px;font-size:12px;color:var(--ink-2);background:var(--bg)}
+.icons .i{width:28px;height:28px;color:var(--ink)}
+.note{font-size:14px;color:var(--ink-2)}
+</style>
+</head>
+<body>
+<!-- Duotone icons (Phosphor-like): a translucent fill shape plus a stroke. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20H4z" fill="currentColor" opacity=".22" stroke="none"/><path d="M3 11 12 3.5 21 11M5 9.5V20h14V9.5M10 20v-5h4v5"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4" fill="currentColor" opacity=".22" stroke="none"/><circle cx="9" cy="8" r="4"/><path d="M2.5 19.5c1.3-2.8 3.8-4.5 6.5-4.5s5.2 1.7 6.5 4.5M15.5 4.3a4 4 0 0 1 0 7.4M18 15c1.6.6 2.8 2.3 3.5 4.5"/></symbol>
+  <symbol id="i-stack" viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5z" fill="currentColor" opacity=".22" stroke="none"/><path d="M12 3 3 8l9 5 9-5zM3 12.5l9 5 9-5M3 16.5l9 5 9-5"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="1" fill="currentColor" opacity=".22" stroke="none"/><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M4 8v11a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V8M10 12h4"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="15" cy="7" r="2.5" fill="currentColor" opacity=".22" stroke="none"/><circle cx="9" cy="17" r="2.5" fill="currentColor" opacity=".22" stroke="none"/><path d="M3 7h9.5M17.5 7H21M3 17h3.5M11.5 17H21"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor" opacity=".22" stroke="none"/><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z" fill="currentColor" opacity=".22" stroke="none"/><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M12 11v6M9.5 14.5 12 17l2.5-2.5"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="5" fill="currentColor" opacity=".22" stroke="none"/><circle cx="8" cy="15" r="5"/><path d="m11.5 11.5 9-9M17 6l3 3M14.5 8.5l2 2"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z" fill="currentColor" opacity=".22" stroke="none"/><path d="M7 4v16l13-8z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor" opacity=".22" stroke="none"/><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor" opacity=".22" stroke="none"/><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></symbol>
+  <symbol id="i-hour" viewBox="0 0 24 24"><path d="M7 4h10l-5 8z" fill="currentColor" opacity=".22" stroke="none"/><path d="M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9"/></symbol>
+  <symbol id="i-run" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor" opacity=".22" stroke="none"/><path d="M12 3a9 9 0 1 1-9 9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><rect x="4" y="14" width="16" height="6" rx="1" fill="currentColor" opacity=".22" stroke="none"/><path d="M12 3v11M7.5 9.5 12 14l4.5-4.5M4 14v6h16v-6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7" fill="currentColor" opacity=".22" stroke="none"/><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+</svg>
+
+<div class="app">
+  <nav class="rail" aria-label="Principal">
+    <a class="logo" href="#" aria-label="Gestión ARCA, inicio">g</a>
+    <a href="#" aria-current="page" aria-label="Panel"><svg class="i"><use href="#i-home"/></svg></a>
+    <a href="#" aria-label="Clientes"><svg class="i"><use href="#i-users"/></svg></a>
+    <a href="#" aria-label="Gestiones"><svg class="i"><use href="#i-stack"/></svg></a>
+    <a href="#" aria-label="Archivos"><svg class="i"><use href="#i-archive"/></svg></a>
+    <div class="bottom">
+      <button id="theme" aria-pressed="false" aria-label="Cambiar a modo claro"><svg class="i"><use href="#i-sun"/></svg></button>
+      <a href="#" aria-label="Configuración"><svg class="i"><use href="#i-gear"/></svg></a>
+      <div class="avatar" aria-label="Lucía Ferrari" role="img">LF</div>
+    </div>
+  </nav>
+
+  <main>
+    <div class="hello">
+      <div>
+        <h1>Buen día, <em>Lucía</em>.</h1>
+        <p>Martes 2 de diciembre · 86 clientes · 1 gestión en curso</p>
+      </div>
+      <button class="btn btn-s"><svg class="i"><use href="#i-search"/></svg>Buscar cliente o CUIT</button>
+    </div>
+
+    <div class="grid">
+      <section class="card" aria-labelledby="new">
+        <h2 id="new">Nueva gestión</h2>
+        <p class="sub">Una operación, muchos clientes, una sola acción.</p>
+        <div class="ops" role="group" aria-label="Operación">
+          <button class="chip" aria-pressed="true"><svg class="i" style="width:16px;height:16px"><use href="#i-file"/></svg>Descargar Mis Comprobantes</button>
+          <span class="chip" style="border-style:dashed">Más operaciones, de a una</span>
+        </div>
+        <ol class="steps">
+          <li class="done"><span class="n" aria-hidden="true">✓</span><div><b>Clientes</b><span class="v">48 elegidos · los que tienen clave guardada</span></div><button class="btn btn-g edit">Cambiar</button></li>
+          <li class="done"><span class="n" aria-hidden="true">✓</span><div><b>Período</b><span class="v">Noviembre 2026 · emitidos y recibidos</span></div><button class="btn btn-g edit">Cambiar</button></li>
+          <li><span class="n">3</span><div><b>Revisar y lanzar</b><span class="v">Se procesan de a 4 clientes; tarda unos 40 min.</span></div></li>
+        </ol>
+        <button class="btn btn-p"><svg class="i"><use href="#i-play"/></svg>Lanzar sobre 48 clientes</button>
+      </section>
+
+      <section class="card" aria-labelledby="live">
+        <div class="run-head">
+          <div>
+            <h2 id="live">Mis Comprobantes · Noviembre</h2>
+            <p class="sub" style="margin:0">N.º 0142 · lanzada 09:42 · termina cerca de las 10:20</p>
+          </div>
+          <button class="btn btn-s"><svg class="i"><use href="#i-down"/></svg>31 archivos</button>
+        </div>
+        <div class="big">
+          <div><b class="num">31</b><span><svg class="i" style="width:16px;height:16px;color:var(--ok-fg)"><use href="#i-check"/></svg>completados</span></div>
+          <div><b class="num">3</b><span><svg class="i" style="width:16px;height:16px;color:var(--r-fg)"><use href="#i-run"/></svg>en curso</span></div>
+          <div><b class="num">11</b><span><svg class="i" style="width:16px;height:16px;color:var(--q-fg)"><use href="#i-hour"/></svg>en cola</span></div>
+          <div><b class="num">3</b><span><svg class="i" style="width:16px;height:16px;color:var(--err-fg)"><use href="#i-x"/></svg>fallidos</span></div>
+        </div>
+        <div class="matrix" id="matrix" role="img" aria-label="Mapa de 48 clientes: 31 completados, 3 en curso, 11 en cola, 3 fallidos"></div>
+        <ul class="legend">
+          <li><span class="cell c-ok"></span>Completado</li><li><span class="cell c-r"></span>En curso</li><li><span class="cell c-q"></span>En cola</li><li><span class="cell c-err">×</span>Fallido</li>
+        </ul>
+        <div class="fails">
+          <div class="fail"><svg class="i" style="color:var(--err-fg)"><use href="#i-key"/></svg><div class="who">Carolina Benítez <span class="mono num">27-31987456-2</span><small>ARCA rechazó la clave fiscal. No se reintenta.</small></div><button class="btn btn-g">Corregir clave</button></div>
+          <div class="fail"><svg class="i" style="color:var(--err-fg)"><use href="#i-run"/></svg><div class="who">Talleres Rivas SH <span class="mono num">30-71566320-9</span><small>ARCA no respondió después de 2 reintentos.</small></div><button class="btn btn-g">Reintentar</button></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="recent" aria-labelledby="rec">
+      <h2 id="rec">Gestiones recientes</h2>
+      <ul class="rows">
+        <li><span class="id mono num">N.º 0141</span><span>Mis Comprobantes · Octubre 2026</span><span class="num">86 clientes</span><span class="pill p-ok"><svg class="i"><use href="#i-check"/></svg>85 de 86 completados</span><button class="btn btn-g"><svg class="i"><use href="#i-down"/></svg>Descargar</button></li>
+        <li><span class="id mono num">N.º 0140</span><span>Mis Comprobantes · Sep. 2026 (reproceso)</span><span class="num">7 clientes</span><span class="pill p-ok"><svg class="i"><use href="#i-check"/></svg>7 de 7 completados</span><button class="btn btn-g"><svg class="i"><use href="#i-down"/></svg>Descargar</button></li>
+        <li><span class="id mono num">N.º 0139</span><span>Mis Comprobantes · Septiembre 2026</span><span class="num">84 clientes</span><span class="pill p-err"><svg class="i"><use href="#i-x"/></svg>77 de 84 · 7 fallidos</span><button class="btn btn-g">Ver fallidos</button></li>
+      </ul>
+    </section>
+  </main>
+</div>
+
+<div class="spec">
+  <div class="spec-head">
+    <div>
+      <h2>Sistema · «Arcilla y agua»</h2>
+      <p>Mezcla: base fría verde-petróleo con acentos cálidos (azafrán, arcilla). Pensado oscuro primero, con un claro arena. Títulos serif con más personalidad, cuerpo sans redondeado, formas suaves y botones píldora.</p>
+    </div>
+    <span class="code">coolors 264653 · 2a9d8f · e9c46a · f4a261 · e76f51</span>
+  </div>
+  <div class="three">
+    <section aria-labelledby="p3">
+      <h3 id="p3">Paleta</h3>
+      <div class="dots">
+        <div class="dot"><i style="background:#264653"></i>Petróleo<code>#264653</code></div>
+        <div class="dot"><i style="background:#2a9d8f"></i>Agua<code>#2a9d8f</code></div>
+        <div class="dot"><i style="background:#e9c46a"></i>Azafrán<code>#e9c46a</code></div>
+        <div class="dot"><i style="background:#f4a261"></i>Arena<code>#f4a261</code></div>
+        <div class="dot"><i style="background:#e76f51"></i>Arcilla<code>#e76f51</code></div>
+      </div>
+      <div class="pair">
+        <div style="background:#11232a;color:#f1ead8;border:1px solid #2a4a55"><b>Oscuro</b><br>fondo #11232a<br>acción azafrán</div>
+        <div style="background:#f7f1e3;color:#1d3640;border:1px solid #e0d3b5"><b>Claro</b><br>fondo #f7f1e3<br>acción petróleo</div>
+      </div>
+      <p class="note">Agua = éxito, arena = en curso, arcilla = error. Ninguno es azul; el fondo oscuro no es negro.</p>
+    </section>
+    <section aria-labelledby="t3">
+      <h3 id="t3">Tipografía</h3>
+      <div class="tline"><small>Display · serif 38 / 500</small><span style="font-family:var(--serif);font-size:38px;line-height:1.1">Buen día, <em style="color:var(--primary)">Lucía</em>.</span></div>
+      <div class="tline"><small>Título · serif 22 / 500</small><span style="font-family:var(--serif);font-size:22px">Gestiones recientes</span></div>
+      <div class="tline"><small>Cuerpo · sans 15 / 400</small><span>Una operación, muchos clientes, una sola acción.</span></div>
+      <div class="tline"><small>Dato · mono 13</small><span class="mono num">N.º 0142 · 30-71566320-9</span></div>
+      <p class="note">Producción: <b>Fraunces</b> (títulos), <b>Figtree</b> (cuerpo), <b>JetBrains Mono</b> (datos).</p>
+    </section>
+    <section aria-labelledby="c3">
+      <h3 id="c3">Componentes e íconos</h3>
+      <div class="stack">
+        <div class="row"><button class="btn btn-p"><svg class="i"><use href="#i-play"/></svg>Lanzar</button><button class="btn btn-s">Cancelar</button><button class="btn btn-d">Eliminar</button></div>
+        <div class="row"><span class="pill p-q"><svg class="i"><use href="#i-hour"/></svg>En cola</span><span class="pill p-r"><svg class="i"><use href="#i-run"/></svg>En curso</span><span class="pill p-ok"><svg class="i"><use href="#i-check"/></svg>Completado</span><span class="pill p-err"><svg class="i"><use href="#i-x"/></svg>Fallido</span></div>
+        <label class="field">Período<select><option>Noviembre 2026</option><option>Octubre 2026</option></select><small>Mes calendario completo.</small></label>
+        <div class="icons" style="width:100%">
+          <figure><svg class="i"><use href="#i-users"/></svg>Clientes</figure>
+          <figure><svg class="i"><use href="#i-file"/></svg>Comprobante</figure>
+          <figure><svg class="i"><use href="#i-key"/></svg>Clave</figure>
+          <figure><svg class="i"><use href="#i-archive"/></svg>Archivos</figure>
+        </div>
+        <p class="note">Íconos <b>Phosphor</b> en peso <i>duotone</i> (<code>@phosphor-icons/react</code>): seis pesos por ícono, el duotone suma calidez. Radios 10–16px.</p>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+const m=document.getElementById('matrix');
+const s=[...Array(31).fill('ok'),...Array(3).fill('r'),...Array(11).fill('q'),...Array(3).fill('err')];
+[5,18,40].forEach((p,k)=>{const e=s.splice(45+k,1)[0];s.splice(p,0,e);});
+s.forEach(c=>{const d=document.createElement('span');d.className='cell c-'+c;if(c==='err')d.textContent='×';m.appendChild(d);});
+const t=document.getElementById('theme');
+t.addEventListener('click',()=>{const l=document.documentElement.dataset.theme==='light';document.documentElement.dataset.theme=l?'dark':'light';t.setAttribute('aria-pressed',String(!l));t.setAttribute('aria-label',l?'Cambiar a modo claro':'Cambiar a modo oscuro');});
+</script>
+</body>
+</html>

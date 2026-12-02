@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dirección 02 · Frío «Pino»</title>
+<style>
+/* Tokens — direction 02 (cool, no blue). Palette based on coolors 2f3e46-354f52-52796f-84a98c-cad2c5, tuned for AA. */
+:root{
+  --bg:#f2f5f3; --surface:#fbfcfb; --surface-2:#e8ece9; --line:#d5ddd8; --line-strong:#aebcb4;
+  --ink:#1f2b30; --ink-2:#52615f; --primary:#2f5249; --primary-hover:#24423a; --on-primary:#f4f8f5;
+  --accent:#84a98c; --accent-soft:#e0ebe2; --focus:#2f7a63;
+  --side:#2f3e46; --side-ink:#e1e9e5; --side-ink-2:#a9bab3; --side-active:#3b5258; --side-mark:#9cc3a4;
+  --q-fg:#4f5c5a; --q-bg:#e4e9e7; --r-fg:#7a5200; --r-bg:#f6e9c6; --ok-fg:#256341; --ok-bg:#d8ede0; --err-fg:#a2301d; --err-bg:#f7dfd8;
+  --sans:"IBM Plex Sans","Adwaita Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono","iA Writer Mono S",ui-monospace,monospace;
+  --r:4px;
+}
+[data-theme=dark]{
+  --bg:#141c1f; --surface:#1a2428; --surface-2:#223035; --line:#2c3a3f; --line-strong:#41545a;
+  --ink:#e3ebe7; --ink-2:#9fb1ab; --primary:#8fb89a; --primary-hover:#a6caae; --on-primary:#132019;
+  --accent:#84a98c; --accent-soft:#22362c; --focus:#a6d3b2;
+  --side:#0f1618; --side-ink:#dde7e2; --side-ink-2:#8fa29b; --side-active:#1f2d31; --side-mark:#8fb89a;
+  --q-fg:#b5c3be; --q-bg:#26343a; --r-fg:#eec36b; --r-bg:#3a2f14; --ok-fg:#93d4ab; --ok-bg:#1b3527; --err-fg:#f3a396; --err-bg:#42231d;
+}
+*{box-sizing:border-box}
+html{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.45}
+body{margin:0;width:1440px}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:var(--mono);font-size:13px}
+h1,h2,h3{font-weight:600;margin:0;letter-spacing:-.015em}
+
+.app{display:grid;grid-template-columns:232px 1fr;min-height:860px}
+.side{background:var(--side);color:var(--side-ink);display:flex;flex-direction:column;padding:20px 12px}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 10px 24px;font-weight:600;font-size:16px;color:var(--side-ink);text-decoration:none}
+.mark{width:28px;height:28px;border-radius:6px;background:var(--side-mark);color:var(--side);display:grid;place-items:center;font-weight:700;font-size:13px}
+.side h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--side-ink-2);font-weight:600;padding:16px 10px 6px}
+.side ul{list-style:none;margin:0;padding:0}
+.side a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--r);color:var(--side-ink-2);text-decoration:none}
+.side a:hover{color:var(--side-ink);background:var(--side-active)}
+.side a[aria-current]{color:var(--side-ink);background:var(--side-active);box-shadow:inset 3px 0 0 var(--side-mark)}
+.side .count{margin-left:auto;font-size:12px;color:var(--side-ink-2)}
+.side .foot{margin-top:auto;border-top:1px solid #ffffff1a;padding:14px 10px 0;font-size:13px}
+.side .foot b{display:block;font-weight:600}
+.side .foot span{color:var(--side-ink-2)}
+.side .foot button{margin-top:12px;width:100%;justify-content:center;background:transparent;color:var(--side-ink);border:1px solid #ffffff33}
+
+.content{padding:28px 36px}
+.page-head{display:flex;align-items:center;gap:16px;margin-bottom:20px}
+.page-head h1{font-size:24px}
+.page-head .sub{color:var(--ink-2)}
+.page-head .actions{margin-left:auto;display:flex;gap:8px}
+.btn{display:inline-flex;align-items:center;gap:8px;font:inherit;font-weight:500;padding:7px 14px;border-radius:var(--r);border:1px solid transparent;cursor:pointer;line-height:1.3}
+.btn-p{background:var(--primary);color:var(--on-primary)} .btn-p:hover{background:var(--primary-hover)}
+.btn-s{background:var(--surface);color:var(--ink);border-color:var(--line-strong)} .btn-s:hover{background:var(--surface-2)}
+.btn-g{background:transparent;color:var(--ink-2)} .btn-g:hover{background:var(--surface-2);color:var(--ink)}
+.btn-d{background:var(--surface);color:var(--err-fg);border-color:currentColor}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.btn-icon{padding:6px}
+
+.toolbar{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.search{display:flex;align-items:center;gap:8px;border:1px solid var(--line-strong);background:var(--surface);border-radius:var(--r);padding:0 10px;width:320px;color:var(--ink-2)}
+.search input{border:0;background:transparent;font:inherit;color:var(--ink);padding:7px 0;flex:1;outline:none}
+.search:focus-within{outline:2px solid var(--focus);outline-offset:1px}
+.seg{display:flex;border:1px solid var(--line-strong);border-radius:var(--r);overflow:hidden}
+.seg button{font:inherit;background:var(--surface);color:var(--ink-2);border:0;border-right:1px solid var(--line);padding:6px 12px;cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--accent-soft);color:var(--ink);font-weight:600}
+
+.bulk{display:flex;align-items:center;gap:12px;background:var(--primary);color:var(--on-primary);border-radius:6px;padding:8px 8px 8px 16px;margin-bottom:12px}
+.bulk b{font-weight:600}
+.bulk .sel{display:flex;align-items:center;gap:8px;background:#ffffff1f;border:1px solid #ffffff40;color:inherit;border-radius:var(--r);padding:6px 10px;font:inherit}
+.bulk .go{margin-left:auto;background:var(--on-primary);color:var(--primary)}
+[data-theme=dark] .bulk .sel{background:#0000001a;border-color:#00000033}
+
+table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+th{font-size:12px;font-weight:600;color:var(--ink-2);text-align:left;padding:8px 12px;background:var(--surface-2);border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:7px 12px;border-bottom:1px solid var(--line);height:40px}
+tr:last-child td{border-bottom:0}
+tr[aria-selected=true] td{background:var(--accent-soft)}
+tbody tr:hover td{background:var(--surface-2)}
+tbody tr[aria-selected=true]:hover td{background:var(--accent-soft)}
+.r{text-align:right}
+.cb{width:16px;height:16px;accent-color:var(--primary);margin:0;vertical-align:middle}
+.muted{color:var(--ink-2)}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;padding:1px 8px 1px 6px;border-radius:var(--r);white-space:nowrap}
+.tag .i{width:13px;height:13px;stroke-width:2}
+.t-q{color:var(--q-fg);background:var(--q-bg)} .t-r{color:var(--r-fg);background:var(--r-bg)} .t-ok{color:var(--ok-fg);background:var(--ok-bg)} .t-err{color:var(--err-fg);background:var(--err-bg)}
+.pager{display:flex;justify-content:space-between;align-items:center;padding:10px 2px;color:var(--ink-2);font-size:13px}
+
+.spec{border-top:1px solid var(--line);padding:44px 36px 56px;background:var(--surface)}
+.spec-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:28px;gap:24px}
+.spec-head h2{font-size:26px}
+.spec-head p{margin:6px 0 0;color:var(--ink-2);max-width:72ch}
+.tagline{font-family:var(--mono);font-size:12px;color:var(--ink-2);border:1px solid var(--line);padding:4px 8px;border-radius:var(--r);white-space:nowrap}
+.grid4{display:grid;grid-template-columns:1.15fr 1fr 1fr .9fr;gap:32px}
+.spec h3{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-2);margin-bottom:14px}
+.ramp{display:flex;border-radius:6px;overflow:hidden;border:1px solid var(--line);margin-bottom:10px}
+.ramp div{flex:1;height:56px;display:flex;align-items:flex-end;padding:6px;font-family:var(--mono);font-size:10px}
+.roles{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;font-size:13px}
+.roles i{width:18px;height:18px;border-radius:4px;border:1px solid var(--line)}
+.roles code{font-family:var(--mono);font-size:12px;color:var(--ink-2)}
+.ts>div{padding:8px 0;border-bottom:1px solid var(--line)}
+.ts small{display:block;color:var(--ink-2);font-size:11px;font-family:var(--mono)}
+.stack{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.field{display:flex;flex-direction:column;gap:5px;font-weight:500;width:100%}
+.field input{font:inherit;font-weight:400;padding:7px 10px;border:1px solid var(--line-strong);border-radius:var(--r);background:var(--surface);color:var(--ink)}
+.field input[aria-invalid=true]{border-color:var(--err-fg)}
+.field .error{color:var(--err-fg);font-size:12px;font-weight:400}
+.icons{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.icons figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 2px;border:1px solid var(--line);border-radius:var(--r);font-size:11px;color:var(--ink-2)}
+.icons .i{width:22px;height:22px;color:var(--ink)}
+.note{font-size:13px;color:var(--ink-2)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-dash" viewBox="0 0 24 24"><path d="M4 4h6v8H4zM14 4h6v4h-6zM14 12h6v8h-6zM4 16h6v4H4z"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 3.13a4 4 0 0 1 0 7.75M21 21v-2a4 4 0 0 0-3-3.85"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3v7h6l-8 11v-7H5l8-11"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m21 21-6-6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><path d="M16.555 3.843l3.602 3.602a2.877 2.877 0 0 1 0 4.069l-2.643 2.643a2.877 2.877 0 0 1-4.069 0l-.301-.301-6.558 6.558a2 2 0 0 1-1.239.578L5.172 21H4a1 1 0 0 1-1-1v-1.172a2 2 0 0 1 .467-1.284l.119-.13L4 17h2v-2h2v-2l2.144-2.144-.301-.301a2.877 2.877 0 0 1 0-4.069l2.643-2.643a2.877 2.877 0 0 1 4.069 0z"/><path d="M15 9h.01"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.363 3.591 2.257 17.125a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636-2.87L13.637 3.59a1.914 1.914 0 0 0-3.274 0z"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2M7 11l5 5 5-5M12 4v12"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3h.393a7.5 7.5 0 0 0 7.92 12.446A9 9 0 1 1 12 2.992z"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 4h16v2.172a2 2 0 0 1-.586 1.414L15 12v7l-6 2v-8.5L4.52 7.572A2 2 0 0 1 4 6.227z"/></symbol>
+</svg>
+
+<div class="app">
+  <aside class="side">
+    <a class="brand" href="#"><span class="mark" aria-hidden="true">GA</span>Gestión ARCA</a>
+    <nav aria-label="Principal">
+      <ul>
+        <li><a href="#"><svg class="i"><use href="#i-dash"/></svg>Panel</a></li>
+        <li><a href="#" aria-current="page"><svg class="i"><use href="#i-users"/></svg>Clientes<span class="count num">86</span></a></li>
+        <li><a href="#"><svg class="i"><use href="#i-bolt"/></svg>Gestiones<span class="count num">3 activas</span></a></li>
+        <li><a href="#"><svg class="i"><use href="#i-folder"/></svg>Archivos</a></li>
+      </ul>
+      <h2>Estudio</h2>
+      <ul><li><a href="#"><svg class="i"><use href="#i-gear"/></svg>Configuración</a></li></ul>
+    </nav>
+    <div class="foot">
+      <b>Lucía Ferrari</b><span>Estudio Ferrari &amp; Asoc.</span>
+      <button class="btn" id="theme" aria-pressed="false"><svg class="i"><use href="#i-moon"/></svg><span>Modo oscuro</span></button>
+    </div>
+  </aside>
+
+  <main class="content">
+    <div class="page-head">
+      <h1>Clientes</h1><span class="sub num">86 clientes · 3 con clave rechazada</span>
+      <div class="actions">
+        <button class="btn btn-s"><svg class="i"><use href="#i-down"/></svg>Exportar</button>
+        <button class="btn btn-p"><svg class="i"><use href="#i-plus"/></svg>Nuevo cliente</button>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <label class="search"><svg class="i"><use href="#i-search"/></svg><span class="visually-hidden" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Buscar clientes</span><input placeholder="Buscar por nombre o CUIT"></label>
+      <div class="seg" role="group" aria-label="Filtrar por clave fiscal">
+        <button aria-pressed="true">Todos <span class="num">86</span></button>
+        <button aria-pressed="false">Clave guardada <span class="num">79</span></button>
+        <button aria-pressed="false">Rechazada <span class="num">3</span></button>
+        <button aria-pressed="false">Sin clave <span class="num">4</span></button>
+      </div>
+      <button class="btn btn-g" style="margin-left:auto"><svg class="i"><use href="#i-filter"/></svg>Más filtros</button>
+    </div>
+
+    <div class="bulk" role="region" aria-label="Acciones sobre la selección">
+      <span><b class="num">5 clientes</b> seleccionados</span>
+      <button class="btn btn-g" style="color:inherit">Quitar selección</button>
+      <span style="margin-left:auto">Operación</span>
+      <button class="sel">Descargar Mis Comprobantes · Noviembre 2026<svg class="i"><use href="#i-chev"/></svg></button>
+      <button class="btn go" style="margin-left:0"><svg class="i"><use href="#i-bolt"/></svg>Lanzar gestión</button>
+    </div>
+
+    <table>
+      <thead><tr>
+        <th style="width:36px"><input type="checkbox" class="cb" aria-label="Seleccionar todos"></th>
+        <th scope="col">Cliente</th><th scope="col">CUIT</th><th scope="col">Clave fiscal</th><th scope="col">Última gestión</th><th scope="col" class="r">Comprobantes nov.</th><th style="width:44px"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Acciones</span></th>
+      </tr></thead>
+      <tbody>
+        <tr aria-selected="true"><td><input type="checkbox" class="cb" checked aria-label="Seleccionar Panadería La Espiga SRL"></td><td>Panadería La Espiga SRL</td><td class="mono num">30-71234567-8</td><td><span class="tag t-ok"><svg class="i"><use href="#i-check"/></svg>Guardada</span></td><td class="muted">Hoy 09:51 · completada</td><td class="r num">312</td><td><button class="btn btn-g btn-icon" aria-label="Más acciones"><svg class="i"><use href="#i-dots"/></svg></button></td></tr>
+        <tr aria-selected="true"><td><input type="checkbox" class="cb" checked aria-label="Seleccionar Distribuidora Norte SA"></td><td>Distribuidora Norte SA</td><td class="mono num">30-70985412-3</td><td><span class="tag t-ok"><svg class="i"><use href="#i-check"/></svg>Guardada</span></td><td class="muted">Hoy 09:53 · completada</td><td class="r num">1.208</td><td><button class="btn btn-g btn-icon" aria-label="Más acciones"><svg class="i"><use href="#i-dots"/></svg></button></td></tr>
+        <tr><td><input type="checkbox" class="cb" aria-label="Seleccionar Carolina Benítez"></td><td>Carolina Benítez</td><td class="mono num">27-31987456-2</td><td><span class="tag t-err"><svg class="i"><use href="#i-alert"/></svg>Rechazada por ARCA</span></td><td class="muted">Hoy 09:47 · fallida</td><td class="r num muted">—</td><td><button class="btn btn-g btn-icon" aria-label="Más acciones"><svg class="i"><use href="#i-dots"/></svg></button></td></tr>
+        <tr aria-selected="true"><td><input type="checkbox" class="cb" checked aria-label="Seleccionar Martín Gutiérrez"></td><td>Martín Gutiérrez</td><td class="mono num">20-28456123-4</td><td><span class="tag t-ok"><svg class="i"><use href="#i-check"/></svg>Guardada</span></td><td class="muted">En curso</td><td class="r num muted">—</td><td><button class="btn btn-g btn-icon" aria-label="Más acciones"><svg class="i"><use href="#i-dots"/></svg></button></td></tr>
+        <tr><td><input type="checkbox" class="cb" aria-label="Seleccionar Ferretería El Tornillo SRL"></td><td>Ferretería El Tornillo SRL</td><td class="mono num">30-71045789-1</td><td><span class="tag t-q"><svg class="i"><use href="#i-minus"/></svg>Sin cargar</span></td><td class="muted">Nunca</td><td class="r num muted">—</td><td><button class="btn btn-g btn-icon" aria-label="Más acciones"><svg class="i"><use href="#i-dots"/></svg></button></td></tr>
+        <tr aria-selected="true"><td><input type="checkbox" class="cb" checked aria-label="Seleccionar Agro Los Álamos SA"></td><td>Agro Los Álamos SA</td><td class="mono num">30-70654321-5</td><td><span class="tag t-ok"><svg class="i"><use href="#i-check"/></svg>Guardada</span></td><td class="muted">28 nov · completada</td><td class="r num">4.517</td><td><button class="btn btn-g btn-icon" aria-label="Más acciones"><svg class="i"><use href="#i-dots"/></svg></button></td></tr>
+        <tr aria-selected="true"><td><input type="checkbox" class="cb" checked aria-label="Seleccionar Sofía Alonso"></td><td>Sofía Alonso</td><td class="mono num">27-35210987-6</td><td><span class="tag t-ok"><svg class="i"><use href="#i-check"/></svg>Guardada</span></td><td class="muted">En cola</td><td class="r num muted">—</td><td><button class="btn btn-g btn-icon" aria-label="Más acciones"><svg class="i"><use href="#i-dots"/></svg></button></td></tr>
+        <tr><td><input type="checkbox" class="cb" aria-label="Seleccionar Talleres Rivas SH"></td><td>Talleres Rivas SH</td><td class="mono num">30-71566320-9</td><td><span class="tag t-ok"><svg class="i"><use href="#i-check"/></svg>Guardada</span></td><td class="muted">Hoy 09:58 · fallida (ARCA no respondió)</td><td class="r num muted">—</td><td><button class="btn btn-g btn-icon" aria-label="Más acciones"><svg class="i"><use href="#i-dots"/></svg></button></td></tr>
+        <tr><td><input type="checkbox" class="cb" aria-label="Seleccionar Julieta Paz"></td><td>Julieta Paz</td><td class="mono num">27-38654120-7</td><td><span class="tag t-ok"><svg class="i"><use href="#i-check"/></svg>Guardada</span></td><td class="muted">27 nov · completada</td><td class="r num">58</td><td><button class="btn btn-g btn-icon" aria-label="Más acciones"><svg class="i"><use href="#i-dots"/></svg></button></td></tr>
+      </tbody>
+    </table>
+    <div class="pager"><span class="num">1–9 de 86</span><span><button class="btn btn-s" disabled>Anterior</button> <button class="btn btn-s">Siguiente</button></span></div>
+  </main>
+</div>
+
+<div class="spec">
+  <div class="spec-head">
+    <div>
+      <h2>Sistema · «Pino»</h2>
+      <p>Frío sin caer en el azul: verdes grisáceos y pizarra. Una sola familia sans (IBM Plex) para todo, densa y técnica, pensada para trabajar con listas largas todo el día. La barra lateral oscura ancla la navegación.</p>
+    </div>
+    <span class="tagline">coolors 2f3e46 · 354f52 · 52796f · 84a98c · cad2c5</span>
+  </div>
+  <div class="grid4">
+    <section aria-labelledby="p2">
+      <h3 id="p2">Paleta</h3>
+      <div class="ramp">
+        <div style="background:#2f3e46;color:#e1e9e5">2f3e46</div><div style="background:#354f52;color:#e1e9e5">354f52</div><div style="background:#52796f;color:#fff">52796f</div><div style="background:#84a98c;color:#1f2b30">84a98c</div><div style="background:#cad2c5;color:#1f2b30">cad2c5</div>
+      </div>
+      <div class="roles">
+        <i style="background:var(--bg)"></i><span>Fondo</span><code>#f2f5f3</code>
+        <i style="background:var(--ink)"></i><span>Texto</span><code>#1f2b30</code>
+        <i style="background:var(--primary)"></i><span>Acción (pino)</span><code>#2f5249</code>
+        <i style="background:var(--side)"></i><span>Barra lateral</span><code>#2f3e46</code>
+        <i style="background:var(--accent-soft)"></i><span>Selección</span><code>#e0ebe2</code>
+        <i style="background:var(--r-fg)"></i><span>En curso / aviso</span><code>#7a5200</code>
+        <i style="background:var(--err-fg)"></i><span>Error</span><code>#a2301d</code>
+      </div>
+    </section>
+    <section aria-labelledby="t2">
+      <h3 id="t2">Tipografía · todo sans</h3>
+      <div class="ts">
+        <div><small>H1 · 24 / 600</small><span style="font-size:24px;font-weight:600;letter-spacing:-.015em">Clientes</span></div>
+        <div><small>H2 · 18 / 600</small><span style="font-size:18px;font-weight:600">Gestiones activas</span></div>
+        <div><small>Cuerpo · 14 / 400</small><span>Elegí clientes y lanzá la operación.</span></div>
+        <div><small>Etiqueta · 12 / 600 mayús.</small><span style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-2)">Clave fiscal</span></div>
+        <div><small>Mono · 13</small><span class="mono num">20-28456123-4 · 4.517</span></div>
+      </div>
+      <p class="note">Producción: <b>IBM Plex Sans</b> + <b>IBM Plex Mono</b>. Origen corporativo (IBM), muy legible en tamaños chicos.</p>
+    </section>
+    <section aria-labelledby="c2">
+      <h3 id="c2">Componentes</h3>
+      <div class="stack">
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-p">Guardar cliente</button><button class="btn btn-s">Cancelar</button><button class="btn btn-d">Eliminar</button></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="tag t-q"><svg class="i"><use href="#i-minus"/></svg>En cola</span><span class="tag t-r"><svg class="i"><use href="#i-bolt"/></svg>En curso</span><span class="tag t-ok"><svg class="i"><use href="#i-check"/></svg>Completado</span><span class="tag t-err"><svg class="i"><use href="#i-alert"/></svg>Fallido</span></div>
+        <label class="field">Nombre o razón social<input value="Agro Los Álamos SA"></label>
+        <label class="field">CUIT<input class="mono" value="30-7065432" aria-invalid="true" aria-describedby="e2"><span class="error" id="e2">El CUIT tiene 11 dígitos.</span></label>
+      </div>
+      <p class="note">Radio 4px, filas de 40px, etiquetas rectangulares. Selección con fondo salvia, no con azul.</p>
+    </section>
+    <section aria-labelledby="ic2">
+      <h3 id="ic2">Íconos · Tabler, trazo 1.75</h3>
+      <div class="icons">
+        <figure><svg class="i"><use href="#i-users"/></svg>Clientes</figure>
+        <figure><svg class="i"><use href="#i-bolt"/></svg>Gestión</figure>
+        <figure><svg class="i"><use href="#i-key"/></svg>Clave</figure>
+        <figure><svg class="i"><use href="#i-down"/></svg>Descargar</figure>
+        <figure><svg class="i"><use href="#i-search"/></svg>Buscar</figure>
+        <figure><svg class="i"><use href="#i-filter"/></svg>Filtrar</figure>
+        <figure><svg class="i"><use href="#i-alert"/></svg>Alerta</figure>
+        <figure><svg class="i"><use href="#i-folder"/></svg>Archivos</figure>
+      </div>
+      <p class="note">Tabler (<code>@tabler/icons-react</code>): más de 5.000 íconos, geometría más cuadrada que Lucide.</p>
+    </section>
+  </div>
+</div>
+
+<script>
+const t=document.getElementById('theme');
+t.addEventListener('click',()=>{const d=document.documentElement.dataset.theme==='dark';document.documentElement.dataset.theme=d?'light':'dark';t.setAttribute('aria-pressed',String(!d));t.querySelector('span').textContent=d?'Modo oscuro':'Modo claro';});
+</script>
+</body>
+</html>

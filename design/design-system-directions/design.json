@@ -1,0 +1,56 @@
+{
+  "title": "Design system — direcciones visuales",
+  "brief": "Explorar paleta (fría, cálida, mezcla; sin azul genérico ni blanco/negro tipo Vercel), tipografía (serif vs sans), formas de componentes y pack de íconos para la app de gestiones masivas en ARCA para contadores. Cada dirección trae modo claro y oscuro.",
+  "artboards": [
+    {
+      "file": "01-calido-papel-contable.html",
+      "title": "01 · Cálido «Papel contable»",
+      "tradeoff": "Serif + papel transmite estudio profesional y confianza; menos densidad, top-nav con poco lugar para crecer en secciones",
+      "width": 1440,
+      "height": 1900
+    },
+    {
+      "file": "02-frio-pino.html",
+      "title": "02 · Frío «Pino»",
+      "tradeoff": "Todo sans, denso y técnico: ideal para listas largas y uso diario; menos personalidad de marca",
+      "width": 1440,
+      "height": 1500
+    },
+    {
+      "file": "03-mezcla-arcilla-y-agua.html",
+      "title": "03 · Mezcla «Arcilla y agua»",
+      "tradeoff": "La más memorable y cálida, oscura primero; más color = más riesgo de ruido y botones píldora menos 'serios'",
+      "width": 1440,
+      "height": 1700
+    },
+    {
+      "file": "04-calido-con-sidebar.html",
+      "title": "04 · Cálido con barra lateral",
+      "tradeoff": "Paleta de la 01 con barra lateral fijable: navegación siempre a mano y escalable; abierta resta ~176 px a las tablas, desfijada exige descubrir el hover",
+      "width": 1440,
+      "height": 2050
+    },
+    {
+      "file": "05-lavanda-y-marino.html",
+      "title": "05 · Lavanda y marino con barra lateral",
+      "tradeoff": "Misma estructura que la 04 con paleta fría marino/lavanda: más corporativa y sobria; se acerca al azul (aunque índigo profundo, no el azul genérico) y pierde calidez",
+      "width": 1440,
+      "height": 2100
+    },
+    {
+      "file": "06-ciruela-y-rosa.html",
+      "title": "06 · Ciruela y rosa con barra lateral",
+      "tradeoff": "Deriva la 05 hacia morado/rosa: más personalidad y calidez sin perder sobriedad; el rosa como acento puede leerse menos 'serio' y en oscuro el botón orquídea queda cerca del rojo de error",
+      "width": 1440,
+      "height": 2150
+    },
+    {
+      "file": "07-lavanda-y-violeta.html",
+      "title": "07 · Lavanda y violeta con barra lateral",
+      "tradeoff": "Toda clara y luminosa, barra lateral clara: la más liviana y amable; menos contraste entre navegación y contenido, y el violeta vivo roza el azul-índigo",
+      "width": 1440,
+      "height": 2150
+    }
+  ],
+  "feature": "odd/tasks/design-system.md"
+}
