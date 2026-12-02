@@ -1,11 +1,8 @@
-import { Button } from "@gestion-arca/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@gestion-arca/ui/components/card";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { getAuth } from "@/lib/auth";
-
-import { signOutAction } from "./actions";
 
 export default async function DashboardPage() {
   const requestHeaders = await headers();
@@ -13,20 +10,19 @@ export default async function DashboardPage() {
   if (!session) redirect("/login");
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-3xl flex-col justify-center gap-6 px-6">
+    <div className="mx-auto flex max-w-3xl flex-col gap-8">
+      <header className="flex flex-col gap-1.5">
+        <h1 className="text-3xl font-semibold">Hola, {session.user.name}</h1>
+        <p className="text-muted-foreground">Esta es tu base para gestionar tu estudio en ARCA.</p>
+      </header>
       <Card>
         <CardHeader>
-          <CardTitle>Hola, {session.user.name}</CardTitle>
+          <CardTitle>Tu panel</CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-col gap-4 text-muted-foreground">
+        <CardContent className="text-muted-foreground">
           <p>Acá van a vivir tus clientes y tus gestiones masivas en ARCA.</p>
-          <form action={signOutAction}>
-            <Button type="submit" variant="outline">
-              Cerrar sesión
-            </Button>
-          </form>
         </CardContent>
       </Card>
-    </main>
+    </div>
   );
 }
