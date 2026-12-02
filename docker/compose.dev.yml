@@ -1,4 +1,5 @@
 # Local development database. Usage: pnpm db:up / pnpm db:down
+# Optional pgAdmin (profile "pgadmin"): pnpm db:admin -> http://localhost:5050
 name: gestion-arca-dev
 
 services:
@@ -23,5 +24,31 @@ services:
       timeout: 5s
       retries: 10
 
+  # Web UI for the dev DB. Opt-in via the "pgadmin" profile so `pnpm db:up`
+  # keeps starting only Postgres. Runs in desktop mode (no login screen) and
+  # registers the dev server from servers.json on first start (empty
+  # pgadmin-data volume), with its password in pgpass, so nothing has to be
+  # configured by hand. Servers added later in the UI persist in the volume.
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    profiles: ["pgadmin"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+      PGPASS_FILE: /pgadmin4/pgpass
+    ports:
+      - "127.0.0.1:${PGADMIN_PORT:-5050}:80"
+    volumes:
+      - pgadmin-data:/var/lib/pgadmin
+      - ./pgadmin/servers.json:/pgadmin4/servers.json:ro
+      - ./pgadmin/pgpass:/pgadmin4/pgpass:ro
+
 volumes:
   pgdata:
+  pgadmin-data:

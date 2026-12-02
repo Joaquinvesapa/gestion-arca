@@ -1,0 +1,14 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "gestion-arca (dev)",
+      "Group": "Servers",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "gestion_arca",
+      "Username": "gestion_arca",
+      "PassFile": "/var/lib/pgadmin/.pgpass",
+      "SSLMode": "prefer"
+    }
+  }
+}

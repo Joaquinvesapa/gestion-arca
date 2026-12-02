@@ -73,18 +73,93 @@ ocupado: `DB_PORT=5434 pnpm db:up`, y ajustá `DATABASE_URL`.
 
 ## Scripts
 
-| Comando                       | Qué hace                                         |
-| ----------------------------- | ------------------------------------------------ |
-| `pnpm dev`                    | Levanta landing, app y worker en modo watch      |
-| `pnpm build`                  | Build de producción de todo (Turborepo)          |
-| `pnpm typecheck`              | `tsc` (TypeScript 7) en cada paquete             |
-| `pnpm test`                   | Vitest en cada paquete                           |
-| `pnpm lint` / `pnpm lint:fix` | oxlint con reglas que usan tipos                 |
-| `pnpm fmt` / `pnpm fmt:check` | oxfmt, que también ordena las clases de Tailwind |
-| `pnpm check`                  | fmt:check + lint + typecheck + test              |
-| `pnpm db:up` / `pnpm db:down` | Postgres de desarrollo en Docker                 |
-| `pnpm db:migrate`             | `prisma migrate dev`                             |
-| `pnpm db:studio`              | Prisma Studio                                    |
+| Comando                       | Qué hace                                           |
+| ----------------------------- | -------------------------------------------------- |
+| `pnpm dev`                    | Levanta landing, app y worker en modo watch        |
+| `pnpm build`                  | Build de producción de todo (Turborepo)            |
+| `pnpm typecheck`              | `tsc` (TypeScript 7) en cada paquete               |
+| `pnpm test`                   | Vitest en cada paquete                             |
+| `pnpm lint` / `pnpm lint:fix` | oxlint con reglas que usan tipos                   |
+| `pnpm fmt` / `pnpm fmt:check` | oxfmt, que también ordena las clases de Tailwind   |
+| `pnpm check`                  | fmt:check + lint + typecheck + test                |
+| `pnpm db:*`                   | Base de datos: ver [Base de datos](#base-de-datos) |
+
+## Base de datos
+
+En desarrollo, Postgres 18 corre en Docker (`docker/compose.dev.yml`) y sus
+datos viven en el volumen `gestion-arca-dev_pgdata`, así que no se pierden al
+bajar los contenedores ni al reiniciar la PC.
+
+| Dato       | Valor                                                                |
+| ---------- | -------------------------------------------------------------------- |
+| Host       | `localhost:5433` (desde pgAdmin: `postgres:5432`)                    |
+| Base       | `gestion_arca`                                                       |
+| Usuario    | `gestion_arca`                                                       |
+| Contraseña | `gestion_arca`                                                       |
+| URL        | `postgresql://gestion_arca:gestion_arca@localhost:5433/gestion_arca` |
+
+### Comandos
+
+| Comando           | Qué hace                                                                                                                           | Cuándo usarlo                                              |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `pnpm db:up`      | Levanta solo Postgres en `localhost:5433`. Si ya está corriendo, no hace nada.                                                     | Antes de `pnpm dev`, o después de reiniciar la PC.         |
+| `pnpm db:admin`   | Levanta Postgres y pgAdmin. Imprime la URL de pgAdmin (`http://localhost:5050`).                                                   | Cuando querés ver o editar datos con interfaz web.         |
+| `pnpm db:cli`     | Abre `pgcli` (consola SQL con autocompletado) conectado a la base. Salís con `\q` o Ctrl+D.                                        | Consultas rápidas desde la terminal.                       |
+| `pnpm db:down`    | Baja Postgres y pgAdmin. **No borra datos**: la base y la configuración de pgAdmin quedan en sus volúmenes.                        | Para liberar memoria o puertos cuando no trabajás.         |
+| `pnpm db:migrate` | Corre `prisma migrate dev`: aplica las migraciones pendientes y, si cambiaste `schema.prisma`, crea una nueva (te pide el nombre). | Al clonar el repo, al bajar cambios o al editar el schema. |
+| `pnpm db:studio`  | Abre Prisma Studio, una vista de las tablas según los modelos de Prisma.                                                           | Para mirar datos con los nombres del modelo.               |
+
+Variables opcionales: `DB_PORT` cambia el puerto de Postgres (por defecto
+`5433`; si lo cambiás, ajustá `DATABASE_URL` en `.env`) y `PGADMIN_PORT` el de
+pgAdmin (por defecto `5050`). Por ejemplo: `PGADMIN_PORT=5051 pnpm db:admin`.
+
+### pgcli
+
+`pnpm db:cli` necesita `pgcli` instalado una vez: `sudo pacman -S pgcli` o
+`uv tool install pgcli`. Algunos comandos útiles adentro:
+
+| Comando      | Qué hace                            |
+| ------------ | ----------------------------------- |
+| `\dt`        | Lista las tablas                    |
+| `\d <tabla>` | Muestra columnas e índices de tabla |
+| `\x`         | Alterna la vista vertical de filas  |
+| `\q`         | Sale                                |
+
+### pgAdmin
+
+`pnpm db:admin` y abrís `http://localhost:5050`. No pide login y ya trae
+registrado el servidor **gestion-arca (dev)** con su contraseña, que se cargan
+desde `docker/pgadmin/servers.json` y `docker/pgadmin/pgpass`.
+
+La configuración (servidores, preferencias, queries guardadas) vive en el
+volumen `gestion-arca-dev_pgadmin-data`: sobrevive a reinicios y a
+`pnpm db:down`, incluidos los servidores que agregues a mano. Los archivos de
+`docker/pgadmin/` solo se importan la primera vez; para volver a aplicarlos:
+
+```bash
+pnpm db:down
+docker volume rm gestion-arca-dev_pgadmin-data   # borra también los servidores agregados a mano
+pnpm db:admin
+```
+
+### Situaciones comunes
+
+- **Después de reiniciar la PC:** `pnpm db:up` (o `pnpm db:admin` si querés
+  pgAdmin). Docker tiene que estar corriendo; con Docker rootless activado por
+  socket arranca solo al usarlo.
+- **Bajaste cambios con migraciones nuevas:** `pnpm db:migrate`.
+- **Empezar con la base vacía** (borra todos los datos de desarrollo):
+
+  ```bash
+  pnpm db:down
+  docker volume rm gestion-arca-dev_pgdata
+  pnpm db:up && pnpm db:migrate
+  ```
+
+  Después volvé a crear tu usuario con `user:create`.
+
+- **Producción:** los backups y restores son otra cosa; ver
+  [docs/deploy.md](docs/deploy.md).
 
 ## Convenciones
 

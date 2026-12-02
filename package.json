@@ -13,7 +13,9 @@
     "fmt:check": "oxfmt --check",
     "check": "pnpm fmt:check && pnpm lint && pnpm typecheck && pnpm test",
     "db:up": "docker compose -f docker/compose.dev.yml up -d",
-    "db:down": "docker compose -f docker/compose.dev.yml down",
+    "db:down": "docker compose -f docker/compose.dev.yml --profile pgadmin down",
+    "db:admin": "docker compose -f docker/compose.dev.yml --profile pgadmin up -d && echo \"pgAdmin: http://localhost:${PGADMIN_PORT:-5050}\"",
+    "db:cli": "pgcli postgresql://gestion_arca:gestion_arca@localhost:${DB_PORT:-5433}/gestion_arca",
     "db:migrate": "pnpm --filter @gestion-arca/db migrate:dev",
     "db:studio": "pnpm --filter @gestion-arca/db studio"
   },
