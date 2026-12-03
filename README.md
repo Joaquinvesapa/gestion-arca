@@ -80,14 +80,16 @@ The root `.env` is read by all apps and packages. If port 5433 is taken:
 ### Test a client's ARCA login
 
 ```bash
-pnpm --filter @gestion-arca/worker arca:login-test --client <clientId> [--headless]
+pnpm --filter @gestion-arca/worker arca:login-test --client <clientId> [--headless] [--fresh]
 ```
 
-Logs in to ARCA once with the client's stored clave fiscal, in a visible Chromium window unless
-you pass `--headless`. It prints the outcome (`OK` or an error code such as `CAPTCHA_REQUIRED`)
-and the session cookies without their values, and saves `lastLoginOk`/`lastLoginAt` when the
-outcome is final. It never solves captchas or records traces. Every login counts toward ARCA's
-controls: see [`docs/arca-automation-research.md`](docs/arca-automation-research.md).
+Reuses the client's saved ARCA session when ARCA still accepts it (no clave sent); otherwise
+logs in once with the stored clave fiscal and saves the new session encrypted. A Chromium
+window is visible unless you pass `--headless`; `--fresh` ignores the saved session. It prints
+the outcome (`Login OK`, `Sesión reutilizada` or an error code such as `CAPTCHA_REQUIRED`) and
+the session cookies without their values, and saves `lastLoginOk`/`lastLoginAt`. It never solves
+captchas or records traces. Every login counts toward ARCA's controls: see
+[`docs/arca-automation-research.md`](docs/arca-automation-research.md).
 
 ## Scripts
 
