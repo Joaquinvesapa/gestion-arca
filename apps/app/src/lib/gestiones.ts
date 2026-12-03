@@ -331,7 +331,15 @@ function readParams(value: unknown): { kinds: Kind[]; dateFrom: string; dateTo: 
 }
 
 const resultSchema = z.object({
-  kinds: z.record(z.string(), z.object({ count: z.number().int().min(0) })).default({}),
+  kinds: z
+    .record(
+      z.string(),
+      z.object({
+        count: z.number().int().min(0).nullable(),
+        warning: z.literal("EXPORT_FORMAT_CHANGED").nullish(),
+      }),
+    )
+    .default({}),
 });
 
 function daysBetween(from: string, to: string): number {
@@ -392,6 +400,8 @@ export interface GestionKindView {
   count: number | null;
   csvId: string | null;
   xlsxId: string | null;
+  /** ARCA's CSV is available but our Excel could not be generated (ARCA changed the format). */
+  warning: "EXPORT_FORMAT_CHANGED" | null;
 }
 
 export interface GestionJobView {
@@ -484,8 +494,15 @@ export async function getGestion(userId: string, runId: string): Promise<Gestion
               const csvId = artifactOf("csv");
               const xlsxId = artifactOf("xlsx");
               files += Number(csvId !== null) + Number(xlsxId !== null);
-              const count = counts.success ? (counts.data.kinds[kind]?.count ?? null) : null;
-              return { kind, state: "done", count, csvId, xlsxId };
+              const stored = counts.success ? counts.data.kinds[kind] : undefined;
+              return {
+                kind,
+                state: "done",
+                count: stored?.count ?? null,
+                csvId,
+                xlsxId,
+                warning: stored?.warning ?? null,
+              };
             }
             return {
               kind,
@@ -493,6 +510,7 @@ export async function getGestion(userId: string, runId: string): Promise<Gestion
               count: null,
               csvId: null,
               xlsxId: null,
+              warning: null,
             };
           });
     const failed = phase === "fail";

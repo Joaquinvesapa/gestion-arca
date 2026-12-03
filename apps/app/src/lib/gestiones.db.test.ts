@@ -511,6 +511,57 @@ describe.skipIf(!enabled)("gestiones (database)", () => {
       });
     });
 
+    it("shows the CSV and the warning for a kind whose export format changed", async () => {
+      const a = await newClient(userA, OWN, "Martín Gutiérrez");
+      const runId = await launched(userA, a, [OWN]);
+      const job = (await db.prisma.operationJob.findMany({ where: { runId } }))[0]!;
+      await db.prisma.operationJob.update({
+        where: { id: job.id },
+        data: {
+          status: "SUCCEEDED",
+          result: {
+            targetCuit: OWN,
+            parserVersion: "v2",
+            kinds: {
+              emitidos: {
+                count: null,
+                csvFile: {},
+                xlsxFile: null,
+                warning: "EXPORT_FORMAT_CHANGED",
+              },
+              recibidos: { count: 3, csvFile: {}, xlsxFile: {} },
+            },
+          },
+        },
+      });
+      const csv = await db.prisma.artifact.create({
+        data: {
+          jobId: job.id,
+          kind: "mis-comprobantes-emitidos-csv",
+          path: `${runId}/${job.id}/e.csv`,
+          fileName: "e.csv",
+          mimeType: "text/csv",
+          sizeBytes: 1,
+        },
+      });
+
+      const detail = await gestiones.getGestion(userA, runId);
+
+      expect(detail!.jobs[0]!.phase).toBe("done");
+      expect(detail!.jobs[0]!.kinds).toEqual([
+        {
+          kind: "emitidos",
+          state: "done",
+          count: null,
+          csvId: csv.id,
+          xlsxId: null,
+          warning: "EXPORT_FORMAT_CHANGED",
+        },
+        { kind: "recibidos", state: "done", count: 3, csvId: null, xlsxId: null, warning: null },
+      ]);
+      expect(detail!.files).toBe(1);
+    });
+
     it("shows the detail with person names, phases, counts and downloads", async () => {
       const a = await newClient(userA, OWN, "Martín Gutiérrez");
       await withRepresentees(a);
@@ -558,8 +609,15 @@ describe.skipIf(!enabled)("gestiones (database)", () => {
         phase: "done",
       });
       expect(ownView.kinds).toEqual([
-        { kind: "emitidos", state: "done", count: 42, csvId: artifact.id, xlsxId: null },
-        { kind: "recibidos", state: "done", count: 0, csvId: null, xlsxId: null },
+        {
+          kind: "emitidos",
+          state: "done",
+          count: 42,
+          csvId: artifact.id,
+          xlsxId: null,
+          warning: null,
+        },
+        { kind: "recibidos", state: "done", count: 0, csvId: null, xlsxId: null, warning: null },
       ]);
       const repView = detail!.jobs.find((j) => j.targetCuit === REP_OK)!;
       expect(repView).toMatchObject({

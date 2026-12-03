@@ -385,7 +385,11 @@ function KindResult({ job, kind }: { job: GestionJobView; kind: GestionKindView 
   return (
     <>
       <span className="min-w-[120px] text-sm text-muted-foreground tabular-nums">
-        {kind.count === null ? "Listo" : `${kind.count} comprobantes`}
+        {kind.warning
+          ? "No pudimos generar el Excel: ARCA cambió el formato del archivo"
+          : kind.count === null
+            ? "Listo"
+            : `${kind.count} comprobantes`}
       </span>
       <span className="flex flex-wrap gap-1">
         {kind.csvId ? (
