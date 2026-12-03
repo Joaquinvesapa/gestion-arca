@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "chosen": "04-confirmacion-con-pasos.html",
+  "handoffs": {
+    "04-confirmacion-con-pasos.html": {
+      "status": "sent",
+      "queued": false,
+      "sentAt": "2026-12-03T11:47:35.920Z",
+      "startedAt": null,
+      "implementedAt": null,
+      "feature": "odd/tasks/arca-login.md"
+    }
+  }
+}

@@ -16,6 +16,13 @@ Approved by the user on 2026-12-03 ("Si arranca con la feature"), accepting the 
 - S4 Live test (proposal point 4): "se lanza a mano; guarda `lastLoginOk` / `lastLoginAt`; si aparece el captcha, lo registramos como dato, no intentamos resolverlo." Client: the one owned by userId `NWC80g8T12FJWoDoAs0hVKX09YHtzZLX` (client `01a239e1-9605-7236-8a33-88341b9db0e3`, the user's own CUIT).
 - S5 Behavior profile (`docs/arca-automation-research.md` §5): one ARCA session at a time (worker concurrency default 1), logins spaced 45–120 s at random, 1.5–4 s between page transitions, stop signals mark the job as needing a human and never retry.
 
+- S6 Clave fiscal test button (L10): "un botón para probar la clave fiscal y eso va a hacer que se configrme la clave fiscal, ademas de hcerlo en la primera corrida de una gestion". Design `design/prueba-clave-fiscal/04-confirmacion-con-pasos.html` (L12): the ficha's clave card gets "Probar clave" ("Probar de nuevo" once confirmed, "Probando…" and disabled while running); it opens the dialog "¿Probar la clave en ARCA?" from artboard 02 and then shows the three phases "En espera", "Ingresando a ARCA", "Resultado" from artboard 03, without the history table. States and copy as in the artboard: Sin probar, en espera, ingresando, Confirmada, Rechazada, "ARCA pidió una verificación manual", "ARCA no está respondiendo" (retrying).
+  - Mechanics: the app cannot run Chromium, so the button creates an internal `verify-credential` run with one job and enqueues it on the worker queue (singleton per client, same pacing). One active check per client: pressing again while one is queued or running enqueues nothing. The ficha refreshes itself while a check is active.
+  - A successful login (check or the first gestión run) sets `lastLoginOk = true` (confirmed). A failed login step records why on the credential; changing the clave or CUIT clears it.
+- S7 "Guardada" becomes "Confirmada" in the ficha, the list and the filter (L12: "Sí, «Confirmada»").
+- S8 A live session (< 12 h) is reused by the test, sending no clave (L12: "Reusar la sesión (recomendado)").
+- S9 Same branch and PR as the rest of arca-login (L12: "En esta misma rama").
+
 ## Tasks
 
 - T1 [S1, S5] Browser + queue base: launch options, crash = retryable, singleton queue, error codes for stop signals, pacing helper, concurrency default 1. Route: inline. Commit: 37fa787 (research doc: 37ce571) ✅
@@ -23,6 +30,11 @@ Approved by the user on 2026-12-03 ("Si arranca con la feature"), accepting the 
 - T3 [S4] Manual login test command + live run with the S4 client. Route: inline. Commit: see L6 (this commit) ✅
 - T4 [S3] Encrypted per-client session store with 12 h TTL + logged-in probe, used by run-job. Route: inline. Risk: item 2 (session cookies). Commit: see L7 (this commit) ✅
 - T5 [S1–S5] Independent verification (Risk: item 2). Route: gentle-ai-verify mx7gca9w-5-xjjm. Fixes: see L9 (this commit) ✅
+
+- T6 [S6] Chosen artboard 04 (02 dialog + 03 phases). Route: inline. Commit: this design commit ✅
+- T7 [S6, S8] Worker + data: `verify-credential` internal operation, job phase (`operation_job.step`), `arca_credential.lastLoginError`, recorded only for login-step failures; cleared on success and on clave/CUIT change. Route: inline. Risk: item 1 (migration). Commit: —
+- T8 [S6, S7] App: pg-boss producer, `requestCredentialCheck` server action (session + ownership, one active check per client), check-state derivation, ficha UI with dialog, phases and polling, "Confirmada" label. Route: inline. Risk: item 2 (authorization of an action that logs in to ARCA). Commit: —
+- T9 [S6–S9] Independent verification. Route: gentle-ai-verify. Commit: —
 
 ## Log
 
@@ -37,3 +49,4 @@ Approved by the user on 2026-12-03 ("Si arranca con la feature"), accepting the 
 - L9 (verification T5, gentle-ai-verify mx7gca9w-5-xjjm) S1 met, S2/S3 partially met, S4 rests on live evidence, S5 met. Fixed: BLOCKER clave in pg-boss output via `cause` (ArcaError no longer takes a cause; non-serialized `diagnostic`; pg-boss only receives `new Error(code)`); MAJOR raw error message printed by arca-login-test (now name only); MAJOR session cookies in failure traces (snapshots off; test asserts the portal cookie is absent, fails with snapshots on); MAJOR session not cleared when the clave or CUIT changes in the app (cleared in `apps/app/src/lib/clients.ts`, DB tests). MINORs fixed: requeue message, failed relaunch = BROWSER_CRASHED, "será bloqueada" warning = INVALID_CREDENTIALS, ARCA text kept out of job.error, session dropped on UNEXPECTED_PAGE, queue options comment, Xvfb stale lock + readiness wait. Accepted: the password can be resent on a retried attempt after a crash/shutdown (max 3 attempts, 45-120 s apart); S4 captcha "registered as data" = printed outcome + this Log.
 - L10 (user, 2026-12-03) "Necesito primero que actualices esta rama porque development esta ahead con algunos cambios. Luego tenemos que agreguar una cosa dentro del perfil del cliente y lo que quiero es que tengamos un botón para probar la clave fiscal y eso va a hacer que se configrme la clave fiscal, ademas de hcerlo en la primera corrida de una gestion"
 - L11 (2026-12-03) Rebased onto origin/development 839977e (AGENTS.md: English docs and commits, design approval before UI). Commits reworded to English; research doc translated and renamed to `docs/arca-automation-research.md`; README/deploy edits translated. Design `design/prueba-clave-fiscal/` with artboards 01-en-la-tarjeta, 02-con-confirmacion, 03-pasos-e-historial, waiting for the user's choice. Proposed mechanics: the app cannot run Chromium, so the button enqueues a job for the worker (singleton per client, same pacing); the ficha polls the result; the first gestión run already sets lastLoginOk=true on login (run-job).
+- L12 (user decisions 2026-12-03) Direction: "Vamos con la 02 pero me gusta de la 3 que te muestra cada fase" → artboard 04-confirmacion-con-pasos (chosen; 01-03 are alternatives). Label: "Sí, «Confirmada»". Live session: "Reusar la sesión (recomendado)". Delivery: "En esta misma rama".
