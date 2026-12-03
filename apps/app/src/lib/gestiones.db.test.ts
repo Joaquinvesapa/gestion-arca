@@ -1,0 +1,572 @@
+import { randomBytes, randomUUID } from "node:crypto";
+
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { EnqueueOperationJob } from "./credential-checks.ts";
+import { ENQUEUE_FAILED_MESSAGE } from "./gestion-states.ts";
+
+vi.mock("server-only", () => ({}));
+
+/**
+ * Integration tests against a real Postgres, like credential-checks.db.test.ts: throw-away
+ * users removed in `afterAll` (clients, runs, jobs and artifacts cascade). Opt in with
+ * CLIENTS_DB_TEST=1 and DATABASE_URL. The queue is a fake `enqueue`: nothing reaches pg-boss.
+ */
+const enabled = process.env.CLIENTS_DB_TEST === "1" && Boolean(process.env.DATABASE_URL);
+
+const OWN = "20284561237";
+const REP_OK = "30715984326";
+const REP_NO = "30716200154";
+const OTHER = "20331112225";
+const SERVICE = "Mis Comprobantes";
+
+function isoDaysAgo(days: number): string {
+  const ms = Date.now() - days * 86_400_000;
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Argentina/Buenos_Aires",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(ms));
+}
+
+const period = { dateFrom: isoDaysAgo(8), dateTo: isoDaysAgo(2) };
+
+describe.skipIf(!enabled)("gestiones (database)", () => {
+  const key = randomBytes(32);
+  const run = randomUUID().slice(0, 8);
+  const userA = `ge-a-${run}`;
+  const userB = `ge-b-${run}`;
+  let db: typeof import("@gestion-arca/db");
+  let clients: typeof import("./clients.ts");
+  let gestiones: typeof import("./gestiones.ts");
+
+  async function newClient(userId: string, cuit: string, name = "Cliente") {
+    const result = await clients.createClientForUser(
+      userId,
+      { name, cuit, ivaCondition: null, clave: "clave-secreta" },
+      key,
+    );
+    if (!result.ok) throw new Error(`setup failed: ${JSON.stringify(result)}`);
+    return result.id;
+  }
+
+  async function withRepresentees(clientId: string) {
+    await db.prisma.client.update({
+      where: { id: clientId },
+      data: { hasRelations: true, relationsSyncedAt: new Date() },
+    });
+    await db.prisma.clientRepresentee.createMany({
+      data: [
+        { clientId, cuit: REP_OK, name: "Fideicomiso Los Aromos", services: [SERVICE] },
+        { clientId, cuit: REP_NO, name: "Sucesión de Hugo", services: ["Libro de IVA Digital"] },
+      ],
+    });
+  }
+
+  function input(
+    targets: { clientId: string; cuits: string[] }[],
+    over: Record<string, unknown> = {},
+  ) {
+    return {
+      operation: "mis-comprobantes",
+      kinds: ["emitidos", "recibidos"],
+      ...period,
+      targets,
+      ...over,
+    };
+  }
+
+  async function counts() {
+    const [runs, jobs] = await Promise.all([
+      db.prisma.operationRun.count({ where: { userId: { in: [userA, userB] } } }),
+      db.prisma.operationJob.count({ where: { run: { userId: { in: [userA, userB] } } } }),
+    ]);
+    return { runs, jobs };
+  }
+
+  const ok = () => vi.fn<EnqueueOperationJob>(() => Promise.resolve());
+
+  beforeAll(async () => {
+    db = await import("@gestion-arca/db");
+    clients = await import("./clients.ts");
+    gestiones = await import("./gestiones.ts");
+    await Promise.all(
+      [userA, userB].map((id) =>
+        db.prisma.user.create({
+          data: { id, name: id, email: `${id}@test.invalid`, username: id },
+        }),
+      ),
+    );
+  });
+
+  beforeEach(async () => {
+    await db.prisma.operationRun.deleteMany({ where: { userId: { in: [userA, userB] } } });
+    await db.prisma.client.deleteMany({ where: { userId: { in: [userA, userB] } } });
+  });
+
+  afterAll(async () => {
+    await db.prisma.user.deleteMany({ where: { id: { in: [userA, userB] } } });
+    await db.prisma.$disconnect();
+  });
+
+  describe("launchGestion", () => {
+    it("creates one run with one job per client and person, and enqueues each keyed by client", async () => {
+      const a = await newClient(userA, OWN);
+      await withRepresentees(a);
+      const b = await newClient(userA, "30712345671");
+      const enqueue = ok();
+
+      const result = await gestiones.launchGestion(
+        userA,
+        input([
+          { clientId: a, cuits: [OWN, REP_OK] },
+          { clientId: b, cuits: ["30712345671"] },
+        ]),
+        enqueue,
+      );
+
+      expect(result).toMatchObject({ ok: true, jobs: 3, notQueued: 0 });
+      if (!result.ok) throw new Error("unreachable");
+      const stored = await db.prisma.operationRun.findUniqueOrThrow({
+        where: { id: result.runId },
+        include: { jobs: true },
+      });
+      expect(stored).toMatchObject({
+        userId: userA,
+        operationType: "mis-comprobantes",
+        params: { kinds: ["emitidos", "recibidos"], ...period },
+      });
+      expect(stored.jobs.map((j) => `${j.clientId}:${j.targetCuit}`).sort()).toEqual(
+        [`${a}:${OWN}`, `${a}:${REP_OK}`, `${b}:30712345671`].sort(),
+      );
+      expect(stored.jobs.every((j) => j.status === "QUEUED" && j.attempts === 0)).toBe(true);
+      expect(enqueue).toHaveBeenCalledTimes(3);
+      for (const job of stored.jobs) {
+        expect(enqueue).toHaveBeenCalledWith({ jobId: job.id, clientId: job.clientId });
+      }
+    });
+
+    it("refuses another accountant's client and creates nothing", async () => {
+      const mine = await newClient(userA, OWN);
+      const theirs = await newClient(userB, "30712345671");
+      const enqueue = ok();
+      const before = await counts();
+
+      const result = await gestiones.launchGestion(
+        userA,
+        input([
+          { clientId: mine, cuits: [OWN] },
+          { clientId: theirs, cuits: ["30712345671"] },
+        ]),
+        enqueue,
+      );
+
+      expect(result).toEqual({
+        ok: false,
+        error: "No encontramos alguno de los clientes elegidos.",
+      });
+      expect(await counts()).toEqual(before);
+      expect(enqueue).not.toHaveBeenCalled();
+    });
+
+    it("refuses a person that is not the client's own or a represented one", async () => {
+      const a = await newClient(userA, OWN);
+      await withRepresentees(a);
+      const before = await counts();
+      for (const cuit of [REP_NO, OTHER]) {
+        const enqueue = ok();
+        const result = await gestiones.launchGestion(
+          userA,
+          input([{ clientId: a, cuits: [OWN, cuit] }]),
+          enqueue,
+        );
+        expect(result).toEqual({
+          ok: false,
+          error: "Alguna de las personas elegidas no se puede usar para Mis Comprobantes.",
+        });
+        expect(enqueue).not.toHaveBeenCalled();
+      }
+      expect(await counts()).toEqual(before);
+    });
+
+    it("refuses a represented person of another client of the same accountant", async () => {
+      const a = await newClient(userA, OWN);
+      const b = await newClient(userA, "30712345671");
+      await withRepresentees(a);
+      const before = await counts();
+
+      const result = await gestiones.launchGestion(
+        userA,
+        input([{ clientId: b, cuits: ["30712345671", REP_OK] }]),
+        ok(),
+      );
+
+      expect(result.ok).toBe(false);
+      expect(await counts()).toEqual(before);
+    });
+
+    it("refuses clients that cannot run, naming them and the reason", async () => {
+      const inactive = await newClient(userA, OWN, "Inactivo SA");
+      await db.prisma.client.update({ where: { id: inactive }, data: { active: false } });
+      const noKey = await newClient(userA, "30712345671", "Sin Clave SA");
+      await db.prisma.arcaCredential.delete({ where: { clientId: noKey } });
+      const rejected = await newClient(userA, OTHER, "Rechazada SA");
+      await db.prisma.arcaCredential.update({
+        where: { clientId: rejected },
+        data: { lastLoginOk: false },
+      });
+      const before = await counts();
+
+      const cases = [
+        [
+          inactive,
+          OWN,
+          "Inactivo SA: Cliente inactivo. Activalo desde su ficha para poder elegirlo.",
+        ],
+        [
+          noKey,
+          "30712345671",
+          "Sin Clave SA: Todavía no tiene clave fiscal. Cargala en su ficha para poder entrar a ARCA.",
+        ],
+        [
+          rejected,
+          OTHER,
+          "Rechazada SA: ARCA rechazó su clave fiscal. Cargá la clave nueva en su ficha.",
+        ],
+      ] as const;
+      for (const [clientId, cuit, error] of cases) {
+        const enqueue = ok();
+        const result = await gestiones.launchGestion(
+          userA,
+          input([{ clientId, cuits: [cuit] }]),
+          enqueue,
+        );
+        expect(result).toEqual({ ok: false, error });
+        expect(enqueue).not.toHaveBeenCalled();
+      }
+      expect(await counts()).toEqual(before);
+    });
+
+    it("rejects invalid params, unknown and internal operations", async () => {
+      const a = await newClient(userA, OWN);
+      const targets = [{ clientId: a, cuits: [OWN] }];
+      const before = await counts();
+      const bad: [Record<string, unknown>, string][] = [
+        [{ dateFrom: isoDaysAgo(400) }, "El período no puede superar los 365 días"],
+        [{ dateTo: isoDaysAgo(0) }, "La fecha hasta tiene que ser como máximo ayer"],
+        [
+          { dateFrom: isoDaysAgo(2), dateTo: isoDaysAgo(8) },
+          "La fecha desde no puede ser posterior a la fecha hasta",
+        ],
+        [{ kinds: [] }, "Elegí al menos un tipo de comprobante"],
+        [{ operation: "verify-credential" }, "Esa operación no está disponible."],
+        [{ operation: "sync-relations" }, "Esa operación no está disponible."],
+        [{ operation: "nope" }, "Esa operación no está disponible."],
+      ];
+      for (const [over, error] of bad) {
+        const enqueue = ok();
+        expect(await gestiones.launchGestion(userA, input(targets, over), enqueue)).toEqual({
+          ok: false,
+          error,
+        });
+        expect(enqueue).not.toHaveBeenCalled();
+      }
+      expect(await counts()).toEqual(before);
+    });
+
+    it("rejects an empty selection, repeated clients and repeated persons", async () => {
+      const a = await newClient(userA, OWN);
+      const before = await counts();
+      const enqueue = ok();
+      for (const targets of [
+        [],
+        [{ clientId: a, cuits: [] }],
+        [{ clientId: a, cuits: [OWN, OWN] }],
+        [
+          { clientId: a, cuits: [OWN] },
+          { clientId: a, cuits: [OWN] },
+        ],
+      ]) {
+        const result = await gestiones.launchGestion(userA, input(targets), enqueue);
+        expect(result.ok).toBe(false);
+      }
+      expect(await gestiones.launchGestion(userA, "garbage", enqueue)).toMatchObject({ ok: false });
+      expect(await counts()).toEqual(before);
+      expect(enqueue).not.toHaveBeenCalled();
+    });
+
+    it("marks the jobs it could not queue as failed and keeps the rest", async () => {
+      const a = await newClient(userA, OWN);
+      await withRepresentees(a);
+      const enqueue = vi
+        .fn<EnqueueOperationJob>()
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(new Error("connection details postgres://secret"));
+
+      const result = await gestiones.launchGestion(
+        userA,
+        input([{ clientId: a, cuits: [OWN, REP_OK] }]),
+        enqueue,
+      );
+
+      expect(result).toMatchObject({ ok: true, jobs: 2, notQueued: 1 });
+      if (!result.ok) throw new Error("unreachable");
+      const jobs = await db.prisma.operationJob.findMany({ where: { runId: result.runId } });
+      expect(jobs.filter((j) => j.status === "QUEUED")).toHaveLength(1);
+      const failed = jobs.find((j) => j.status === "FAILED");
+      expect(failed?.error).toBe(ENQUEUE_FAILED_MESSAGE);
+      expect(JSON.stringify(failed)).not.toContain("secret");
+    });
+
+    it("fails the whole run when nothing could be queued", async () => {
+      const a = await newClient(userA, OWN);
+      const result = await gestiones.launchGestion(
+        userA,
+        input([{ clientId: a, cuits: [OWN] }]),
+        vi.fn<EnqueueOperationJob>().mockRejectedValue(new Error("down")),
+      );
+      expect(result).toEqual({ ok: false, error: ENQUEUE_FAILED_MESSAGE });
+      const runs = await db.prisma.operationRun.findMany({ where: { userId: userA } });
+      expect(runs).toHaveLength(1);
+      expect(runs[0]?.status).toBe("FAILED");
+    });
+  });
+
+  describe("listGestionClients", () => {
+    it("returns only the accountant's clients with persons, never a clave", async () => {
+      const a = await newClient(userA, OWN, "Martín");
+      await withRepresentees(a);
+      await newClient(userB, "30712345671", "Ajeno");
+
+      const list = await gestiones.listGestionClients(userA);
+
+      expect(list.map((c) => c.name)).toEqual(["Martín"]);
+      expect(list[0]).toMatchObject({
+        id: a,
+        active: true,
+        hasCredential: true,
+        credentialStatus: "untested",
+        hasRelations: true,
+      });
+      expect(list[0]?.persons.map((p) => [p.cuit, p.hasService])).toEqual([
+        [OWN, true],
+        [REP_OK, true],
+        [REP_NO, false],
+      ]);
+      expect(JSON.stringify(list)).not.toMatch(/ciphertext|clave-secreta/i);
+    });
+  });
+
+  describe("listGestiones and getGestion", () => {
+    async function launched(userId: string, clientId: string, cuits: string[]) {
+      const result = await gestiones.launchGestion(userId, input([{ clientId, cuits }]), ok());
+      if (!result.ok) throw new Error(`setup failed: ${result.error}`);
+      return result.runId;
+    }
+
+    it("lists only the accountant's gestiones, without internal operations", async () => {
+      const a = await newClient(userA, OWN);
+      const theirs = await newClient(userB, "30712345671");
+      const runId = await launched(userA, a, [OWN]);
+      await launched(userB, theirs, ["30712345671"]);
+      for (const operationType of ["verify-credential", "sync-relations"]) {
+        await db.prisma.operationRun.create({
+          data: {
+            userId: userA,
+            operationType,
+            params: {},
+            jobs: { create: { clientId: a, targetCuit: OWN } },
+          },
+        });
+      }
+
+      const list = await gestiones.listGestiones(userA);
+
+      expect(list.map((g) => g.id)).toEqual([runId]);
+      expect(list[0]).toMatchObject({
+        operationLabel: "Descargar Mis Comprobantes",
+        kinds: ["emitidos", "recibidos"],
+        progress: { total: 1, done: 0, failed: 0, active: 1 },
+        state: "running",
+        ...period,
+      });
+    });
+
+    it("shows the detail with person names, phases, counts and downloads", async () => {
+      const a = await newClient(userA, OWN, "Martín Gutiérrez");
+      await withRepresentees(a);
+      const runId = await launched(userA, a, [OWN, REP_OK]);
+      const jobs = await db.prisma.operationJob.findMany({ where: { runId } });
+      const own = jobs.find((j) => j.targetCuit === OWN)!;
+      const rep = jobs.find((j) => j.targetCuit === REP_OK)!;
+      await db.prisma.operationJob.update({
+        where: { id: own.id },
+        data: {
+          status: "SUCCEEDED",
+          result: {
+            targetCuit: OWN,
+            parserVersion: "x",
+            kinds: {
+              emitidos: { count: 42, csvFile: {}, xlsxFile: {} },
+              recibidos: { count: 0, csvFile: null, xlsxFile: null },
+            },
+          },
+        },
+      });
+      const artifact = await db.prisma.artifact.create({
+        data: {
+          jobId: own.id,
+          kind: "mis-comprobantes-emitidos-csv",
+          path: `${runId}/${own.id}/a.csv`,
+          fileName: "a.csv",
+          mimeType: "text/csv",
+          sizeBytes: 1,
+        },
+      });
+      await db.prisma.operationJob.update({
+        where: { id: rep.id },
+        data: { status: "RUNNING", step: "OPERATION", attempts: 1 },
+      });
+
+      const detail = await gestiones.getGestion(userA, runId);
+
+      expect(detail).toMatchObject({ id: runId, clients: 1, state: "running" });
+      const ownView = detail!.jobs.find((j) => j.targetCuit === OWN)!;
+      expect(ownView).toMatchObject({
+        clientName: "Martín Gutiérrez",
+        personName: "Martín Gutiérrez",
+        own: true,
+        phase: "done",
+      });
+      expect(ownView.kinds).toEqual([
+        { kind: "emitidos", state: "done", count: 42, csvId: artifact.id, xlsxId: null },
+        { kind: "recibidos", state: "done", count: 0, csvId: null, xlsxId: null },
+      ]);
+      const repView = detail!.jobs.find((j) => j.targetCuit === REP_OK)!;
+      expect(repView).toMatchObject({
+        personName: "Fideicomiso Los Aromos",
+        own: false,
+        phase: "down",
+      });
+      expect(repView.kinds.map((k) => k.state)).toEqual(["doing", "doing"]);
+      expect(detail!.files).toBe(1);
+      // No filesystem path ever reaches the page.
+      expect(JSON.stringify(detail)).not.toContain(`${runId}/${own.id}`);
+    });
+
+    it("returns null for another accountant's run and for internal runs", async () => {
+      const a = await newClient(userA, OWN);
+      const theirs = await newClient(userB, "30712345671");
+      const mine = await launched(userA, a, [OWN]);
+      const foreign = await launched(userB, theirs, ["30712345671"]);
+      const internal = await db.prisma.operationRun.create({
+        data: { userId: userA, operationType: "verify-credential", params: {} },
+      });
+
+      expect(await gestiones.getGestion(userA, mine)).not.toBeNull();
+      expect(await gestiones.getGestion(userA, foreign)).toBeNull();
+      expect(await gestiones.getGestion(userA, internal.id)).toBeNull();
+      expect(await gestiones.getGestion(userA, "not-a-run")).toBeNull();
+    });
+  });
+
+  describe("retryFailedJobs", () => {
+    async function failedRun(error: string) {
+      const a = await newClient(userA, OWN);
+      const result = await gestiones.launchGestion(
+        userA,
+        input([{ clientId: a, cuits: [OWN] }]),
+        ok(),
+      );
+      if (!result.ok) throw new Error("setup failed");
+      const [job] = await db.prisma.operationJob.findMany({ where: { runId: result.runId } });
+      await db.prisma.operationJob.update({
+        where: { id: job!.id },
+        data: { status: "FAILED", error, attempts: 3, finishedAt: new Date() },
+      });
+      await db.prisma.operationRun.update({
+        where: { id: result.runId },
+        data: { status: "FAILED", finishedAt: new Date() },
+      });
+      return { clientId: a, runId: result.runId, jobId: job!.id };
+    }
+
+    it("requeues a failed job that an ARCA outage broke", async () => {
+      const { runId, jobId, clientId } = await failedRun(
+        "ARCA no está respondiendo, se va a reintentar",
+      );
+      const enqueue = ok();
+
+      const result = await gestiones.retryFailedJobs(userA, runId, enqueue);
+
+      expect(result).toEqual({ ok: true, retried: 1 });
+      expect(enqueue).toHaveBeenCalledExactlyOnceWith({ jobId, clientId });
+      const job = await db.prisma.operationJob.findUniqueOrThrow({ where: { id: jobId } });
+      expect(job).toMatchObject({
+        status: "QUEUED",
+        step: null,
+        attempts: 0,
+        error: null,
+        finishedAt: null,
+      });
+      const stored = await db.prisma.operationRun.findUniqueOrThrow({ where: { id: runId } });
+      expect(stored).toMatchObject({ status: "RUNNING", finishedAt: null });
+    });
+
+    it("never requeues failures that need a fix first", async () => {
+      const { runId, jobId } = await failedRun("ARCA rechazó el CUIT o la clave fiscal");
+      const enqueue = ok();
+
+      const result = await gestiones.retryFailedJobs(userA, runId, enqueue);
+
+      expect(result).toEqual({ ok: false, error: "No hay trabajos para reintentar." });
+      expect(enqueue).not.toHaveBeenCalled();
+      const job = await db.prisma.operationJob.findUniqueOrThrow({ where: { id: jobId } });
+      expect(job.status).toBe("FAILED");
+    });
+
+    it("does not retry for a client whose clave ARCA rejected", async () => {
+      const { runId, jobId, clientId } = await failedRun(
+        "ARCA no está respondiendo, se va a reintentar",
+      );
+      await db.prisma.arcaCredential.update({ where: { clientId }, data: { lastLoginOk: false } });
+      const enqueue = ok();
+
+      expect(await gestiones.retryFailedJobs(userA, runId, enqueue)).toMatchObject({ ok: false });
+      expect(enqueue).not.toHaveBeenCalled();
+      expect(
+        (await db.prisma.operationJob.findUniqueOrThrow({ where: { id: jobId } })).status,
+      ).toBe("FAILED");
+    });
+
+    it("refuses another accountant's run and changes nothing", async () => {
+      const { runId, jobId } = await failedRun("ARCA no está respondiendo, se va a reintentar");
+      const enqueue = ok();
+
+      const result = await gestiones.retryFailedJobs(userB, runId, enqueue);
+
+      expect(result).toEqual({ ok: false, error: "No encontramos esa gestión." });
+      expect(enqueue).not.toHaveBeenCalled();
+      expect(
+        (await db.prisma.operationJob.findUniqueOrThrow({ where: { id: jobId } })).status,
+      ).toBe("FAILED");
+    });
+
+    it("retries only the chosen jobs of the run and not twice at once", async () => {
+      const { runId, jobId } = await failedRun("ARCA no está respondiendo, se va a reintentar");
+      const enqueue = ok();
+
+      const results = await Promise.all([
+        gestiones.retryFailedJobs(userA, runId, enqueue, [jobId]),
+        gestiones.retryFailedJobs(userA, runId, enqueue, [jobId]),
+      ]);
+
+      expect(results.filter((r) => r.ok)).toHaveLength(1);
+      expect(enqueue).toHaveBeenCalledOnce();
+      expect(await gestiones.retryFailedJobs(userA, runId, enqueue, ["other-job"])).toMatchObject({
+        ok: false,
+      });
+    });
+  });
+});
