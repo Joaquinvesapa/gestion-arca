@@ -88,6 +88,8 @@ describe.skipIf(!enabled)("artifact ownership (database)", () => {
     });
     expect(await artifacts.getOwnedArtifact(userB, mine.artifactId)).toBeNull();
     expect(await artifacts.getOwnedArtifact(userA, "nope")).toBeNull();
+    // An internal operation's file is never a download.
+    expect(await artifacts.getOwnedArtifact(userA, mine.internalArtifactId)).toBeNull();
   });
 
   it("lists a run's files for its owner only, and never for an internal run", async () => {

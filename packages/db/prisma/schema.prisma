@@ -247,6 +247,8 @@ model OperationJob {
   attempts   Int                @default(0)
   /// Human-readable error for the accountant; never contains credentials.
   error      String?
+  /// ArcaErrorCode or app-side code of the last failure; null when not failed.
+  errorCode  String?
   result     Json?
   startedAt  DateTime?
   finishedAt DateTime?

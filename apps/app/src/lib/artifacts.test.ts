@@ -6,7 +6,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { resolveArtifactPath, storageDirFromEnv } from "./artifacts.ts";
+import {
+  resolveArtifactPath,
+  sanitizeZipName,
+  storageDirFromEnv,
+  uniqueZipNames,
+} from "./artifacts.ts";
 
 describe("resolveArtifactPath", () => {
   let root: string;
@@ -55,5 +60,38 @@ describe("storageDirFromEnv", () => {
 
   it("falls back to the worker's default folder next to the app", () => {
     expect(storageDirFromEnv({}, "/repo/apps/app")).toBe("/repo/apps/worker/storage");
+  });
+});
+
+describe("sanitizeZipName", () => {
+  it("keeps a plain file name", () => {
+    expect(sanitizeZipName("Mis Comprobantes_emitidos-1.csv")).toBe(
+      "Mis Comprobantes_emitidos-1.csv",
+    );
+  });
+
+  it("keeps the basename only, whatever separator and traversal it carries", () => {
+    expect(sanitizeZipName("../../etc/passwd")).toBe("passwd");
+    expect(sanitizeZipName("/abs/olute/a.csv")).toBe("a.csv");
+    expect(sanitizeZipName("..\\..\\win\\a.csv")).toBe("a.csv");
+  });
+
+  it("replaces unsafe characters and never returns an empty or dot name", () => {
+    expect(sanitizeZipName('a"\r\nb:c*.csv')).toBe("a_b_c_.csv");
+    expect(sanitizeZipName("")).toBe("archivo");
+    expect(sanitizeZipName("..")).toBe("archivo");
+    expect(sanitizeZipName("a/")).toBe("archivo");
+    expect(sanitizeZipName(".hidden")).toBe("hidden");
+  });
+});
+
+describe("uniqueZipNames", () => {
+  it("sanitizes every name and keeps the result unique", () => {
+    expect(uniqueZipNames(["a.csv", "x/a.csv", "../a.csv", "b"])).toEqual([
+      "a.csv",
+      "a-2.csv",
+      "a-3.csv",
+      "b",
+    ]);
   });
 });

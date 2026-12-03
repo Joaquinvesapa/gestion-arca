@@ -18,6 +18,7 @@ import { prisma, type OperationJobStep, type Prisma } from "@gestion-arca/db";
 import type { Browser, BrowserContext } from "playwright";
 
 import { ensureArcaSession, newClientContext, recordJobFailure } from "./arca-session.ts";
+import { jobErrorCode } from "./job-error.ts";
 import { planRelationsFailure, planRelationsSync, SYNC_RELATIONS_OPERATION } from "./relations.ts";
 import { computeRunStatus, isRunFinished } from "./run-status.ts";
 import { createArtifactSaver } from "./storage.ts";
@@ -76,6 +77,7 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
       attempts: { increment: 1 },
       startedAt: new Date(),
       error: null,
+      errorCode: null,
     },
     select: { attempts: true },
   });
@@ -167,6 +169,7 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
           status: "SUCCEEDED",
           result: (result ?? null) as Prisma.InputJsonValue,
           error: null,
+          errorCode: null,
           finishedAt: new Date(),
         },
       }),
@@ -199,6 +202,8 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
     deps.log(
       `job ${job.id} ${interrupted ? "interrupted" : `failed: ${arcaError?.code ?? "INTERNAL"}`}${willRetry ? " (will retry)" : ""}`,
     );
+    // A requeued job is not failed: it keeps its message but no code.
+    const errorCode = jobErrorCode(arcaError, interrupted);
     await prisma.operationJob.update({
       where: { id: job.id },
       data: willRetry
@@ -206,8 +211,14 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
             status: "QUEUED",
             step: null,
             error: interrupted ? JOB_INTERRUPTED_MESSAGE : userMessage(arcaError ?? error),
+            errorCode: null,
           }
-        : { status: "FAILED", error: userMessage(arcaError ?? error), finishedAt: new Date() },
+        : {
+            status: "FAILED",
+            error: interrupted ? JOB_INTERRUPTED_MESSAGE : userMessage(arcaError ?? error),
+            errorCode,
+            finishedAt: new Date(),
+          },
     });
     if (!willRetry && run.operationType === SYNC_RELATIONS_OPERATION) {
       await prisma.client.update({
@@ -222,8 +233,7 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
       });
     }
     // pg-boss stores what the handler throws: only the code, never the error.
-    if (willRetry)
-      retryableError = new Error(interrupted ? "INTERRUPTED" : (arcaError?.code ?? "INTERNAL"));
+    if (willRetry) retryableError = new Error(errorCode);
   } finally {
     await context?.close().catch(() => undefined);
     await refreshRunStatus(run.id);

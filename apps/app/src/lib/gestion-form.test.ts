@@ -29,7 +29,7 @@ function client(over: Partial<FormClient> = {}): FormClient {
     credentialStatus: "saved",
     hasRelations: true,
     relationsSyncedAt: "2026-11-28T12:00:00.000Z",
-    persons: buildPersons({ name: "Martín Gutiérrez", cuit: OWN }, [
+    persons: buildPersons({ name: "Martín Gutiérrez", cuit: OWN, hasRelations: true }, [
       { cuit: REP_NO, name: "Sucesión de Hugo Gutiérrez", services: ["Libro de IVA Digital"] },
       { cuit: REP_OK, name: "Fideicomiso Los Aromos", services: ["Mis Comprobantes"] },
     ]),
@@ -74,12 +74,21 @@ describe("buildPersons", () => {
   });
 
   it("names a represented person without name by its CUIT and ignores a copy of the own CUIT", () => {
-    const persons = buildPersons({ name: "A", cuit: OWN }, [
+    const persons = buildPersons({ name: "A", cuit: OWN, hasRelations: true }, [
       { cuit: REP_OK, name: null, services: ["Mis Comprobantes"] },
       { cuit: OWN, name: "Duplicada", services: ["Mis Comprobantes"] },
     ]);
     expect(persons).toHaveLength(2);
     expect(persons[1]?.name).toBe("CUIT 30-71598432-6");
+  });
+});
+
+describe("buildPersons without the relations check", () => {
+  it("offers only the own person, even with stored representees", () => {
+    const persons = buildPersons({ name: "Martín", cuit: OWN, hasRelations: false }, [
+      { cuit: REP_OK, name: "Fideicomiso Los Aromos", services: ["Mis Comprobantes"] },
+    ]);
+    expect(persons).toEqual([{ cuit: OWN, name: "Martín", own: true, hasService: true }]);
   });
 });
 
@@ -118,7 +127,7 @@ describe("selection", () => {
     const d = client({
       id: "c3",
       cuit: "27352109873",
-      persons: buildPersons({ name: "S", cuit: "27352109873" }, []),
+      persons: buildPersons({ name: "S", cuit: "27352109873", hasRelations: false }, []),
     });
     expect(selectAllRunnable({ c1: [OWN, REP_OK] }, [a, b, d])).toEqual({
       c1: [OWN, REP_OK],

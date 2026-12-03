@@ -84,21 +84,34 @@ export function countByPhase(phases: readonly Phase[]): Record<Phase | "all", nu
   return counts;
 }
 
+/** Codes the app writes itself on a failed job (the worker writes ArcaErrorCode or these). */
+export const ENQUEUE_FAILED_CODE = "ENQUEUE_FAILED";
+export const STALE_CODE = "STALE";
+
+/** Failures a new attempt can fix by itself: an ARCA outage, a browser crash, an interruption. */
+const RETRYABLE_CODES: ReadonlySet<string> = new Set([
+  "ARCA_UNAVAILABLE",
+  "BROWSER_CRASHED",
+  "INTERRUPTED",
+  ENQUEUE_FAILED_CODE,
+]);
+
 /**
- * The worker stores only the message of a failure, not its code, so retry and advice
- * match the messages of the errors in @gestion-arca/arca (ARCA_UNAVAILABLE,
- * BROWSER_CRASHED, INVALID_CREDENTIALS, PERSON_NOT_AVAILABLE) and of the enqueue failure.
+ * Jobs failed before `errorCode` existed have a null code: for those only, the message of
+ * the errors in @gestion-arca/arca (ARCA_UNAVAILABLE, BROWSER_CRASHED) and of the enqueue
+ * failure decides.
  */
 export const ENQUEUE_FAILED_MESSAGE = "No pudimos poner el trabajo en la cola. Probá de nuevo.";
-const RETRYABLE_MESSAGES = [
+const LEGACY_RETRYABLE_MESSAGES = [
   /^ARCA no está respondiendo/,
   /^El navegador se cerró inesperadamente/,
   new RegExp(`^${ENQUEUE_FAILED_MESSAGE}`),
 ];
 
-/** True for failures that a new attempt can fix by itself: an ARCA outage or a browser crash. */
-export function isRetryableFailure(error: string | null): boolean {
-  return error !== null && RETRYABLE_MESSAGES.some((pattern) => pattern.test(error));
+/** True for failures that a new attempt can fix by itself; decided by code, never by text. */
+export function isRetryableFailure(error: string | null, errorCode: string | null = null): boolean {
+  if (errorCode !== null) return RETRYABLE_CODES.has(errorCode);
+  return error !== null && LEGACY_RETRYABLE_MESSAGES.some((pattern) => pattern.test(error));
 }
 
 /** Where the accountant fixes a failure that retrying cannot fix. */
