@@ -9,7 +9,10 @@ export type SessionUser = Session["user"];
 
 /** The session user, or null. Validates the session on the server (the proxy only checks the cookie). */
 export async function getSessionUser(): Promise<SessionUser | null> {
-  const session = await getAuth().api.getSession({ headers: await headers() });
+  // headers() first: it marks the page dynamic, so `next build` never runs getAuth() (which
+  // needs BETTER_AUTH_SECRET) while prerendering.
+  const requestHeaders = await headers();
+  const session = await getAuth().api.getSession({ headers: requestHeaders });
   return session?.user ?? null;
 }
 
