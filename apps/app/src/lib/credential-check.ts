@@ -1,3 +1,5 @@
+import { JOB_INTERRUPTED_MESSAGE } from "@gestion-arca/arca";
+
 import { keyStateDescription, keyStateTitle } from "./client-labels.ts";
 
 /**
@@ -24,6 +26,8 @@ export interface ActiveCheck {
   status: "QUEUED" | "RUNNING";
   step: "WAITING" | "LOGIN" | "OPERATION" | null;
   attempts: number;
+  /** Message of the last failed attempt, when pg-boss requeued it. */
+  error: string | null;
 }
 
 /** ARCA stop signals: a person has to log in by hand before trying again. */
@@ -39,7 +43,11 @@ export function credentialCheckView(input: {
 }): CheckView {
   const { credential, activeCheck } = input;
   if (activeCheck) {
-    if (activeCheck.status === "QUEUED") return activeCheck.attempts > 0 ? "retrying" : "queued";
+    if (activeCheck.status === "QUEUED") {
+      // A requeue after a worker restart says nothing about ARCA: it is just waiting.
+      const arcaFailed = activeCheck.attempts > 0 && activeCheck.error !== JOB_INTERRUPTED_MESSAGE;
+      return arcaFailed ? "retrying" : "queued";
+    }
     return activeCheck.step === "LOGIN" || activeCheck.step === "OPERATION" ? "login" : "queued";
   }
   if (!credential) return "untested";

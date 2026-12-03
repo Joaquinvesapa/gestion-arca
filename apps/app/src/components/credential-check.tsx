@@ -9,6 +9,7 @@ import {
   AlertDialogFooter,
   AlertDialogIcon,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from "@gestion-arca/ui/components/alert-dialog";
 import { Button, buttonVariants } from "@gestion-arca/ui/components/button";
 import {
@@ -159,16 +160,13 @@ export function CredentialCheck({
         </div>
         <div className="flex flex-none items-center gap-2">
           <AlertDialog open={open} onOpenChange={setOpen}>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={busy}
-              onClick={() => setOpen(true)}
-            >
-              <ShieldCheck aria-hidden="true" />
-              {busy ? "Probando…" : view === "confirmed" ? "Probar de nuevo" : "Probar clave"}
-            </Button>
+            {/* A Trigger, so Radix returns focus to it when the dialog closes. */}
+            <AlertDialogTrigger asChild>
+              <Button type="button" variant="outline" size="sm" disabled={busy}>
+                <ShieldCheck aria-hidden="true" />
+                {busy ? "Probando…" : view === "confirmed" ? "Probar de nuevo" : "Probar clave"}
+              </Button>
+            </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogIcon className="bg-accent text-primary">
                 <ShieldCheck aria-hidden="true" />

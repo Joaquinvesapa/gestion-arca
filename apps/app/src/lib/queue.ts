@@ -21,9 +21,15 @@ function boss(): Promise<PgBoss> {
     const connectionString = process.env.DATABASE_URL;
     if (!connectionString) throw new Error("DATABASE_URL is not set");
     const instance = new PgBoss({ connectionString, supervise: false, schedule: false });
-    instance.on("error", () => undefined);
+    // Only the error's name: messages can carry connection details.
+    instance.on("error", (error) => console.error(`[queue] pg-boss error: ${error.name}`));
     await instance.start();
-    await instance.createQueue(OPERATION_JOB_QUEUE, { ...OPERATION_JOB_QUEUE_OPTIONS });
+    try {
+      await instance.createQueue(OPERATION_JOB_QUEUE, { ...OPERATION_JOB_QUEUE_OPTIONS });
+    } catch (error) {
+      await instance.stop({ graceful: false }).catch(() => undefined);
+      throw error;
+    }
     return instance;
   })().catch((error: unknown) => {
     ready = undefined;

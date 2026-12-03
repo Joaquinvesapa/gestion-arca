@@ -1,3 +1,4 @@
+import { JOB_INTERRUPTED_MESSAGE } from "@gestion-arca/arca";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -53,13 +54,24 @@ describe("credentialCheckView", () => {
       status: "QUEUED" | "RUNNING";
       step: "WAITING" | "LOGIN" | "OPERATION" | null;
       attempts: number;
-    }) => credentialCheckView({ credential: credential({ lastLoginOk: true }), activeCheck });
+      error?: string | null;
+    }) =>
+      credentialCheckView({
+        credential: credential({ lastLoginOk: true }),
+        activeCheck: { error: null, ...activeCheck },
+      });
     expect(view({ status: "QUEUED", step: null, attempts: 0 })).toBe("queued");
     expect(view({ status: "RUNNING", step: "WAITING", attempts: 1 })).toBe("queued");
     expect(view({ status: "RUNNING", step: "LOGIN", attempts: 1 })).toBe("login");
     expect(view({ status: "RUNNING", step: "OPERATION", attempts: 1 })).toBe("login");
     // Back in the queue after a failed attempt: pg-boss retries it.
-    expect(view({ status: "QUEUED", step: null, attempts: 1 })).toBe("retrying");
+    expect(
+      view({ status: "QUEUED", step: null, attempts: 1, error: "ARCA no está respondiendo" }),
+    ).toBe("retrying");
+    // Requeued because the worker restarted: ARCA may be fine, so it is just waiting.
+    expect(
+      view({ status: "QUEUED", step: null, attempts: 1, error: JOB_INTERRUPTED_MESSAGE }),
+    ).toBe("queued");
   });
 });
 

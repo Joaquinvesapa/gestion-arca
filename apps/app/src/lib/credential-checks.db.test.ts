@@ -73,7 +73,42 @@ describe.skipIf(!enabled)("credential checks (database)", () => {
       status: "QUEUED",
       step: null,
       attempts: 0,
+      error: null,
     });
+  });
+
+  it("concurrent requests start at most one check", async () => {
+    const clientId = await newClient(userA, "20123456786");
+    const enqueue = vi.fn<EnqueueOperationJob>(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    const results = await Promise.all(
+      [1, 2, 3].map(() => checks.requestCredentialCheck(userA, clientId, enqueue)),
+    );
+
+    expect(results.filter((r) => r.ok && r.started)).toHaveLength(1);
+    expect(results.filter((r) => r.ok && !r.started)).toHaveLength(2);
+    expect(await checksOf(clientId)).toHaveLength(1);
+    expect(enqueue).toHaveBeenCalledOnce();
+  });
+
+  it("a check stuck as active longer than the queue expiration is ignored and closed", async () => {
+    const clientId = await newClient(userA, "20111111112");
+    const enqueue = vi.fn<EnqueueOperationJob>(() => Promise.resolve());
+    await checks.requestCredentialCheck(userA, clientId, enqueue);
+    const [stuck] = await checksOf(clientId);
+    // pg-boss gave up on it without the handler running: the row never left RUNNING.
+    await db.prisma
+      .$executeRaw`UPDATE operation_job SET status = 'RUNNING', "updatedAt" = now() - interval '2 hours' WHERE id = ${stuck!.id}`;
+
+    expect(await checks.getActiveCredentialCheck(userA, clientId)).toBeNull();
+    expect(await checks.requestCredentialCheck(userA, clientId, enqueue)).toEqual({
+      ok: true,
+      started: true,
+    });
+    const closed = await db.prisma.operationJob.findUniqueOrThrow({ where: { id: stuck!.id } });
+    expect(closed).toMatchObject({ status: "FAILED", error: "La prueba anterior se interrumpió." });
   });
 
   it("does not start a second check while one is queued or running", async () => {
