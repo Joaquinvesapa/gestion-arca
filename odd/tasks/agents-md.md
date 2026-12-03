@@ -36,13 +36,13 @@ Worked in the isolated worktree `../gestion-arca-agents-md` on branch `docs/agen
 
 ## Tasks
 
-| ID                                                                                                                                         | Specs      | Route  | Commit |
-| ------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ------ | ------ |
-| T1 Write `AGENTS.md`, reference `design-taste-frontend` (installed globally, see L4)                                                       | S1, S3-S7  | inline |        |
-| T2 Translate `README.md`, `CONTRIBUTING.md`, `.github/pull_request_template.md`, `.github/ISSUE_TEMPLATE/*`; switch commit rule to English | S2, S3, S7 | worker |        |
-| T3 Translate `docs/PRD.md`, `docs/deploy.md`, `docs/infra-roadmap.md`                                                                      | S2, S7     | worker |        |
-| T4 Translate `docs/design-system.md`, `design/system.md`                                                                                   | S2, S7     | worker |        |
-| T5 Check fmt and links, commit work units, list follow-ups                                                                                 | S2, S8     | inline |        |
+| ID                                                                                                                                         | Specs      | Route  | Commit  |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ------ | ------- |
+| T1 Write `AGENTS.md`, reference `design-taste-frontend` (installed globally, see L4)                                                       | S1, S3-S7  | inline | 94b672a |
+| T2 Translate `README.md`, `CONTRIBUTING.md`, `.github/pull_request_template.md`, `.github/ISSUE_TEMPLATE/*`; switch commit rule to English | S2, S3, S7 | worker | 15e0e63 |
+| T3 Translate `docs/PRD.md`, `docs/deploy.md`, `docs/infra-roadmap.md`                                                                      | S2, S7     | worker | 70539d2 |
+| T4 Translate `docs/design-system.md`, `design/system.md`                                                                                   | S2, S7     | worker | e89cf62 |
+| T5 Check fmt and links, commit work units, list follow-ups                                                                                 | S2, S8     | inline | 67e30de |
 
 ## Log
 
