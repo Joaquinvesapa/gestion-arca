@@ -11,13 +11,16 @@ import { isPublicOperation, publicOperationIds } from "./gestion-operations.ts";
 /**
  * Where the worker writes artifacts (its STORAGE_DIR, default `./storage` relative to
  * apps/worker). The app reads from the same folder: in production both mount the same
- * volume with STORAGE_DIR set; in development, with STORAGE_DIR unset, the app looks
- * in the worker's default folder.
+ * volume with an absolute STORAGE_DIR. A relative STORAGE_DIR is always relative to the
+ * worker's folder (that is where the worker resolves it), so it is resolved against
+ * `../worker` from the app's `cwd`; with STORAGE_DIR unset the app looks in the worker's
+ * default folder.
  */
 export function storageDirFromEnv(env: Record<string, string | undefined>, cwd: string): string {
+  const workerDir = resolve(cwd, "../worker");
   const configured = env.STORAGE_DIR?.trim();
-  if (configured) return configured;
-  return resolve(cwd, "../worker/storage");
+  if (configured) return resolve(workerDir, configured);
+  return resolve(workerDir, "storage");
 }
 
 export function artifactStorageDir(): string {
@@ -138,6 +141,15 @@ export function uniqueZipNames(names: readonly string[]): string[] {
     used.add(candidate);
     return candidate;
   });
+}
+
+/** The files that exist inside `storageDir`: what a ZIP of them would actually hold. */
+export async function resolvableArtifacts(
+  storageDir: string,
+  files: readonly RunArtifactFile[],
+): Promise<RunArtifactFile[]> {
+  const found = await Promise.all(files.map((file) => resolveArtifactPath(storageDir, file.path)));
+  return files.filter((_, index) => found[index] !== null);
 }
 
 /**
