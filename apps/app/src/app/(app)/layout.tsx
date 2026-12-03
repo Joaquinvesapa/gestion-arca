@@ -1,24 +1,42 @@
 import { SIDEBAR_INIT_SCRIPT } from "@gestion-arca/ui/lib/sidebar-state";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { AppSidebar } from "@/components/app-sidebar";
-import { getAuth } from "@/lib/auth";
+import { TopBar } from "@/components/top-bar";
+import { UnsavedChangesProvider } from "@/components/unsaved-changes-provider";
+import { profileInitials } from "@/lib/display-name";
+import { getSessionUser, profileComplete } from "@/lib/session";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
-  const requestHeaders = await headers();
-  const session = await getAuth().api.getSession({ headers: requestHeaders });
-  if (!session) redirect("/login");
+  const user = await getSessionUser();
+  if (!user) redirect("/login");
+
+  // Pages enforce the onboarding redirect themselves; the layout only reflects the state.
+  const incomplete = !profileComplete(user);
+  const displayName = incomplete
+    ? user.username
+      ? `@${user.username}`
+      : "Mi perfil"
+    : user.name.trim();
 
   return (
-    <AppSidebar
-      // Pre-paint script (see @gestion-arca/ui/lib/sidebar-state): rendered by this Server
-      // Component so server and client trees match and a stored "unpinned" never flashes.
-      prelude={<script dangerouslySetInnerHTML={{ __html: SIDEBAR_INIT_SCRIPT }} />}
-      userName={session.user.name}
-      userDetail={session.user.username ?? undefined}
-    >
-      {children}
-    </AppSidebar>
+    <UnsavedChangesProvider>
+      <AppSidebar
+        // Pre-paint script (see @gestion-arca/ui/lib/sidebar-state): rendered by this Server
+        // Component so server and client trees match and a stored "unpinned" never flashes.
+        prelude={<script dangerouslySetInnerHTML={{ __html: SIDEBAR_INIT_SCRIPT }} />}
+        incomplete={incomplete}
+        topBar={
+          <TopBar
+            displayName={displayName}
+            initials={profileInitials(user.firstName, user.lastName, user.username)}
+            imageUrl={user.image ?? undefined}
+            incomplete={incomplete}
+          />
+        }
+      >
+        {children}
+      </AppSidebar>
+    </UnsavedChangesProvider>
   );
 }

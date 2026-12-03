@@ -159,6 +159,8 @@ type SidebarItemProps = {
   href?: string;
   /** Not available yet: not a link, exposed as a disabled link, shows "Próximamente". */
   disabled?: boolean;
+  /** Text under the label of a disabled item. Defaults to "Próximamente". */
+  disabledHint?: string;
   active?: boolean;
   /** Small muted number at the end (e.g. clients). */
   count?: React.ReactNode;
@@ -176,6 +178,7 @@ function SidebarItem({
   label,
   href,
   disabled = false,
+  disabledHint = "Próximamente",
   active = false,
   count,
   badge,
@@ -191,7 +194,7 @@ function SidebarItem({
       </span>
       <span className="sb-text sb-lbl">
         <span>{label}</span>
-        {disabled ? <span className="sb-soon">Próximamente</span> : null}
+        {disabled ? <span className="sb-soon">{disabledHint}</span> : null}
       </span>
       {count != null ? <span className="sb-count sb-lbl tabular-nums">{count}</span> : null}
       {badge != null ? <span className="sb-live sb-lbl tabular-nums">{badge}</span> : null}
@@ -291,7 +294,19 @@ function SidebarUser({ name, detail, action }: SidebarUserProps) {
 }
 
 // Icons for the app shell, re-exported so apps do not need their own lucide-react dependency.
-export { Folder, LayoutDashboard, LogOut, Play, SlidersHorizontal, Users } from "lucide-react";
+export {
+  CircleAlert,
+  Folder,
+  Info,
+  LayoutDashboard,
+  LogOut,
+  Play,
+  SlidersHorizontal,
+  Trash2,
+  Upload,
+  User,
+  Users,
+} from "lucide-react";
 
 export {
   Sidebar,

@@ -3,7 +3,6 @@
 import {
   Folder,
   LayoutDashboard,
-  LogOut,
   Play,
   Sidebar,
   SidebarFooter,
@@ -13,44 +12,48 @@ import {
   SidebarLabel,
   SidebarList,
   SidebarNav,
-  SidebarUser,
   SlidersHorizontal,
+  User,
   Users,
 } from "@gestion-arca/ui/components/sidebar";
 import { ThemeToggle } from "@gestion-arca/ui/components/theme-toggle";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { signOutAction } from "@/app/actions";
+import { GuardedLink } from "@/components/guarded-link";
+import { SignOutItem } from "@/components/sign-out-item";
 
 type AppSidebarProps = {
-  userName: string;
-  /** Secondary line under the name (username; there is no studio name yet). */
-  userDetail?: string;
+  /** Top bar rendered above the page content. */
+  topBar: React.ReactNode;
   /** Pre-paint script rendered by a Server Component. */
   prelude?: React.ReactNode;
+  /** Profile not completed yet: every item except "Mi perfil" is disabled (S2). */
+  incomplete?: boolean;
   children: React.ReactNode;
 };
 
-export function AppSidebar({ userName, userDetail, prelude, children }: AppSidebarProps) {
+export function AppSidebar({ topBar, prelude, incomplete = false, children }: AppSidebarProps) {
   const pathname = usePathname();
 
   return (
     <Sidebar
       prelude={prelude}
       content={
-        <main id="contenido" className="min-w-0 overflow-auto px-12 pt-9 pb-8">
-          {children}
-        </main>
+        <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)]">
+          {topBar}
+          <main id="contenido" className="min-w-0 overflow-auto px-12 pt-9 pb-8">
+            {children}
+          </main>
+        </div>
       }
     >
       <SidebarHeader>
-        <Link href="/" className="sb-brand">
+        <GuardedLink href="/" className="sb-brand">
           <span className="sb-stamp" aria-hidden="true">
             g
           </span>
           <SidebarLabel>gestión arca</SidebarLabel>
-        </Link>
+        </GuardedLink>
       </SidebarHeader>
       <SidebarNav aria-label="Principal">
         <SidebarList>
@@ -58,31 +61,38 @@ export function AppSidebar({ userName, userDetail, prelude, children }: AppSideb
             icon={<LayoutDashboard />}
             label="Panel"
             href="/"
-            linkComponent={Link}
+            linkComponent={GuardedLink}
             active={pathname === "/"}
+            disabled={incomplete}
+            disabledHint="Completá tu perfil"
           />
-          <SidebarItem icon={<Users />} label="Clientes" disabled />
+          <SidebarItem
+            icon={<Users />}
+            label="Clientes"
+            href="/clientes"
+            linkComponent={GuardedLink}
+            active={pathname === "/clientes" || pathname.startsWith("/clientes/")}
+            disabled={incomplete}
+            disabledHint="Completá tu perfil"
+          />
           <SidebarItem icon={<Play />} label="Gestiones" disabled />
           <SidebarItem icon={<Folder />} label="Archivos" disabled />
         </SidebarList>
         <SidebarGroupLabel>Estudio</SidebarGroupLabel>
         <SidebarList>
+          <SidebarItem
+            icon={<User />}
+            label="Mi perfil"
+            href="/perfil"
+            linkComponent={GuardedLink}
+            active={pathname === "/perfil"}
+          />
           <SidebarItem icon={<SlidersHorizontal />} label="Configuración" disabled />
         </SidebarList>
       </SidebarNav>
       <SidebarFooter>
         <ThemeToggle />
-        <SidebarUser
-          name={userName}
-          detail={userDetail}
-          action={
-            <form action={signOutAction}>
-              <button type="submit" className="sb-user-action" aria-label="Cerrar sesión">
-                <LogOut aria-hidden="true" />
-              </button>
-            </form>
-          }
-        />
+        <SignOutItem />
       </SidebarFooter>
     </Sidebar>
   );

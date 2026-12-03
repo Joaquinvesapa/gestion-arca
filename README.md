@@ -68,6 +68,12 @@ números, `.`, `-` y `_` (de 3 a 30 caracteres), y se guarda en minúsculas. Com
 Better Auth exige un email único, la cuenta queda con `<usuario>@users.invalid`
 hasta que el contador configure el suyo.
 
+Al ingresar por primera vez, la app redirige a `/perfil` hasta que el contador
+completa nombre, apellido y un email real (el resto del menú queda deshabilitado).
+Ahí también puede cambiar su usuario y su foto: se guarda en la base de datos,
+reencodada a WebP 256×256 con `sharp`, y se sirve solo a su dueño en
+`/api/avatar/<id>`.
+
 El `.env` de la raíz lo leen todas las apps y paquetes. Si el puerto 5433 está
 ocupado: `DB_PORT=5434 pnpm db:up`, y ajustá `DATABASE_URL`.
 
