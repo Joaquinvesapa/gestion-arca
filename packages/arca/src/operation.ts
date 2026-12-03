@@ -5,7 +5,13 @@ import type { z } from "zod";
 export interface OperationContext {
   /** Playwright page already logged in to ARCA as this client. */
   page: Page;
-  client: { id: string; cuit: string; name: string };
+  client: {
+    id: string;
+    cuit: string;
+    /** CUIT used to log in to ARCA, usually equal to `cuit`. */
+    loginCuit: string;
+    name: string;
+  };
   /**
    * The person the operation must act on: the CUIT of the job's target. It equals
    * `client.cuit` for the client's own person, or is a represented person's CUIT.

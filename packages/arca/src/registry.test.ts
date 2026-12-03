@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { ArcaError } from "./errors.ts";
 import type { OperationContext } from "./operation.ts";
+import { SYNC_RELATIONS_OPERATION } from "./operations/sync-relations/index.ts";
 import { VERIFY_CREDENTIAL_OPERATION } from "./operations/verify-credential/index.ts";
 import { getOperation, operations, publicOperations } from "./registry.ts";
 
@@ -29,6 +30,11 @@ describe("operation registry", () => {
     // The worker logs in before run(): reaching run() is the proof.
     const context = { log: () => undefined } as unknown as OperationContext;
     await expect(operation.run(context, {})).resolves.toEqual({ verified: true });
+  });
+
+  it("keeps sync-relations internal", () => {
+    expect(getOperation(SYNC_RELATIONS_OPERATION).internal).toBe(true);
+    expect(publicOperations().map((o) => o.id)).not.toContain(SYNC_RELATIONS_OPERATION);
   });
 
   it("rejects unknown operations with a non-retryable UNKNOWN_OPERATION", () => {
