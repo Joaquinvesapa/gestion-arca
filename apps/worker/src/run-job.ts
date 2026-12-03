@@ -1,6 +1,8 @@
 import {
   ArcaError,
+  classifyJobError,
   getOperation,
+  type LoginThrottle,
   loginToArca,
   OPERATION_JOB_MAX_ATTEMPTS,
   type OperationContext,
@@ -16,6 +18,8 @@ import { createArtifactSaver } from "./storage.ts";
 export interface RunJobDeps {
   /** Returns a connected browser, relaunching it if it crashed. */
   getBrowser: () => Promise<Browser>;
+  /** Spaces logins across every job of this worker. */
+  loginThrottle: LoginThrottle;
   storageDir: string;
   signal: AbortSignal;
   log: (message: string) => void;
@@ -68,9 +72,11 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
   });
 
   let retryableError: Error | undefined;
+  let browser: Browser | undefined;
   let context: BrowserContext | undefined;
   try {
-    context = await (await deps.getBrowser()).newContext();
+    browser = await deps.getBrowser();
+    context = await browser.newContext();
     const operation = getOperation(run.operationType);
     const parsed = operation.paramsSchema.safeParse(run.params);
     if (!parsed.success)
@@ -85,6 +91,7 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
       client.id,
     );
     const page = await context.newPage();
+    await deps.loginThrottle.waitTurn(deps.signal);
     await loginToArca(page, { cuit: client.credential.loginCuit, password }, deps.signal);
     await prisma.arcaCredential.update({
       where: { id: client.credential.id },
@@ -119,7 +126,9 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
       }),
     ]);
   } catch (error) {
-    const arcaError = error instanceof ArcaError ? error : undefined;
+    const arcaError = classifyJobError(error, {
+      browserConnected: browser?.isConnected() ?? true,
+    });
     // A retryable failure with attempts left goes back to QUEUED, so the run
     // keeps reading RUNNING until pg-boss retries it; only the last attempt fails.
     // A shutdown interruption is not the job's fault: requeue it so pg-boss
@@ -139,7 +148,7 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
               ? "Interrumpido por un reinicio, se va a reintentar"
               : userMessage(error),
           }
-        : { status: "FAILED", error: userMessage(error), finishedAt: new Date() },
+        : { status: "FAILED", error: userMessage(arcaError ?? error), finishedAt: new Date() },
     });
     if (arcaError?.code === "INVALID_CREDENTIALS" && client.credential) {
       await prisma.arcaCredential.update({

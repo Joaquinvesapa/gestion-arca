@@ -1,6 +1,9 @@
 import {
+  browserLaunchOptions,
+  createLoginThrottle,
+  LOGIN_GAP_MS,
   OPERATION_JOB_QUEUE,
-  OPERATION_JOB_RETRY_LIMIT,
+  OPERATION_JOB_QUEUE_OPTIONS,
   operationJobMessageSchema,
 } from "@gestion-arca/arca";
 import { PgBoss } from "pg-boss";
@@ -20,13 +23,14 @@ const boss = new PgBoss(env.DATABASE_URL);
 boss.on("error", (error) => log(`pg-boss error: ${error.message}`));
 
 await boss.start();
-await boss.createQueue(OPERATION_JOB_QUEUE, {
-  retryLimit: OPERATION_JOB_RETRY_LIMIT,
-  retryDelay: 30,
-  retryBackoff: true,
-  expireInSeconds: 900,
+await boss.createQueue(OPERATION_JOB_QUEUE, { ...OPERATION_JOB_QUEUE_OPTIONS });
+const launchOptions = browserLaunchOptions({ headless: env.HEADLESS });
+let browser = await chromium.launch(launchOptions);
+// Shared by every job of this worker: logins start 45-120 s apart.
+const loginThrottle = createLoginThrottle({
+  minGapMs: LOGIN_GAP_MS.min,
+  maxGapMs: LOGIN_GAP_MS.max,
 });
-let browser = await chromium.launch({ headless: env.HEADLESS });
 
 /**
  * Relaunches Chromium if it crashed, so one crash does not fail every later
@@ -37,7 +41,7 @@ async function getBrowser(): Promise<Browser> {
   if (browser.isConnected()) return browser;
   relaunching ??= (async () => {
     log("browser disconnected, relaunching");
-    browser = await chromium.launch({ headless: env.HEADLESS });
+    browser = await chromium.launch(launchOptions);
     return browser;
   })().finally(() => {
     relaunching = undefined;
@@ -53,6 +57,7 @@ await boss.work(
       const { jobId } = operationJobMessageSchema.parse(queued.data);
       const running = runJob(jobId, {
         getBrowser,
+        loginThrottle,
         storageDir: env.STORAGE_DIR,
         signal: abort.signal,
         log,

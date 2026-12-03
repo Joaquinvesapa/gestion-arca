@@ -39,11 +39,15 @@ FROM deps AS runtime
 ENV NODE_ENV=production \
     PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
     STORAGE_DIR=/data/storage
+# xvfb: virtual display for HEADLESS=false (headful Chromium, no headless marker).
 RUN pnpm --filter @gestion-arca/worker exec playwright install --with-deps chromium \
+ && apt-get update && apt-get install -y --no-install-recommends xvfb \
  && rm -rf /var/lib/apt/lists/* \
  && mkdir -p /data/storage \
  && chown -R node:node /data
 USER node
 WORKDIR /repo/apps/worker
 VOLUME ["/data/storage"]
-CMD ["node", "src/index.ts"]
+# With HEADLESS=false, start a virtual display and exec node so it keeps
+# receiving SIGTERM from the init process for a graceful shutdown.
+CMD ["sh", "-c", "if [ \"$HEADLESS\" = false ] || [ \"$HEADLESS\" = 0 ]; then Xvfb :99 -screen 0 1366x768x24 -nolisten tcp & export DISPLAY=:99; fi; exec node src/index.ts"]
