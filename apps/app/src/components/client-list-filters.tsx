@@ -13,6 +13,8 @@ import { serializeClientListQuery, type ClientListQuery } from "@/lib/client-lis
 import { IVA_CONDITIONS } from "@/lib/client-validation";
 import type { ClientCounts, ClientStatusFilter } from "@/lib/clients";
 
+const IVA_OPTIONS = ["NONE", ...IVA_CONDITIONS] as const;
+
 const SEARCH_DELAY_MS = 300;
 
 const STATUS_OPTIONS: { value: ClientStatusFilter; label: string }[] = [
@@ -21,7 +23,8 @@ const STATUS_OPTIONS: { value: ClientStatusFilter; label: string }[] = [
   { value: "all", label: "Todos" },
 ];
 
-const IVA_PLURAL: Record<IvaConditionKey, string> = {
+const IVA_PLURAL: Record<IvaConditionKey | "NONE", string> = {
+  NONE: "No aplica",
   MONOTRIBUTISTA: "Monotributistas",
   RESPONSABLE_INSCRIPTO: "Responsables inscriptos",
 };
@@ -123,7 +126,7 @@ export function ClientListFilters({
         value={query.ivaCondition ?? ""}
         onChange={(event) => {
           const value = event.target.value;
-          const ivaCondition = IVA_CONDITIONS.find((key) => key === value);
+          const ivaCondition = IVA_OPTIONS.find((key) => key === value);
           router.push(hrefFor({ ...query, ivaCondition: ivaCondition ?? null }), {
             scroll: false,
           });
@@ -131,7 +134,7 @@ export function ClientListFilters({
         className="h-10 min-w-[220px] rounded-md border border-input bg-card px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         <option value="">Condición IVA: todas</option>
-        {IVA_CONDITIONS.map((key) => (
+        {IVA_OPTIONS.map((key) => (
           <option key={key} value={key}>
             {IVA_PLURAL[key]}
           </option>

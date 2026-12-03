@@ -4,6 +4,8 @@ export const CLIENT_NAME_MAX_LENGTH = 120;
 export const IVA_CONDITIONS = ["MONOTRIBUTISTA", "RESPONSABLE_INSCRIPTO"] as const;
 export type IvaConditionValue = (typeof IVA_CONDITIONS)[number];
 
+export const IVA_INVALID_MESSAGE = "Elegí una condición válida";
+
 export type ClientField = "name" | "cuit" | "ivaCondition" | "clave";
 export type ClientErrors = Partial<Record<ClientField, string>>;
 
@@ -20,7 +22,8 @@ export interface ClientValues {
   name: string;
   /** 11 digits, no dashes. */
   cuit: string;
-  ivaCondition: IvaConditionValue;
+  /** Null = "No aplica" (neither monotributista nor responsable inscripto). */
+  ivaCondition: IvaConditionValue | null;
   /** The clave to encrypt, or null when the stored one is kept (edit without key change). */
   clave: string | null;
 }
@@ -65,7 +68,11 @@ export function validateClientInput(
   if (nameError) errors.name = nameError;
   const cuitError = validateClientCuit(input.cuit);
   if (cuitError) errors.cuit = cuitError;
-  if (!isIvaCondition(input.ivaCondition)) errors.ivaCondition = "Elegí la condición frente al IVA";
+  // Optional (L7): empty means "No aplica" and is stored as null.
+  const ivaCondition = input.ivaCondition === "" ? null : input.ivaCondition;
+  if (ivaCondition !== null && !isIvaCondition(ivaCondition)) {
+    errors.ivaCondition = IVA_INVALID_MESSAGE;
+  }
 
   const keepsKey = options.mode === "edit" && !options.changeKey;
   if (!keepsKey && input.clave.trim().length === 0) {
@@ -75,7 +82,7 @@ export function validateClientInput(
         : "Ingresá la clave nueva o mantené la guardada";
   }
 
-  if (Object.keys(errors).length > 0 || !isIvaCondition(input.ivaCondition)) {
+  if (Object.keys(errors).length > 0 || (ivaCondition !== null && !isIvaCondition(ivaCondition))) {
     return { ok: false, errors };
   }
   return {
@@ -83,7 +90,7 @@ export function validateClientInput(
     values: {
       name: input.name.trim(),
       cuit: normalizeCuit(input.cuit),
-      ivaCondition: input.ivaCondition,
+      ivaCondition,
       clave: keepsKey ? null : input.clave,
     },
   };

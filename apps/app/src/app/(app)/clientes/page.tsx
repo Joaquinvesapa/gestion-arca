@@ -1,5 +1,6 @@
 import { buttonVariants } from "@gestion-arca/ui/components/button";
 import { Pencil, Plus, Users } from "@gestion-arca/ui/components/icons";
+import { cn } from "@gestion-arca/ui/lib/utils";
 import Link from "next/link";
 
 import { ClientListFilters } from "@/components/client-list-filters";
@@ -124,7 +125,14 @@ export default async function ClientsPage({ searchParams }: PageProps<"/clientes
                     <td className="px-5 py-2.5 font-mono text-sm whitespace-nowrap tabular-nums">
                       {formatCuit(client.cuit)}
                     </td>
-                    <td className="px-5 py-2.5">{ivaLabel(client.ivaCondition)}</td>
+                    <td
+                      className={cn(
+                        "px-5 py-2.5",
+                        client.ivaCondition === null && "text-muted-foreground",
+                      )}
+                    >
+                      {ivaLabel(client.ivaCondition)}
+                    </td>
                     <td className="px-5 py-2.5">
                       <KeyStatus status={client.credentialStatus} />
                     </td>

@@ -41,7 +41,7 @@ repetitivo, lento y propenso a errores.
 
 **Clientes**
 
-- RF-04: El sistema debe permitir que el contador registre un cliente con su CUIT (11 dígitos, dígito verificador válido), nombre o razón social y condición frente al IVA (Monotributista o Responsable Inscripto).
+- RF-04: El sistema debe permitir que el contador registre un cliente con su CUIT (11 dígitos, dígito verificador válido), nombre o razón social y condición frente al IVA (Monotributista o Responsable Inscripto); la condición es opcional: puede quedar sin seleccionar («No aplica»).
 - RF-05: El sistema debe permitir que el contador guarde la clave fiscal de ARCA de un cliente.
 - RF-06: El sistema debe permitir que el contador vea el listado de sus clientes.
 - RF-07: El sistema debe permitir que el contador edite los datos y la clave fiscal de un cliente, y lo active o desactive (los clientes inactivos se conservan, pero no se ofrecen al armar una gestión).

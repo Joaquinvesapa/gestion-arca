@@ -24,6 +24,14 @@ describe("parseClientListQuery", () => {
     });
   });
 
+  it("reads iva=no-aplica as the «no condition» filter", () => {
+    expect(parseClientListQuery({ iva: "no-aplica" })).toEqual({
+      search: "",
+      status: "active",
+      ivaCondition: "NONE",
+    });
+  });
+
   it("ignores unknown values and takes the first of repeated params", () => {
     expect(parseClientListQuery({ estado: "xx", iva: "yy" })).toEqual({
       search: "",
@@ -57,6 +65,14 @@ describe("serializeClientListQuery", () => {
   });
 });
 
+describe("serialize «No aplica»", () => {
+  it("writes iva=no-aplica and round-trips", () => {
+    const query = { search: "", status: "active" as const, ivaCondition: "NONE" as const };
+    expect(serializeClientListQuery(query)).toBe("iva=no-aplica");
+    expect(parseClientListQuery({ iva: "no-aplica" })).toEqual(query);
+  });
+});
+
 describe("filters helpers", () => {
   it("detects filters beyond the default", () => {
     expect(hasActiveFilters({ search: "", status: "active", ivaCondition: null })).toBe(false);
@@ -79,5 +95,9 @@ describe("filters helpers", () => {
       "monotributistas",
     );
     expect(describeQuery({ search: "", status: "active", ivaCondition: null })).toBe("activos");
+    expect(describeQuery({ search: "", status: "all", ivaCondition: "NONE" })).toBe(
+      "sin condición IVA",
+    );
+    expect(hasActiveFilters({ search: "", status: "active", ivaCondition: "NONE" })).toBe(true);
   });
 });

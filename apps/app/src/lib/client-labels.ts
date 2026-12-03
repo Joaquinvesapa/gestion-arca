@@ -9,8 +9,10 @@ export const IVA_CONDITION_LABELS = {
 
 export type IvaConditionKey = keyof typeof IVA_CONDITION_LABELS;
 
-export function ivaLabel(value: IvaConditionKey): string {
-  return IVA_CONDITION_LABELS[value];
+export const IVA_NONE_LABEL = "No aplica";
+
+export function ivaLabel(value: IvaConditionKey | null): string {
+  return value === null ? IVA_NONE_LABEL : IVA_CONDITION_LABELS[value];
 }
 
 const TIME_ZONE = "America/Argentina/Buenos_Aires";

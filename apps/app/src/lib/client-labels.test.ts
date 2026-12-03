@@ -17,6 +17,10 @@ describe("IVA labels", () => {
     });
     expect(ivaLabel("RESPONSABLE_INSCRIPTO")).toBe("Responsable inscripto");
   });
+
+  it("labels a missing condition as «No aplica»", () => {
+    expect(ivaLabel(null)).toBe("No aplica");
+  });
 });
 
 describe("dates (es-AR, Buenos Aires)", () => {

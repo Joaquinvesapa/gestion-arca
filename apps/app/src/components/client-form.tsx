@@ -23,7 +23,7 @@ import { Breadcrumb } from "@/components/breadcrumb";
 import { maskCuitInput } from "@/components/cuit-input";
 import { GuardedLink } from "@/components/guarded-link";
 import { useUnsavedChanges } from "@/components/use-unsaved-changes";
-import { IVA_CONDITION_LABELS, type IvaConditionKey } from "@/lib/client-labels";
+import { IVA_CONDITION_LABELS, IVA_NONE_LABEL, type IvaConditionKey } from "@/lib/client-labels";
 import { IVA_CONDITIONS, validateClientInput, type ClientField } from "@/lib/client-validation";
 import type { CredentialStatus } from "@/lib/credential-status";
 
@@ -34,7 +34,8 @@ export type ClientFormClient = {
   name: string;
   /** Already formatted XX-XXXXXXXX-X. */
   cuit: string;
-  ivaCondition: IvaConditionKey;
+  /** Null = "No aplica". */
+  ivaCondition: IvaConditionKey | null;
   active: boolean;
   /** dd/mm/aaaa. */
   loadedOn: string;
@@ -103,6 +104,7 @@ export function ClientForm(props: ClientFormProps) {
   const initial: Values = {
     name: client?.name ?? "",
     cuit: client?.cuit ?? "",
+    // "" is the "No aplica" choice (saved as null).
     ivaCondition: client?.ivaCondition ?? "",
     active: client?.active ?? true,
   };
@@ -313,7 +315,10 @@ export function ClientForm(props: ClientFormProps) {
                   <FieldError id="client-cuit-err" message={errors.cuit} />
                 </div>
 
-                <fieldset className="flex flex-col gap-1.5" aria-describedby="client-iva-err">
+                <fieldset
+                  className="flex flex-col gap-1.5"
+                  aria-describedby="client-iva-help client-iva-err"
+                >
                   <legend className="mb-1.5 text-sm font-medium">Condición frente al IVA</legend>
                   <div
                     className={cn(
@@ -321,7 +326,7 @@ export function ClientForm(props: ClientFormProps) {
                       errors.ivaCondition && "border-destructive",
                     )}
                   >
-                    {IVA_CONDITIONS.map((condition, index) => (
+                    {(["", ...IVA_CONDITIONS] as const).map((condition, index) => (
                       <label
                         key={condition}
                         className="relative cursor-pointer rounded-md has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50"
@@ -336,11 +341,14 @@ export function ClientForm(props: ClientFormProps) {
                           className="peer absolute inset-0 m-0 cursor-pointer opacity-0"
                         />
                         <span className="flex min-h-10 items-center rounded-[4px] border border-transparent px-[18px] font-medium text-muted-foreground peer-checked:border-primary peer-checked:bg-accent peer-checked:font-semibold peer-checked:text-foreground hover:bg-secondary">
-                          {IVA_CONDITION_LABELS[condition]}
+                          {condition === "" ? IVA_NONE_LABEL : IVA_CONDITION_LABELS[condition]}
                         </span>
                       </label>
                     ))}
                   </div>
+                  <p id="client-iva-help" className="text-[13px] text-muted-foreground">
+                    Elegí «No aplica» si el cliente no es monotributista ni responsable inscripto.
+                  </p>
                   <FieldError id="client-iva-err" message={errors.ivaCondition} />
                 </fieldset>
               </div>

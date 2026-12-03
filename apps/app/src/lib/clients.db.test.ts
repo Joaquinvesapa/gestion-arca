@@ -65,6 +65,42 @@ describe.skipIf(!enabled)("clients data access (database)", () => {
     expect(client).toMatchObject({ userId: userA, active: true, ivaCondition: "MONOTRIBUTISTA" });
   });
 
+  it("creates a client without IVA condition (null), updates to one and back to null", async () => {
+    const created = await clients.createClientForUser(
+      userA,
+      { ...valuesFor("20111111112", "Sin condición"), ivaCondition: null },
+      key,
+    );
+    if (!created.ok) throw new Error(JSON.stringify(created));
+    const id = created.id;
+    expect((await clients.getClient(userA, id))?.ivaCondition).toBeNull();
+    expect((await db.prisma.client.findUniqueOrThrow({ where: { id } })).ivaCondition).toBeNull();
+
+    const toMono = await clients.updateClientForUser(
+      userA,
+      id,
+      { ...valuesFor("20111111112", "Sin condición"), clave: null },
+      null,
+    );
+    expect(toMono).toEqual({ ok: true, id });
+    expect((await clients.getClient(userA, id))?.ivaCondition).toBe("MONOTRIBUTISTA");
+
+    const toNull = await clients.updateClientForUser(
+      userA,
+      id,
+      { ...valuesFor("20111111112", "Sin condición"), ivaCondition: null, clave: null },
+      null,
+    );
+    expect(toNull).toEqual({ ok: true, id });
+    expect((await clients.getClient(userA, id))?.ivaCondition).toBeNull();
+
+    const none = await clients.listClients(userA, { ivaCondition: "NONE" });
+    expect(none.clients.map((c) => c.id)).toEqual([id]);
+    expect(none.clients[0]?.ivaCondition).toBeNull();
+    const mono = await clients.listClients(userA, { ivaCondition: "MONOTRIBUTISTA" });
+    expect(mono.clients.map((c) => c.id)).not.toContain(id);
+  });
+
   it("a failed encryption leaves no client behind (single transaction)", async () => {
     const result = await clients.createClientForUser(
       userA,

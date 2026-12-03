@@ -27,7 +27,8 @@ export interface ListClientsOptions {
   search?: string;
   /** Defaults to "all". */
   status?: ClientStatusFilter;
-  ivaCondition?: IvaCondition;
+  /** "NONE" matches clients without condición IVA ("No aplica"). */
+  ivaCondition?: IvaCondition | "NONE";
 }
 
 export interface ClientListItem {
@@ -35,7 +36,7 @@ export interface ClientListItem {
   name: string;
   /** 11 digits; format with `formatCuit` for display. */
   cuit: string;
-  ivaCondition: IvaCondition;
+  ivaCondition: IvaCondition | null;
   active: boolean;
   credentialStatus: CredentialStatus;
 }
@@ -56,7 +57,7 @@ export interface ClientDetail {
   id: string;
   name: string;
   cuit: string;
-  ivaCondition: IvaCondition;
+  ivaCondition: IvaCondition | null;
   active: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -74,7 +75,7 @@ function filtersWhere(
   { search, ivaCondition }: ListClientsOptions,
 ): Prisma.ClientWhereInput {
   const where: Prisma.ClientWhereInput = { userId };
-  if (ivaCondition) where.ivaCondition = ivaCondition;
+  if (ivaCondition) where.ivaCondition = ivaCondition === "NONE" ? null : ivaCondition;
   const term = search?.trim();
   if (term) {
     const digits = normalizeCuit(term);

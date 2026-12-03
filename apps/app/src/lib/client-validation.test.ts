@@ -62,17 +62,28 @@ describe("validateClientInput (create)", () => {
     });
   });
 
-  it.each(["", "EXENTO", "monotributista"])("rejects IVA condition %j", (ivaCondition) => {
+  it.each(["EXENTO", "monotributista", " "])("rejects IVA condition %j", (ivaCondition) => {
     expect(validateClientInput({ ...valid, ivaCondition }, { mode: "create" })).toEqual({
       ok: false,
-      errors: { ivaCondition: "Elegí la condición frente al IVA" },
+      errors: { ivaCondition: "Elegí una condición válida" },
     });
   });
 
-  it("accepts MONOTRIBUTISTA", () => {
+  it("stores an empty IVA condition as null (optional, L7)", () => {
+    expect(validateClientInput({ ...valid, ivaCondition: "" }, { mode: "create" })).toMatchObject({
+      ok: true,
+      values: { ivaCondition: null },
+    });
+  });
+
+  it("accepts MONOTRIBUTISTA and RESPONSABLE_INSCRIPTO", () => {
     expect(
       validateClientInput({ ...valid, ivaCondition: "MONOTRIBUTISTA" }, { mode: "create" }),
     ).toMatchObject({ ok: true, values: { ivaCondition: "MONOTRIBUTISTA" } });
+    expect(validateClientInput(valid, { mode: "create" })).toMatchObject({
+      ok: true,
+      values: { ivaCondition: "RESPONSABLE_INSCRIPTO" },
+    });
   });
 
   it("requires the clave", () => {
@@ -90,7 +101,6 @@ describe("validateClientInput (create)", () => {
       errors: {
         name: "Ingresá el nombre o la razón social",
         cuit: "El CUIT tiene que tener 11 dígitos",
-        ivaCondition: "Elegí la condición frente al IVA",
         clave: "Ingresá la clave fiscal",
       },
     });

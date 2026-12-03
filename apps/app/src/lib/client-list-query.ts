@@ -6,7 +6,8 @@ import type { ClientStatusFilter } from "./clients.ts";
 export interface ClientListQuery {
   search: string;
   status: ClientStatusFilter;
-  ivaCondition: IvaConditionKey | null;
+  /** "NONE" = clients without condición IVA ("No aplica"). */
+  ivaCondition: IvaConditionKey | "NONE" | null;
 }
 
 export const DEFAULT_STATUS: ClientStatusFilter = "active";
@@ -16,13 +17,18 @@ const STATUS_PARAM: Record<ClientStatusFilter, string> = {
   inactive: "inactivos",
   all: "todos",
 };
-const IVA_PARAM: Record<IvaConditionKey, string> = {
+const IVA_PARAM: Record<IvaConditionKey | "NONE", string> = {
+  NONE: "no-aplica",
   MONOTRIBUTISTA: "monotributista",
   RESPONSABLE_INSCRIPTO: "responsable-inscripto",
 };
 
 const STATUSES: readonly ClientStatusFilter[] = ["active", "inactive", "all"];
-const IVA_CONDITIONS: readonly IvaConditionKey[] = ["MONOTRIBUTISTA", "RESPONSABLE_INSCRIPTO"];
+const IVA_CONDITIONS: readonly (IvaConditionKey | "NONE")[] = [
+  "NONE",
+  "MONOTRIBUTISTA",
+  "RESPONSABLE_INSCRIPTO",
+];
 
 type RawParams = Record<string, string | string[] | undefined>;
 
@@ -64,7 +70,11 @@ export function describeQuery(query: ClientListQuery): string {
   if (query.search) parts.push(`«${query.search}»`);
   if (query.ivaCondition) {
     parts.push(
-      query.ivaCondition === "MONOTRIBUTISTA" ? "monotributistas" : "responsables inscriptos",
+      query.ivaCondition === "NONE"
+        ? "sin condición IVA"
+        : query.ivaCondition === "MONOTRIBUTISTA"
+          ? "monotributistas"
+          : "responsables inscriptos",
     );
   }
   if (query.status !== "all") parts.push(query.status === "active" ? "activos" : "inactivos");
