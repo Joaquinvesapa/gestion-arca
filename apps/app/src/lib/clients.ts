@@ -263,18 +263,22 @@ export async function updateClientForUser(
         await tx.arcaCredential.upsert({
           where: { clientId: id },
           create: { clientId: id, loginCuit: values.cuit, passwordCiphertext },
+          // The saved ARCA session belonged to the old clave: drop it.
           update: {
             loginCuit: values.cuit,
             passwordCiphertext,
             lastLoginOk: null,
             lastLoginAt: null,
+            sessionCiphertext: null,
+            sessionSavedAt: null,
           },
           select: { id: true },
         });
       } else if (values.cuit !== current.cuit) {
         await tx.arcaCredential.updateMany({
           where: { clientId: id },
-          data: { loginCuit: values.cuit },
+          // Never reuse a session of the old CUIT for the new one.
+          data: { loginCuit: values.cuit, sessionCiphertext: null, sessionSavedAt: null },
         });
       }
       return { ok: true, id };

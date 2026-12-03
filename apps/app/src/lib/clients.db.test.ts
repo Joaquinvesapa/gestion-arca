@@ -171,7 +171,12 @@ describe.skipIf(!enabled)("clients data access (database)", () => {
     const id = await createFor(userA, "27319874564", "Para editar");
     await db.prisma.arcaCredential.update({
       where: { clientId: id },
-      data: { lastLoginOk: true, lastLoginAt: new Date() },
+      data: {
+        lastLoginOk: true,
+        lastLoginAt: new Date(),
+        sessionCiphertext: "v1.session",
+        sessionSavedAt: new Date(),
+      },
     });
     const before = await db.prisma.arcaCredential.findUniqueOrThrow({ where: { clientId: id } });
 
@@ -190,6 +195,7 @@ describe.skipIf(!enabled)("clients data access (database)", () => {
     const after = await db.prisma.arcaCredential.findUniqueOrThrow({ where: { clientId: id } });
     expect(after.passwordCiphertext).toBe(before.passwordCiphertext);
     expect(after.lastLoginOk).toBe(true);
+    expect(after.sessionCiphertext).toBe("v1.session");
     const client = await clients.getClient(userA, id);
     expect(client).toMatchObject({ name: "Editado", ivaCondition: "RESPONSABLE_INSCRIPTO" });
     expect(client?.credential?.status).toBe("saved");
@@ -199,7 +205,12 @@ describe.skipIf(!enabled)("clients data access (database)", () => {
     const id = await createFor(userA, "20284561237", "Cambio de clave");
     await db.prisma.arcaCredential.update({
       where: { clientId: id },
-      data: { lastLoginOk: false, lastLoginAt: new Date() },
+      data: {
+        lastLoginOk: false,
+        lastLoginAt: new Date(),
+        sessionCiphertext: "v1.session",
+        sessionSavedAt: new Date(),
+      },
     });
     const before = await db.prisma.arcaCredential.findUniqueOrThrow({ where: { clientId: id } });
 
@@ -217,10 +228,17 @@ describe.skipIf(!enabled)("clients data access (database)", () => {
     expect(decryptSecret(after.passwordCiphertext, otherKey, id)).toBe("clave-nueva");
     expect(after.lastLoginOk).toBeNull();
     expect(after.lastLoginAt).toBeNull();
+    // The saved ARCA session belonged to the old clave.
+    expect(after.sessionCiphertext).toBeNull();
+    expect(after.sessionSavedAt).toBeNull();
   });
 
   it("changing the CUIT keeps loginCuit in sync and rejects a CUIT the user already has", async () => {
     const id = await createFor(userA, "20000000060", "Cambio de CUIT");
+    await db.prisma.arcaCredential.update({
+      where: { clientId: id },
+      data: { sessionCiphertext: "v1.session", sessionSavedAt: new Date() },
+    });
     const ok = await clients.updateClientForUser(
       userA,
       id,
@@ -230,6 +248,9 @@ describe.skipIf(!enabled)("clients data access (database)", () => {
     expect(ok).toEqual({ ok: true, id });
     const cred = await db.prisma.arcaCredential.findUniqueOrThrow({ where: { clientId: id } });
     expect(cred.loginCuit).toBe("20000000079");
+    // A session of the old CUIT must never be reused for the new one.
+    expect(cred.sessionCiphertext).toBeNull();
+    expect(cred.sessionSavedAt).toBeNull();
 
     const dup = await clients.updateClientForUser(
       userA,

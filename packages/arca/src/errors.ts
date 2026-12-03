@@ -25,13 +25,26 @@ const NEEDS_HUMAN: ReadonlySet<ArcaErrorCode> = new Set([
   "ACCOUNT_LOCKED",
 ]);
 
+/**
+ * Never pass a Playwright error as `cause`: its call log can contain typed
+ * values (the clave), and pg-boss serializes thrown errors, causes included,
+ * into its job table.
+ */
 export class ArcaError extends Error {
   override name = "ArcaError";
   readonly code: ArcaErrorCode;
+  /**
+   * Page text that helps a developer debug (e.g. an unknown ARCA message).
+   * Not shown to the accountant and not serialized (non-enumerable).
+   */
+  declare readonly diagnostic?: string;
 
-  constructor(code: ArcaErrorCode, message: string, options?: ErrorOptions) {
-    super(message, options);
+  constructor(code: ArcaErrorCode, message: string, diagnostic?: string) {
+    super(message);
     this.code = code;
+    if (diagnostic !== undefined) {
+      Object.defineProperty(this, "diagnostic", { value: diagnostic, enumerable: false });
+    }
   }
 
   get retryable(): boolean {
@@ -58,9 +71,7 @@ export function classifyJobError(
   if (error instanceof ArcaError) return error;
   if (!(error instanceof Error)) return undefined;
   if (!state.browserConnected || BROWSER_GONE.test(error.message)) {
-    return new ArcaError("BROWSER_CRASHED", "El navegador se cerró inesperadamente", {
-      cause: error,
-    });
+    return new ArcaError("BROWSER_CRASHED", "El navegador se cerró inesperadamente");
   }
   return undefined;
 }

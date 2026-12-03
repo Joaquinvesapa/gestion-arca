@@ -69,9 +69,11 @@ try {
   exitCode = 1;
   if (error instanceof ArcaError) {
     console.log(`${error.code} en ${Date.now() - started} ms: ${error.message}`);
+    if (error.diagnostic) console.log(`Detalle de ARCA: ${error.diagnostic}`);
     await recordLoginFailure(client.credential.id, error);
   } else {
-    console.log(`Error inesperado: ${error instanceof Error ? error.message : String(error)}`);
+    // Only the name: a Playwright message can include the typed clave.
+    console.log(`Error inesperado: ${error instanceof Error ? error.name : "desconocido"}`);
   }
   const url = new URL(page.url());
   console.log(`Pantalla final: ${url.origin}${url.pathname}`);

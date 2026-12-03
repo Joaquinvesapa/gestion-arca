@@ -151,8 +151,9 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
         .then(() => deps.log(`job ${job.id} trace saved: traces/${job.id}-attempt-${attempts}.zip`))
         .catch(() => undefined);
     }
+    // No browser yet means getBrowser() itself failed to (re)launch Chromium.
     const arcaError = classifyJobError(error, {
-      browserConnected: browser?.isConnected() ?? true,
+      browserConnected: browser?.isConnected() ?? false,
     });
     // A retryable failure with attempts left goes back to QUEUED, so the run
     // keeps reading RUNNING until pg-boss retries it; only the last attempt fails.
@@ -171,12 +172,14 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
             status: "QUEUED",
             error: interrupted
               ? "Interrumpido por un reinicio, se va a reintentar"
-              : userMessage(error),
+              : userMessage(arcaError ?? error),
           }
         : { status: "FAILED", error: userMessage(arcaError ?? error), finishedAt: new Date() },
     });
     if (arcaError && client.credential) await recordLoginFailure(client.credential.id, arcaError);
-    if (willRetry) retryableError = arcaError ?? new Error("Job interrupted by shutdown");
+    // pg-boss stores what the handler throws: only the code, never the error.
+    if (willRetry)
+      retryableError = new Error(interrupted ? "INTERRUPTED" : (arcaError?.code ?? "INTERNAL"));
   } finally {
     await context?.close().catch(() => undefined);
     await refreshRunStatus(run.id);
