@@ -33,6 +33,14 @@ export interface FakeMisComprobantesOptions {
   headerCuit?: string;
   /** CUIT of #cuitConsultada's only option instead of the selected person's. */
   optionCuit?: string;
+  /**
+   * Descriptions the kind page exposes like mcmp.js: `#tipoComprobante` options and the
+   * `descTipoComprobante` / `descTipoDoc` functions. Absent: the page has none of them.
+   */
+  descriptions?: {
+    tipoComprobante?: Record<string, string>;
+    tipoDoc?: Record<string, string>;
+  };
   /** CSV text served instead of the generated one (to simulate a layout change). */
   csvOverride?: string;
 }
@@ -256,6 +264,21 @@ ${options.persons
       const kind = path === "comprobantesEmitidos.do" ? "E" : "R";
       const count = results[kind === "E" ? "emitidos" : "recibidos"].length;
       const optionCuit = options.optionCuit ?? current?.cuit ?? "";
+      const tipos = options.descriptions?.tipoComprobante;
+      const docs = options.descriptions?.tipoDoc;
+      const descriptionsMarkup = `${
+        tipos
+          ? `<select id="tipoComprobante"><option value="">Todos</option>${Object.entries(tipos)
+              .map(([code, text]) => `<option value="${code}">${text}</option>`)
+              .join(
+                "",
+              )}</select><script>window.descTipoComprobante=function(c){return ${JSON.stringify(tipos)}[c]||"";};</script>`
+          : ""
+      }${
+        docs
+          ? `<script>window.descTipoDoc=function(c){return ${JSON.stringify(docs)}[c]||"";};</script>`
+          : ""
+      }`;
       return ok(
         route,
         html(`${header()}
@@ -263,7 +286,7 @@ ${options.persons
 <select id="cuitConsultada"><option value="${optionCuit}">${optionCuit}</option></select>
 <button id="buscarComprobantes" type="button">Buscar</button>
 <div id="resultados"></div>
-${PICKER_STUB}${resultsScript(kind, count)}`),
+${descriptionsMarkup}${PICKER_STUB}${resultsScript(kind, count)}`),
       );
     }
     if (path === "ajax.do") {

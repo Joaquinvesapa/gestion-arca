@@ -18,7 +18,12 @@ import {
   type MisComprobantesKind,
   type MisComprobantesParams,
 } from "./params.ts";
-import { buildMisComprobantesXlsx, XLSX_MIME_TYPE } from "./xlsx.ts";
+import {
+  buildMisComprobantesXlsx,
+  countDescriptionSources,
+  XLSX_MIME_TYPE,
+  type PageDescriptions,
+} from "./xlsx.ts";
 
 export const MIS_COMPROBANTES_OPERATION = "mis-comprobantes";
 
@@ -279,6 +284,75 @@ export function createMisComprobantes(options: MisComprobantesOptions = {}) {
     return Buffer.concat(chunks);
   }
 
+  /**
+   * ARCA's own wording for the codes in the CSV, read from the kind page: the
+   * `#tipoComprobante` options and mcmp.js's `descTipoComprobante` / `descTipoDoc`.
+   * Anything unavailable is simply absent and the static fallback applies.
+   */
+  async function readPageDescriptions(
+    popup: Page,
+    parsed: ParsedComprobantes,
+  ): Promise<PageDescriptions> {
+    const distinct = (match: (name: string) => boolean): string[] => {
+      const found = new Set<string>();
+      parsed.columns.forEach((column, index) => {
+        if (!match(column.name.toLowerCase())) return;
+        for (const row of parsed.rows) {
+          const value = row[index];
+          if (value !== null && value !== undefined && /^\d{1,5}$/.test(String(value))) {
+            found.add(String(value));
+          }
+        }
+      });
+      return [...found];
+    };
+    const comprobanteCodes = distinct((name) => name === "tipo de comprobante");
+    const documentCodes = distinct((name) => name.startsWith("tipo doc."));
+    try {
+      // Codes are digit-only strings, safe to embed.
+      const read = await popup.evaluate<{
+        options: Record<string, string>;
+        comprobante: Record<string, string>;
+        document: Record<string, string>;
+      }>(`(() => {
+        const out = { options: {}, comprobante: {}, document: {} };
+        const text = (fn, code) => {
+          for (const arg of [Number(code), code]) {
+            try {
+              const value = fn(arg);
+              if (typeof value === "string" && value.trim() !== "" && value.trim() !== code) {
+                return value.trim();
+              }
+            } catch {}
+          }
+          return undefined;
+        };
+        for (const option of document.querySelectorAll("#tipoComprobante option")) {
+          const label = (option.textContent || "").trim();
+          if (/^\\d+$/.test(option.value) && label !== "") out.options[option.value] = label;
+        }
+        for (const code of ${JSON.stringify(comprobanteCodes)}) {
+          const value = typeof window.descTipoComprobante === "function"
+            ? text(window.descTipoComprobante, code) : undefined;
+          if (value !== undefined) out.comprobante[code] = value;
+        }
+        for (const code of ${JSON.stringify(documentCodes)}) {
+          const value = typeof window.descTipoDoc === "function"
+            ? text(window.descTipoDoc, code) : undefined;
+          if (value !== undefined) out.document[code] = value;
+        }
+        return out;
+      })()`);
+      // The page's own function wins over the dropdown label for the same code.
+      return {
+        comprobante: { ...read.options, ...read.comprobante },
+        document: read.document,
+      };
+    } catch {
+      return {};
+    }
+  }
+
   async function downloadKind(
     context: OperationContext,
     popup: Page,
@@ -312,7 +386,7 @@ export function createMisComprobantes(options: MisComprobantesOptions = {}) {
     }
 
     const baseName = `mis-comprobantes_${targetCuit}_${kind}_${params.dateFrom}_${params.dateTo}`;
-    const title = `Mis Comprobantes ${KIND_TITLES[kind]} - CUIT ${targetCuit} - ${toArcaDate(params.dateFrom)} a ${toArcaDate(params.dateTo)}`;
+    const title = `Mis Comprobantes ${KIND_TITLES[kind]} - CUIT ${targetCuit}`;
     const csvFile = await context.saveArtifact({
       kind: `mis-comprobantes-${kind}-csv`,
       fileName: `${baseName}.csv`,
@@ -323,11 +397,14 @@ export function createMisComprobantes(options: MisComprobantesOptions = {}) {
     if (parsed === null) {
       return { count: null, csvFile, xlsxFile: null, warning: "EXPORT_FORMAT_CHANGED" };
     }
+    const descriptions = await readPageDescriptions(popup, parsed);
+    const sources = countDescriptionSources(parsed, descriptions);
+    context.log(`descriptions: ${sources.page} from page, ${sources.fallback} from fallback`);
     const xlsxFile = await context.saveArtifact({
       kind: `mis-comprobantes-${kind}-xlsx`,
       fileName: `${baseName}.xlsx`,
       mimeType: XLSX_MIME_TYPE,
-      data: buildMisComprobantesXlsx({ title, parsed }),
+      data: buildMisComprobantesXlsx({ title, parsed, descriptions }),
     });
     return { count: parsed.rows.length, csvFile, xlsxFile, layout: parsed.layout };
   }
