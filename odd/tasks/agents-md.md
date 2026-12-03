@@ -38,7 +38,7 @@ Worked in the isolated worktree `../gestion-arca-agents-md` on branch `docs/agen
 
 | ID                                                                                                                                         | Specs      | Route  | Commit |
 | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ------ | ------ |
-| T1 Write `AGENTS.md`, copy `design-taste-frontend`, exclude vendored skill from fmt/lint                                                   | S1, S3-S7  | inline |        |
+| T1 Write `AGENTS.md`, reference `design-taste-frontend` (installed globally, see L4)                                                       | S1, S3-S7  | inline |        |
 | T2 Translate `README.md`, `CONTRIBUTING.md`, `.github/pull_request_template.md`, `.github/ISSUE_TEMPLATE/*`; switch commit rule to English | S2, S3, S7 | worker |        |
 | T3 Translate `docs/PRD.md`, `docs/deploy.md`, `docs/infra-roadmap.md`                                                                      | S2, S7     | worker |        |
 | T4 Translate `docs/design-system.md`, `design/system.md`                                                                                   | S2, S7     | worker |        |
@@ -56,3 +56,6 @@ Worked in the isolated worktree `../gestion-arca-agents-md` on branch `docs/agen
     Quiero que vayamos con eso, solo que fijate que estamos en una rama que otro agente esta tocando haciendo una feature, entonces decime como es la mejor manera de trabajarlo para no pinchar el otro agente, no molestarlo y eso"
 - L2 (user answers, 2026-12-03): commits "Inglés (Recomendado)"; existing docs "Traducir todo en este PR"; tables "camelCase plural, renombrar luego"; taste skill "Copiarla al repo (Recomendado)".
 - L3 (evidence): existing tables are singular snake_case via `@@map` (`user`, `client`, `arca_credential`, `operation_run`, ...). `feat/arca-login` has uncommitted `schema.prisma` changes and its own README edits, so the rename waits and README conflicts are expected when that branch updates from `development`.
+- L4 (user, 2026-12-03): the skill weighs ~40 MB (1631 files), so it is installed globally instead: "Global + referencia en AGENTS.md (Recomendado)". It lives in `~/work/vesapa-dots/agents/skills/design-taste-frontend`, linked to `~/.agents/skills/`.
+- L5 (evidence): `oxfmt --check .` passes; relative links and anchors in the translated docs resolve; `design/system.md` token values unchanged. PRD requirement IDs renamed RF/RNF -> FR/NFR (no other references on `development`). Slice: 4 commits, ~1770 changed lines, all mechanical translation except `AGENTS.md`; one PR is fine to review commit by commit.
+- L6 (follow-ups): issue for this PR (pr-policy needs `Closes #N`); issue to rename legacy tables to plural camelCase after `feat/arca-login` merges; Spanish strings in `.github/scripts/*.mjs` and `ci.yml` messages (code, out of scope); `docs/investigacion-automatizacion-arca.md` and README edits on `feat/arca-login` are still Spanish and will conflict with the translated README when that branch updates.
