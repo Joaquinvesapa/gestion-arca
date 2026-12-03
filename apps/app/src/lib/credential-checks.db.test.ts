@@ -66,7 +66,11 @@ describe.skipIf(!enabled)("credential checks (database)", () => {
     expect(result).toEqual({ ok: true, started: true });
     const jobs = await checksOf(clientId);
     expect(jobs).toHaveLength(1);
-    expect(jobs[0]).toMatchObject({ status: "QUEUED", attempts: 0 });
+    expect(jobs[0]).toMatchObject({
+      status: "QUEUED",
+      attempts: 0,
+      targetCuit: "20284561237",
+    });
     expect(jobs[0]?.run).toMatchObject({ userId: userA, params: {}, status: "PENDING" });
     expect(enqueue).toHaveBeenCalledExactlyOnceWith({ jobId: jobs[0]?.id, clientId });
     expect(await checks.getActiveCredentialCheck(userA, clientId)).toEqual({
@@ -176,5 +180,28 @@ describe.skipIf(!enabled)("credential checks (database)", () => {
     expect(client?.credential).toMatchObject({ lastLoginError: "CAPTCHA_REQUIRED" });
     expect(JSON.stringify(client)).not.toContain("clave-secreta");
     expect(client?.credential).not.toHaveProperty("passwordCiphertext");
+  });
+  it("allows one job per client and target CUIT in a run, never a duplicate", async () => {
+    const clientId = await newClient(userB, "20111111112");
+    const run = await db.prisma.operationRun.create({
+      data: {
+        userId: userB,
+        operationType: "verify-credential",
+        params: {},
+        jobs: {
+          create: [
+            { clientId, targetCuit: "20111111112" },
+            { clientId, targetCuit: "30999999990" },
+          ],
+        },
+      },
+      select: { id: true, jobs: { select: { targetCuit: true } } },
+    });
+    expect(run.jobs.map((j) => j.targetCuit).sort()).toEqual(["20111111112", "30999999990"]);
+    await expect(
+      db.prisma.operationJob.create({
+        data: { runId: run.id, clientId, targetCuit: "30999999990" },
+      }),
+    ).rejects.toMatchObject({ code: "P2002" });
   });
 });
