@@ -18,12 +18,7 @@ import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
 
-import {
-  createClient,
-  setClientActive,
-  updateClient,
-  type ClientErrors,
-} from "@/app/(app)/clientes/actions";
+import { createClient, updateClient, type ClientErrors } from "@/app/(app)/clientes/actions";
 import { Breadcrumb } from "@/components/breadcrumb";
 import { maskCuitInput } from "@/components/cuit-input";
 import { GuardedLink } from "@/components/guarded-link";
@@ -218,22 +213,18 @@ export function ClientForm(props: ClientFormProps) {
       };
       const result =
         props.mode === "edit"
-          ? await updateClient({ id: props.client.id, ...input, changeKey: !keepsStored })
+          ? await updateClient({
+              id: props.client.id,
+              ...input,
+              changeKey: !keepsStored,
+              active: values.active,
+            })
           : await createClient(input);
       if (!result.ok) {
         setErrors(result.errors);
         setFormError(result.formError ?? null);
         focusFirstInvalid(result.errors);
         return;
-      }
-      if (props.mode === "edit" && values.active !== saved.active) {
-        const toggled = await setClientActive({ id: props.client.id, active: values.active });
-        if (!toggled.ok) {
-          setFormError(
-            toggled.formError ?? "Guardamos los datos, pero no pudimos cambiar el estado.",
-          );
-          return;
-        }
       }
       // Clean first: the navigation below must not trigger the unsaved-changes guard.
       setSaved(values);

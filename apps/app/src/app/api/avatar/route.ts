@@ -26,7 +26,11 @@ export async function POST(request: Request) {
   if (!user) return json({ error: "Tu sesión venció. Volvé a iniciar sesión." }, 401);
   if (!isSameOrigin(request)) return json({ error: "Solicitud no permitida" }, 403);
 
-  const declared = Number(request.headers.get("content-length"));
+  const header = request.headers.get("content-length");
+  const declared = header === null || !/^\d+$/.test(header.trim()) ? Number.NaN : Number(header);
+  if (Number.isNaN(declared)) {
+    return json({ error: "No pudimos leer la foto. Probá de nuevo." }, 411);
+  }
   if (declared > AVATAR_MAX_BYTES + 64 * 1024) {
     return json({ error: "La foto pesa más de 5 MB. Probá con una más liviana." }, 413);
   }
@@ -39,6 +43,10 @@ export async function POST(request: Request) {
   }
   if (!(file instanceof File)) return json({ error: "Elegí una foto para subir." }, 400);
 
+  if (file.size > AVATAR_MAX_BYTES) {
+    return json({ error: "La foto pesa más de 5 MB. Probá con una más liviana." }, 413);
+  }
+
   let data: Buffer;
   try {
     data = await processAvatar(Buffer.from(await file.arrayBuffer()));
@@ -47,13 +55,16 @@ export async function POST(request: Request) {
     throw error;
   }
 
-  const avatar = await prisma.userAvatar.upsert({
-    where: { userId: user.id },
-    create: { userId: user.id, data: new Uint8Array(data) },
-    update: { data: new Uint8Array(data) },
+  const image = await prisma.$transaction(async (tx) => {
+    const avatar = await tx.userAvatar.upsert({
+      where: { userId: user.id },
+      create: { userId: user.id, data: new Uint8Array(data) },
+      update: { data: new Uint8Array(data) },
+    });
+    const url = avatarUrl(user.id, avatar.updatedAt);
+    await tx.user.update({ where: { id: user.id }, data: { image: url } });
+    return url;
   });
-  const image = avatarUrl(user.id, avatar.updatedAt);
-  await prisma.user.update({ where: { id: user.id }, data: { image } });
   revalidatePath("/", "layout");
   return json({ image });
 }
@@ -63,8 +74,10 @@ export async function DELETE(request: Request) {
   if (!user) return json({ error: "Tu sesión venció. Volvé a iniciar sesión." }, 401);
   if (!isSameOrigin(request)) return json({ error: "Solicitud no permitida" }, 403);
 
-  await prisma.userAvatar.deleteMany({ where: { userId: user.id } });
-  await prisma.user.update({ where: { id: user.id }, data: { image: null } });
+  await prisma.$transaction([
+    prisma.userAvatar.deleteMany({ where: { userId: user.id } }),
+    prisma.user.update({ where: { id: user.id }, data: { image: null } }),
+  ]);
   revalidatePath("/", "layout");
   return json({ image: null });
 }

@@ -40,7 +40,8 @@ export function validateClientName(value: string): string | null {
 
 export function validateClientCuit(value: string): string | null {
   const digits = normalizeCuit(value);
-  if (digits.length !== 11) return "El CUIT tiene que tener 11 dígitos";
+  if (!/^[\d\-.\s]*$/.test(value) || digits.length !== 11)
+    return "El CUIT tiene que tener 11 dígitos";
   if (!isValidCuit(digits)) return "El CUIT no es válido: revisá el último dígito";
   return null;
 }
@@ -51,7 +52,8 @@ export function isIvaCondition(value: string): value is IvaConditionValue {
 
 /**
  * Field rules for creating/editing a client. Uniqueness of the CUIT is checked against the
- * database by the action. The clave is never trimmed (it may legitimately contain spaces).
+ * database by the action. The clave is never trimmed or altered when stored (it may legitimately contain spaces); one made
+ * only of whitespace counts as missing.
  */
 export function validateClientInput(
   input: ClientInput,
@@ -66,7 +68,7 @@ export function validateClientInput(
   if (!isIvaCondition(input.ivaCondition)) errors.ivaCondition = "Elegí la condición frente al IVA";
 
   const keepsKey = options.mode === "edit" && !options.changeKey;
-  if (!keepsKey && input.clave.length === 0) {
+  if (!keepsKey && input.clave.trim().length === 0) {
     errors.clave =
       options.mode === "create"
         ? "Ingresá la clave fiscal"

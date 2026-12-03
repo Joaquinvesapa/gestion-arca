@@ -10,6 +10,7 @@ import {
 } from "./client-validation.ts";
 import { credentialStatus, type CredentialStatus } from "./credential-status.ts";
 import { normalizeCuit } from "./cuit.ts";
+import { uniqueViolationMentions } from "./prisma-errors.ts";
 
 /**
  * Server-side data access for clients (PRD AC-06). Every function takes the session user id and
@@ -163,23 +164,13 @@ async function duplicateResult(userId: string, cuit: string): Promise<ClientWrit
   return existing ? { ok: false, errors: { cuit: duplicateCuitMessage(existing.name) } } : null;
 }
 
-function isCuitConflict(error: unknown): boolean {
-  if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") {
-    return false;
-  }
-  // With the pg driver adapter `meta.target` is absent; the violated index (client_userId_cuit_key)
-  // is under `meta.driverAdapterError`. Matching on the serialized meta covers both shapes.
-  const fields = JSON.stringify(error.meta ?? {});
-  return fields.includes("cuit");
-}
-
 /** Never log or return the error itself: Prisma errors can echo query arguments. */
 async function mapWriteError(
   error: unknown,
   userId: string,
   cuit: string,
 ): Promise<ClientWriteResult> {
-  if (isCuitConflict(error)) {
+  if (uniqueViolationMentions(error, "cuit")) {
     const duplicate = await duplicateResult(userId, cuit);
     if (duplicate) return duplicate;
   }
@@ -229,12 +220,13 @@ export async function createClientForUser(
 /**
  * Updates name/CUIT/IVA condition. With `key` and a non-null `values.clave` the clave is
  * re-encrypted (aad = client id) and the login state is reset; otherwise the stored ciphertext is
- * left untouched. `loginCuit` follows the CUIT. A client of another user returns `notFound`.
+ * left untouched. `loginCuit` follows the CUIT. `values.active`, when given, is written in the
+ * same transaction. A client of another user returns `notFound`.
  */
 export async function updateClientForUser(
   userId: string,
   id: string,
-  values: ClientValues,
+  values: ClientValues & { active?: boolean },
   key: Buffer | null,
 ): Promise<ClientWriteResult> {
   try {
@@ -255,7 +247,12 @@ export async function updateClientForUser(
 
       await tx.client.update({
         where: { id, userId },
-        data: { cuit: values.cuit, name: values.name, ivaCondition: values.ivaCondition },
+        data: {
+          cuit: values.cuit,
+          name: values.name,
+          ivaCondition: values.ivaCondition,
+          ...(values.active === undefined ? {} : { active: values.active }),
+        },
         select: { id: true },
       });
 

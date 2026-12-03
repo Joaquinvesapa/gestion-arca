@@ -229,6 +229,83 @@ describe.skipIf(!enabled)("clients data access (database)", () => {
     expect(byIva.clients).toEqual([]);
   });
 
+  it("a malformed id behaves like a missing one", async () => {
+    const notFound = {
+      ok: false,
+      errors: {},
+      formError: "No encontramos ese cliente",
+      notFound: true,
+    };
+    expect(await clients.getClient(userA, "no-es-uuid")).toBeNull();
+    expect(await clients.setClientActiveForUser(userA, "x' OR 1=1", true)).toEqual(notFound);
+    expect(
+      await clients.updateClientForUser(
+        userA,
+        "no-es-uuid",
+        { ...valuesFor("20284561237"), clave: null },
+        null,
+      ),
+    ).toEqual(notFound);
+  });
+
+  it("an inactive client can be reactivated", async () => {
+    const id = await createFor(userA, "20000000125", "Reactivable");
+    expect(await clients.setClientActiveForUser(userA, id, false)).toEqual({ ok: true, id });
+    expect((await clients.getClient(userA, id))?.active).toBe(false);
+    expect(await clients.setClientActiveForUser(userA, id, true)).toEqual({ ok: true, id });
+    expect((await clients.getClient(userA, id))?.active).toBe(true);
+  });
+
+  it("update writes name, data and active=false in one call, and can reactivate", async () => {
+    const id = await createFor(userA, "20000000206", "Con estado");
+    const off = await clients.updateClientForUser(
+      userA,
+      id,
+      { ...valuesFor("20000000206", "Con estado 2"), clave: null, active: false },
+      null,
+    );
+    expect(off).toEqual({ ok: true, id });
+    expect(await clients.getClient(userA, id)).toMatchObject({
+      name: "Con estado 2",
+      active: false,
+    });
+
+    await clients.updateClientForUser(
+      userA,
+      id,
+      { ...valuesFor("20000000206", "Con estado 2"), clave: null, active: true },
+      null,
+    );
+    expect((await clients.getClient(userA, id))?.active).toBe(true);
+  });
+
+  it("a rejected update (duplicate CUIT) does not change active", async () => {
+    const id = await createFor(userA, "20000000303", "No cambia estado");
+    const dup = await clients.updateClientForUser(
+      userA,
+      id,
+      { ...valuesFor("30712345671"), clave: null, active: false },
+      null,
+    );
+    expect(dup.ok).toBe(false);
+    expect((await clients.getClient(userA, id))?.active).toBe(true);
+  });
+
+  it("an update without `active` leaves the state as it was", async () => {
+    const id = await createFor(userA, "20000000400", "Sin active");
+    await clients.setClientActiveForUser(userA, id, false);
+    await clients.updateClientForUser(
+      userA,
+      id,
+      { ...valuesFor("20000000400", "Sin active 2"), clave: null },
+      null,
+    );
+    expect(await clients.getClient(userA, id)).toMatchObject({
+      name: "Sin active 2",
+      active: false,
+    });
+  });
+
   it("never returns the ciphertext or the clave", async () => {
     const list = await clients.listClients(userA);
     const detail = await clients.getClient(userA, list.clients[0]!.id);

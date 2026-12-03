@@ -31,6 +31,8 @@ const updateSchema = fieldsSchema.extend({
   id: z.string().min(1),
   /** True when the user chose to replace the stored clave ("Mantener la clave guardada" off). */
   changeKey: z.boolean(),
+  /** "Cliente activo", saved in the same transaction as the data. */
+  active: z.boolean(),
 });
 const toggleSchema = z.object({ id: z.string().min(1), active: z.boolean() });
 
@@ -84,7 +86,7 @@ export async function updateClient(raw: unknown): Promise<ClientActionResult> {
 
   const parsed = updateSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, errors: {}, formError: BAD_INPUT };
-  const { id, changeKey, ...fields } = parsed.data;
+  const { id, changeKey, active, ...fields } = parsed.data;
   const validation = validateClientInput(fields, { mode: "edit", changeKey });
   if (!validation.ok) return { ok: false, errors: validation.errors };
 
@@ -94,7 +96,7 @@ export async function updateClient(raw: unknown): Promise<ClientActionResult> {
     if (!key) return { ok: false, errors: {}, formError: KEY_UNAVAILABLE };
   }
 
-  const result = await updateClientForUser(auth.userId, id, validation.values, key);
+  const result = await updateClientForUser(auth.userId, id, { ...validation.values, active }, key);
   if (result.ok) revalidateClient(id);
   return result;
 }

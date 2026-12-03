@@ -26,8 +26,10 @@ function createAuth() {
     database: prismaAdapter(prisma, { provider: "postgresql" }),
     // Login is by username only. /sign-in/email would be a second route with the
     // same credentials (placeholder emails), and /is-username-available would let
-    // anyone probe which usernames exist. Both answer 404.
-    disabledPaths: ["/sign-in/email", "/is-username-available"],
+    // anyone probe which usernames exist. /update-user would let a signed-in user set
+    // name, image, username and displayUsername bypassing the validation of the
+    // updateProfile server action (the only writer of those fields). All answer 404.
+    disabledPaths: ["/sign-in/email", "/is-username-available", "/update-user"],
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 10,

@@ -78,3 +78,19 @@ describe("fullName", () => {
     expect(fullName(" Lucía ", "Ferrari ")).toBe("Lucía Ferrari");
   });
 });
+
+describe("validateEmail / isProfileComplete (regressions)", () => {
+  it("rejects reserved .invalid domains whatever the case", () => {
+    expect(validateEmail("X@Foo.INVALID")).toBe("Usá un email real");
+  });
+
+  it("rejects an email without a dotted domain", () => {
+    expect(validateEmail("juan@dominio")).toBe("Revisá el email: falta la @ o el dominio");
+  });
+
+  it("is incomplete with the placeholder email in any case", () => {
+    expect(isProfileComplete({ firstName: "A", lastName: "B", email: "A@USERS.INVALID" })).toBe(
+      false,
+    );
+  });
+});

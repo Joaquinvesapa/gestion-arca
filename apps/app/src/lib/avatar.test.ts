@@ -33,6 +33,26 @@ describe("processAvatar", () => {
     expect((await sharp(await processAvatar(withExif)).metadata()).exif).toBeUndefined();
   });
 
+  it("strips XMP metadata", async () => {
+    const xmp = Buffer.from(
+      '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"/></x:xmpmeta>',
+    );
+    const withXmp = await sharp(await image("png"))
+      .withXmp(xmp.toString())
+      .toBuffer();
+    expect((await sharp(withXmp).metadata()).xmp).toBeDefined();
+    expect((await sharp(await processAvatar(withXmp)).metadata()).xmp).toBeUndefined();
+  });
+
+  it("rejects TIFF input", async () => {
+    const error = await rejection(
+      await sharp(await image("png"))
+        .tiff()
+        .toBuffer(),
+    );
+    expect(error?.message).toBe("Ese archivo no es una imagen JPG, PNG o WebP");
+  });
+
   it("rejects files that are not images, whatever their name or MIME says", async () => {
     const error = await rejection(Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'></svg>"));
     expect(error?.message).toBe("Ese archivo no es una imagen JPG, PNG o WebP");

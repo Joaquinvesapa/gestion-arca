@@ -97,6 +97,40 @@ describe("validateClientInput (create)", () => {
   });
 });
 
+describe("validateClientInput (clave and CUIT edge cases)", () => {
+  it("rejects a whitespace-only clave as missing, on create and on key change", () => {
+    expect(validateClientInput({ ...valid, clave: "   " }, { mode: "create" })).toEqual({
+      ok: false,
+      errors: { clave: "Ingresá la clave fiscal" },
+    });
+    expect(
+      validateClientInput({ ...valid, clave: " \t " }, { mode: "edit", changeKey: true }),
+    ).toEqual({
+      ok: false,
+      errors: { clave: "Ingresá la clave nueva o mantené la guardada" },
+    });
+  });
+
+  it("still stores a clave with surrounding spaces exactly as typed", () => {
+    const result = validateClientInput({ ...valid, clave: " a b " }, { mode: "create" });
+    expect(result.ok && result.values.clave).toBe(" a b ");
+  });
+
+  it("rejects a CUIT with characters other than digits, dashes, dots or spaces", () => {
+    for (const cuit of ["abc20284561237xyz", "20-28456123-7x", "2028456123７"]) {
+      expect(validateClientInput({ ...valid, cuit }, { mode: "create" })).toEqual({
+        ok: false,
+        errors: { cuit: "El CUIT tiene que tener 11 dígitos" },
+      });
+    }
+  });
+
+  it("accepts a CUIT with dots and spaces", () => {
+    const result = validateClientInput({ ...valid, cuit: "20 28456123.7" }, { mode: "create" });
+    expect(result.ok && result.values.cuit).toBe("20284561237");
+  });
+});
+
 describe("validateClientInput (edit)", () => {
   it("does not touch the clave when no change was requested", () => {
     const result = validateClientInput(

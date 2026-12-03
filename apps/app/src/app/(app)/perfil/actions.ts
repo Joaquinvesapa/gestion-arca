@@ -4,6 +4,7 @@ import { prisma } from "@gestion-arca/db";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
+import { uniqueViolationMentions } from "@/lib/prisma-errors";
 import {
   fullName,
   isProfileComplete,
@@ -30,12 +31,6 @@ const inputSchema = z.object({
 
 const EMAIL_TAKEN = "Ese email ya está en uso";
 const USERNAME_TAKEN = "Ese usuario ya está en uso. Probá con otro.";
-
-function isUniqueViolation(error: unknown): error is { code: string; meta?: { target?: unknown } } {
-  return (
-    typeof error === "object" && error !== null && (error as { code?: unknown }).code === "P2002"
-  );
-}
 
 /** Updates only the session user's profile (S1). Never throws raw database errors. */
 export async function updateProfile(raw: unknown): Promise<UpdateProfileResult> {
@@ -93,15 +88,11 @@ export async function updateProfile(raw: unknown): Promise<UpdateProfileResult> 
     });
   } catch (error) {
     // Lost a race against another save: report it as the field message, not as a raw error.
-    if (isUniqueViolation(error)) {
-      const rawTarget = error.meta?.target;
-      const target = Array.isArray(rawTarget)
-        ? rawTarget.join(",")
-        : typeof rawTarget === "string"
-          ? rawTarget
-          : "";
-      if (target.includes("username")) return { ok: false, errors: { username: USERNAME_TAKEN } };
-      if (target.includes("email")) return { ok: false, errors: { email: EMAIL_TAKEN } };
+    if (uniqueViolationMentions(error, "username")) {
+      return { ok: false, errors: { username: USERNAME_TAKEN } };
+    }
+    if (uniqueViolationMentions(error, "email")) {
+      return { ok: false, errors: { email: EMAIL_TAKEN } };
     }
     return { ok: false, errors: {}, formError: "No pudimos guardar el perfil. Probá de nuevo." };
   }
