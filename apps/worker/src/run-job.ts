@@ -6,17 +6,17 @@ import {
   classifyJobError,
   getOperation,
   type LoginThrottle,
-  loginToArca,
   OPERATION_JOB_MAX_ATTEMPTS,
   type OperationContext,
   type SavedArtifact,
   startJobTracing,
   stopJobTracing,
 } from "@gestion-arca/arca";
-import { credentialsKeyFromEnv, decryptSecret } from "@gestion-arca/crypto";
+import { credentialsKeyFromEnv } from "@gestion-arca/crypto";
 import { prisma, type Prisma } from "@gestion-arca/db";
 import type { Browser, BrowserContext } from "playwright";
 
+import { ensureArcaSession, newClientContext, recordLoginFailure } from "./arca-session.ts";
 import { computeRunStatus, isRunFinished } from "./run-status.ts";
 import { createArtifactSaver } from "./storage.ts";
 
@@ -81,8 +81,6 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
   let context: BrowserContext | undefined;
   let tracing = false;
   try {
-    browser = await deps.getBrowser();
-    context = await browser.newContext();
     const operation = getOperation(run.operationType);
     const parsed = operation.paramsSchema.safeParse(run.params);
     if (!parsed.success)
@@ -91,18 +89,23 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
       throw new ArcaError("INVALID_CREDENTIALS", "El cliente no tiene clave fiscal cargada");
     }
 
-    const password = decryptSecret(
-      client.credential.passwordCiphertext,
-      credentialsKeyFromEnv(),
-      client.id,
-    );
+    const key = credentialsKeyFromEnv();
+    browser = await deps.getBrowser();
+    const opened = await newClientContext(browser, client.credential, client.id, key);
+    context = opened.context;
     const page = await context.newPage();
-    await deps.loginThrottle.waitTurn(deps.signal);
-    await loginToArca(page, { cuit: client.credential.loginCuit, password }, deps.signal);
-    await prisma.arcaCredential.update({
-      where: { id: client.credential.id },
-      data: { lastLoginOk: true, lastLoginAt: new Date() },
-    });
+    const session = await ensureArcaSession(
+      page,
+      client.credential,
+      client.id,
+      key,
+      opened.restored,
+      {
+        signal: deps.signal,
+        loginThrottle: deps.loginThrottle,
+      },
+    );
+    deps.log(`job ${job.id} arca session: ${session}`);
     // Only after the login: traces record typed values, including the clave.
     await startJobTracing(context);
     tracing = true;
@@ -172,12 +175,7 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
           }
         : { status: "FAILED", error: userMessage(arcaError ?? error), finishedAt: new Date() },
     });
-    if (arcaError?.code === "INVALID_CREDENTIALS" && client.credential) {
-      await prisma.arcaCredential.update({
-        where: { id: client.credential.id },
-        data: { lastLoginOk: false, lastLoginAt: new Date() },
-      });
-    }
+    if (arcaError && client.credential) await recordLoginFailure(client.credential.id, arcaError);
     if (willRetry) retryableError = arcaError ?? new Error("Job interrupted by shutdown");
   } finally {
     await context?.close().catch(() => undefined);
