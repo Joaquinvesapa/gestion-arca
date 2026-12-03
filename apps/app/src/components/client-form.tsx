@@ -2,6 +2,7 @@
 
 import { Button, buttonVariants } from "@gestion-arca/ui/components/button";
 import {
+  ArrowLeft,
   CircleAlert,
   CircleX,
   Clock,
@@ -24,6 +25,7 @@ import { maskCuitInput } from "@/components/cuit-input";
 import { GuardedLink } from "@/components/guarded-link";
 import { useUnsavedChanges } from "@/components/use-unsaved-changes";
 import { IVA_CONDITION_LABELS, IVA_NONE_LABEL, type IvaConditionKey } from "@/lib/client-labels";
+import { clientReturnHref, type ClientOrigin } from "@/lib/client-origin";
 import { IVA_CONDITIONS, validateClientInput, type ClientField } from "@/lib/client-validation";
 import type { CredentialStatus } from "@/lib/credential-status";
 
@@ -43,7 +45,9 @@ export type ClientFormClient = {
   stored: { status: CredentialStatus; title: string } | null;
 };
 
-type ClientFormProps = { mode: "create" } | { mode: "edit"; client: ClientFormClient };
+type ClientFormProps =
+  | { mode: "create" }
+  | { mode: "edit"; client: ClientFormClient; origin?: ClientOrigin };
 
 const FIELD_ORDER: readonly ClientField[] = ["name", "cuit", "ivaCondition", "clave"];
 
@@ -119,6 +123,12 @@ export function ClientForm(props: ClientFormProps) {
   const [formError, setFormError] = React.useState<string | null>(null);
   const [saving, startSaving] = React.useTransition();
 
+  const returnHref = clientReturnHref(
+    props.mode === "edit"
+      ? { mode: "edit", id: props.client.id, origin: props.origin }
+      : { mode: "create" },
+  );
+
   const nameRef = React.useRef<HTMLInputElement>(null);
   const cuitRef = React.useRef<HTMLInputElement>(null);
   const ivaRef = React.useRef<HTMLInputElement>(null);
@@ -187,16 +197,6 @@ export function ClientForm(props: ClientFormProps) {
     requestAnimationFrame(() => changeKeyRef.current?.focus());
   }
 
-  function discard() {
-    setValues(saved);
-    setChangeKey(false);
-    setClave("");
-    setShowClave(false);
-    setErrors({});
-    setFormError(null);
-    nameRef.current?.focus();
-  }
-
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormError(null);
@@ -233,11 +233,9 @@ export function ClientForm(props: ClientFormProps) {
       setClave("");
       setChangeKey(false);
       toast.success(props.mode === "edit" ? "Cambios guardados" : "Cliente guardado");
-      router.push(`/clientes/${result.id}`);
+      router.push(returnHref);
     });
   }
-
-  const cancelHref = props.mode === "edit" ? `/clientes/${props.client.id}` : "/clientes";
 
   return (
     <div className="mx-auto flex max-w-[1060px] flex-col">
@@ -252,7 +250,14 @@ export function ClientForm(props: ClientFormProps) {
             : [{ label: "Clientes", href: "/clientes" }, { label: "Nuevo cliente" }]
         }
       />
-      <header className="flex items-end justify-between gap-6">
+      <header className="flex items-center gap-4">
+        <GuardedLink
+          href={returnHref}
+          aria-label="Volver"
+          className={cn(buttonVariants({ variant: "outline", size: "icon-lg" }), "flex-none")}
+        >
+          <ArrowLeft aria-hidden="true" />
+        </GuardedLink>
         <div className="flex min-w-0 flex-col gap-1.5">
           <h1 className="text-3xl font-semibold [overflow-wrap:anywhere]">
             {props.mode === "edit" ? props.client.name : "Nuevo cliente"}
@@ -263,12 +268,6 @@ export function ClientForm(props: ClientFormProps) {
               : "Lo vas a poder incluir en tus gestiones."}
           </p>
         </div>
-        <GuardedLink
-          href={cancelHref}
-          className={buttonVariants({ variant: "outline", size: "lg" })}
-        >
-          Cancelar
-        </GuardedLink>
       </header>
 
       <form onSubmit={submit} noValidate>
@@ -495,7 +494,8 @@ export function ClientForm(props: ClientFormProps) {
           </p>
         ) : null}
 
-        <div className="sticky bottom-0 mt-6 flex items-center gap-3 border-t border-border bg-background py-3.5">
+        {/* <main> has pb-8: sticky offsets stop at its padding edge, so -bottom-8/-mb-8 make the bar flush with the scroll area. */}
+        <div className="sticky -bottom-8 z-10 mt-6 -mb-8 flex items-center gap-3 border-t border-border bg-background py-3.5">
           <span
             aria-live="polite"
             className={cn(
@@ -513,15 +513,12 @@ export function ClientForm(props: ClientFormProps) {
             ) : null}
           </span>
           <span className="flex-1" />
-          <Button
-            type="button"
-            variant="ghost"
-            size="lg"
-            disabled={!dirty || saving}
-            onClick={discard}
+          <GuardedLink
+            href={returnHref}
+            className={buttonVariants({ variant: "ghost", size: "lg" })}
           >
-            Descartar
-          </Button>
+            Volver
+          </GuardedLink>
           <Button type="submit" size="lg" disabled={(editing && !dirty) || saving}>
             {editing ? "Guardar cambios" : "Guardar cliente"}
           </Button>

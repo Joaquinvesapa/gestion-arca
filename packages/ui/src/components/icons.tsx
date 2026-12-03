@@ -1,5 +1,6 @@
 // Icons for feature screens, re-exported so apps do not need their own lucide-react dependency.
 export {
+  ArrowLeft,
   CircleAlert,
   CircleX,
   Clock,

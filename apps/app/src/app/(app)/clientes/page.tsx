@@ -12,6 +12,7 @@ import {
   parseClientListQuery,
   serializeClientListQuery,
 } from "@/lib/client-list-query";
+import { clientEditHref } from "@/lib/client-origin";
 import { listClients } from "@/lib/clients";
 import { formatCuit } from "@/lib/cuit";
 import { requireUser } from "@/lib/session";
@@ -138,7 +139,7 @@ export default async function ClientsPage({ searchParams }: PageProps<"/clientes
                     </td>
                     <td className="w-px px-5 py-2.5 text-right whitespace-nowrap">
                       <Link
-                        href={`/clientes/${client.id}/editar`}
+                        href={clientEditHref(client.id, "lista")}
                         aria-label={`Editar ${client.name}`}
                         className={buttonVariants({ variant: "ghost", size: "sm" })}
                       >

@@ -8,6 +8,7 @@ import { Breadcrumb } from "@/components/breadcrumb";
 import { ClientActiveToggle } from "@/components/client-active-toggle";
 import { ActivePill } from "@/components/client-status";
 import { formatDate, ivaLabel, keyStateDescription, keyStateTitle } from "@/lib/client-labels";
+import { clientEditHref } from "@/lib/client-origin";
 import { getClient } from "@/lib/clients";
 import { formatCuit } from "@/lib/cuit";
 import { requireUser } from "@/lib/session";
@@ -43,7 +44,10 @@ export default async function ClientPage({ params }: PageProps<"/clientes/[id]">
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link href={`/clientes/${client.id}/editar`} className={buttonVariants({ size: "lg" })}>
+          <Link
+            href={clientEditHref(client.id, "ficha")}
+            className={buttonVariants({ size: "lg" })}
+          >
             <Pencil aria-hidden="true" />
             Editar
           </Link>
@@ -111,7 +115,7 @@ export default async function ClientPage({ params }: PageProps<"/clientes/[id]">
               </span>
             </div>
             <Link
-              href={`/clientes/${client.id}/editar`}
+              href={clientEditHref(client.id, "ficha")}
               className={buttonVariants({ variant: "outline", size: "sm" })}
             >
               <Key aria-hidden="true" />
