@@ -116,8 +116,9 @@ Starting values, tuned by measuring. Implemented in `packages/arca/src/pacing.ts
 - **Logins:** started 45 to 120 seconds apart at random. One password submission per attempt;
   no automatic retry on a wrong clave.
 - **Inside a session:** 1.5 to 4 seconds between page transitions.
-- **Session:** encrypted `storageState` per client, reused for up to 12 hours. Log in again
-  only when the portal sends the session back to the login.
+- **Session:** encrypted `storageState` per client, reused for up to 30 minutes (a session was
+  observed dead ~40 minutes after its login). Log in again when the portal shows
+  `/expiredSession`, redirects to the login, or the logged-in header is missing.
 - **Retries:** only `ARCA_UNAVAILABLE` and `BROWSER_CRASHED`, twice, with growing random delay
   (60 s to 15 min).
 - **Stop signals:** captcha, token prompt, "blanqueo", lock, "actividad anómala" or an unknown
