@@ -139,7 +139,7 @@ not help if the VPS is lost.
 
 Files downloaded by bulk operations live in the `worker_storage` volume. The worker
 writes them; the app mounts the same volume read-only (`STORAGE_DIR=/data/storage`) to
-serve downloads. If they need to be kept, back them up separately.
+serve downloads (use an absolute path; a relative one is read relative to the worker's folder). If they need to be kept, back them up separately.
 
 ## 8. Operations
 

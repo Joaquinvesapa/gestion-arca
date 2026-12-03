@@ -107,7 +107,7 @@ describe("mis-comprobantes run against a fake ARCA", () => {
     ]);
     expect(fake.csvDownloads).toBe(2);
     expect(result.targetCuit).toBe(FIDEICOMISO);
-    expect(result.parserVersion).toBe("v1");
+    expect(result.parserVersion).toBe("v2");
     expect(result.kinds.emitidos?.count).toBe(1);
     expect(result.kinds.recibidos?.count).toBe(1);
 
@@ -236,17 +236,43 @@ describe("mis-comprobantes run against a fake ARCA", () => {
     expect(saved).toHaveLength(2);
   });
 
-  it("fails with EXPORT_FORMAT_CHANGED on an unknown CSV layout and saves nothing", async () => {
-    const { saved, run } = await execute(
-      { persons, csvOverride: '"Fecha";"Total"\r\n2026-11-06;1,00\r\n' },
-      FIDEICOMISO,
-    );
-    await expect(run).rejects.toMatchObject({
-      code: "EXPORT_FORMAT_CHANGED",
-      message: "ARCA cambió el formato del CSV",
-      retryable: false,
+  it("saves ARCA's CSV, skips the xlsx and warns when the layout cannot be parsed", async () => {
+    const csv =
+      '"Fecha de Emisión";"Tipo de Comprobante";"Punto de Venta";"Número Desde"\r\n2026-11-06;1;1;1\r\n';
+    const { saved, run } = await execute({ persons, csvOverride: csv }, FIDEICOMISO);
+    const result = await run;
+    expect(result.kinds.emitidos).toMatchObject({
+      count: null,
+      xlsxFile: null,
+      warning: "EXPORT_FORMAT_CHANGED",
     });
-    expect(saved).toEqual([]);
+    expect(result.kinds.emitidos?.csvFile?.fileName).toBe(
+      `mis-comprobantes_${FIDEICOMISO}_emitidos_2026-11-01_2026-11-30.csv`,
+    );
+    expect(result.kinds.recibidos?.warning).toBe("EXPORT_FORMAT_CHANGED");
+    expect(saved.map((a) => a.kind)).toEqual([
+      "mis-comprobantes-emitidos-csv",
+      "mis-comprobantes-recibidos-csv",
+    ]);
+    expect(strFromU8(saved[0]!.data)).toBe(csv);
+    // Only the fixed header labels are logged, never cell values.
+    const text = logs.join("\n");
+    expect(text).toContain(
+      "fecha de emision | tipo de comprobante | punto de venta | numero desde",
+    );
+    expect(text).not.toContain("2026-11-06");
+  });
+
+  it("serves emitidos with the receptor layout and parses it", async () => {
+    const { saved, run } = await execute({ persons }, FIDEICOMISO);
+    const result = await run;
+    expect(result.kinds.emitidos?.layout).toBe("emitidos");
+    expect(result.kinds.recibidos?.layout).toBe("recibidos");
+    expect(result.kinds.emitidos?.warning).toBeUndefined();
+    const csv = strFromU8(saved[0]!.data);
+    expect(csv).toContain("Denominación Receptor");
+    expect(csv).not.toContain("Denominación Emisor");
+    expect(result.parserVersion).toBe("v2");
   });
 
   it("fails when the ZIP has no CSV", async () => {

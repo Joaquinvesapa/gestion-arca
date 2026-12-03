@@ -99,8 +99,9 @@ and shows the outcome; the first gestión run for a client confirms the clave th
 ### Downloaded files
 
 The worker saves the files of each gestión under `STORAGE_DIR` (default `apps/worker/storage`).
-The app serves downloads from the same folder: with `STORAGE_DIR` unset it reads
-`../worker/storage` relative to `apps/app`, so `pnpm dev` works without extra setup. In
+A relative `STORAGE_DIR` (for example `./storage`) is always relative to `apps/worker`; the app
+resolves it the same way, and with `STORAGE_DIR` unset it reads `apps/worker/storage`, so
+`pnpm dev` works without extra setup. Use an absolute path when the two do not share a checkout. In
 production both share the `worker_storage` volume (see [`docs/deploy.md`](docs/deploy.md)).
 
 ## Scripts

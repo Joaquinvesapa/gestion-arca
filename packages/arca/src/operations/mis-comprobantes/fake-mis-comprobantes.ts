@@ -175,11 +175,53 @@ ${options.persons
   .join("")}
 </form>`);
 
+  /** Recibidos: ARCA's observed 30-column header. Emitidos: receptor columns, no emisor ones. */
+  const EMITIDOS_HEADERS = [
+    "Fecha de Emisión",
+    "Tipo de Comprobante",
+    "Punto de Venta",
+    "Número Desde",
+    "Número Hasta",
+    "Cód. Autorización",
+    "Tipo Doc. Receptor",
+    "Nro. Doc. Receptor",
+    "Denominación Receptor",
+    "Tipo Cambio",
+    "Moneda",
+    "Imp. Neto Gravado Total",
+    "Total IVA",
+    "Imp. Total",
+  ];
+
   const csvFor = (kind: "emitidos" | "recibidos") => {
     if (options.csvOverride !== undefined) return options.csvOverride;
-    const target = current?.cuit ?? "";
+    if (kind === "emitidos") {
+      const lines = [EMITIDOS_HEADERS.map((name) => `"${name}"`).join(";")];
+      for (const item of results.emitidos) {
+        lines.push(
+          [
+            item.date,
+            String(item.type),
+            "1",
+            "10",
+            "10",
+            "37430006563501",
+            "80",
+            "20999999995",
+            "SYNTHETIC SA",
+            "1,00",
+            "$",
+            "0,00",
+            "0,00",
+            item.amount,
+          ].join(";"),
+        );
+      }
+      return `${lines.join("\r\n")}\r\n`;
+    }
     const lines = [V1_HEADERS.map((name) => `"${name}"`).join(";")];
-    for (const item of results[kind]) {
+    const target = current?.cuit ?? "";
+    for (const item of results.recibidos) {
       const cells = Array.from({ length: V1_HEADERS.length }, () => "0,00");
       cells[0] = item.date;
       cells[1] = String(item.type);
@@ -188,10 +230,10 @@ ${options.persons
       cells[4] = "10";
       cells[5] = "37430006563501";
       cells[6] = "80";
-      cells[7] = kind === "recibidos" ? "30657866330" : target;
+      cells[7] = "30657866330";
       cells[8] = "SYNTHETIC SA";
-      cells[9] = kind === "recibidos" ? "" : "80";
-      cells[10] = kind === "recibidos" ? target : "20999999995";
+      cells[9] = "";
+      cells[10] = target;
       cells[11] = "1,00";
       cells[12] = "$";
       cells[V1_HEADERS.length - 1] = item.amount;

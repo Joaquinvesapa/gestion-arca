@@ -140,4 +140,42 @@ describe.skipIf(!enabled)("artifact download routes (database)", () => {
     ).not.toContain("TOP-SECRET");
     for (const name of Object.keys(files)) expect(name).not.toMatch(/[/\\\r\n"]/);
   });
+
+  it("answers 404 instead of an empty ZIP when none of the run's files can be resolved", async () => {
+    const clients = await import("./clients.ts");
+    const created = await clients.createClientForUser(
+      userA,
+      { name: "Sin archivos", cuit: "20111111112", ivaCondition: null, clave: "clave-secreta" },
+      randomBytes(32),
+    );
+    if (!created.ok) throw new Error("setup failed");
+    const run = await db.prisma.operationRun.create({
+      data: {
+        userId: userA,
+        operationType: "mis-comprobantes",
+        params: {},
+        jobs: {
+          create: { clientId: created.id, targetCuit: "20111111112", status: "SUCCEEDED" },
+        },
+      },
+      include: { jobs: true },
+    });
+    await db.prisma.artifact.create({
+      data: {
+        jobId: run.jobs[0]!.id,
+        kind: "k",
+        path: `${run.id}/${run.jobs[0]!.id}/missing.csv`,
+        fileName: "missing.csv",
+        mimeType: "text/csv",
+        sizeBytes: 1,
+      },
+    });
+    const zipRoute = await import("../app/api/artifacts/runs/[runId]/zip/route.ts");
+    session.user = { id: userA };
+    const res = await zipRoute.GET(new Request("http://x"), {
+      params: Promise.resolve({ runId: run.id }),
+    } as never);
+    expect(res.status).toBe(404);
+    expect(await res.text()).toBe("");
+  });
 });

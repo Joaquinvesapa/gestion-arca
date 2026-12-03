@@ -54,4 +54,19 @@ describe("buildMisComprobantesXlsx", () => {
   it("leaves empty cells out", () => {
     expect(sheet).not.toContain('r="J3"');
   });
+
+  it("writes every parsed column, including unknown extra ones, with their types", () => {
+    const extra = parseMisComprobantesCsv(
+      '"Fecha de Emisión";"Tipo de Comprobante";"Punto de Venta";"Número Desde";"Imp. Total";"Observaciones";"Nro. Doc. Receptor"\n2026-11-06;11;5;123;1210,50;nota extra;30657866330\n',
+    );
+    const xml = strFromU8(
+      unzipSync(buildMisComprobantesXlsx({ title: "T", parsed: extra }))[
+        "xl/worksheets/sheet1.xml"
+      ]!,
+    );
+    expect(xml).toContain("Observaciones");
+    expect(xml).toContain('<c r="F3" t="inlineStr"><is><t>nota extra</t></is></c>');
+    expect(xml).toContain('<c r="G3" t="inlineStr"><is><t>30657866330</t></is></c>');
+    expect(xml).toMatch(/<c r="E3" s="3"><v>1210.5<\/v><\/c>/);
+  });
 });

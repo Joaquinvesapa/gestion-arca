@@ -58,6 +58,20 @@ describe("storageDirFromEnv", () => {
     expect(storageDirFromEnv({ STORAGE_DIR: "/data/storage" }, "/srv/app")).toBe("/data/storage");
   });
 
+  it.each([
+    ["./storage", "/repo/apps/worker/storage"],
+    ["storage", "/repo/apps/worker/storage"],
+    ["../shared/files", "/repo/apps/shared/files"],
+  ])("resolves the relative STORAGE_DIR %s against the worker's folder", (configured, expected) => {
+    expect(storageDirFromEnv({ STORAGE_DIR: configured }, "/repo/apps/app")).toBe(expected);
+  });
+
+  it("ignores a blank STORAGE_DIR", () => {
+    expect(storageDirFromEnv({ STORAGE_DIR: "  " }, "/repo/apps/app")).toBe(
+      "/repo/apps/worker/storage",
+    );
+  });
+
   it("falls back to the worker's default folder next to the app", () => {
     expect(storageDirFromEnv({}, "/repo/apps/app")).toBe("/repo/apps/worker/storage");
   });

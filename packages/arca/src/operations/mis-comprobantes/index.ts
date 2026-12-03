@@ -5,7 +5,13 @@ import { ArcaError } from "../../errors.ts";
 import { defineOperation, type OperationContext, type SavedArtifact } from "../../operation.ts";
 import { pause, STEP_PAUSE_MS } from "../../pacing.ts";
 import { openPortalService } from "../../session/portal.ts";
-import { parseMisComprobantesCsv, PARSER_VERSION } from "./csv.ts";
+import {
+  csvHeaderNames,
+  parseMisComprobantesCsv,
+  PARSER_VERSION,
+  type CsvLayout,
+  type ParsedComprobantes,
+} from "./csv.ts";
 import {
   MIS_COMPROBANTES_KINDS,
   misComprobantesParamsSchema,
@@ -43,10 +49,16 @@ const KIND_TITLES: Record<MisComprobantesKind, string> = {
 const MAX_CSV_BYTES = 50 * 1024 * 1024;
 
 export interface MisComprobantesKindResult {
-  count: number;
+  /** Null when the CSV could not be parsed (see `warning`). */
+  count: number | null;
   /** Null when the query had no results: there was nothing to download. */
   csvFile: SavedArtifact | null;
+  /** Null when there was nothing to download or the CSV could not be parsed. */
   xlsxFile: SavedArtifact | null;
+  /** Layout the parser detected in ARCA's CSV (absent when it was not parsed). */
+  layout?: CsvLayout;
+  /** ARCA's CSV is saved but could not be parsed: no .xlsx was generated. */
+  warning?: "EXPORT_FORMAT_CHANGED";
 }
 
 export interface MisComprobantesResult {
@@ -289,8 +301,15 @@ export function createMisComprobantes(options: MisComprobantesOptions = {}) {
     }
     await pauseStep(signal);
     const csv = extractCsv(await downloadCsvZip(popup));
-    const parsed = parseMisComprobantesCsv(csv);
-    context.log(`downloaded: ${kind}, ${parsed.rows.length} rows`);
+    let parsed: ParsedComprobantes | null = null;
+    try {
+      parsed = parseMisComprobantesCsv(csv);
+      context.log(`downloaded: ${kind}, ${parsed.rows.length} rows`);
+    } catch (error) {
+      if (!(error instanceof ArcaError) || error.code !== "EXPORT_FORMAT_CHANGED") throw error;
+      // Header labels are fixed ARCA text; cell values are never logged.
+      context.log(`downloaded: ${kind}, unparsed; header: ${csvHeaderNames(csv).join(" | ")}`);
+    }
 
     const baseName = `mis-comprobantes_${targetCuit}_${kind}_${params.dateFrom}_${params.dateTo}`;
     const title = `Mis Comprobantes ${KIND_TITLES[kind]} - CUIT ${targetCuit} - ${toArcaDate(params.dateFrom)} a ${toArcaDate(params.dateTo)}`;
@@ -300,13 +319,17 @@ export function createMisComprobantes(options: MisComprobantesOptions = {}) {
       mimeType: "text/csv",
       data: new TextEncoder().encode(csv),
     });
+    // ARCA's CSV is always kept; our Excel only exists when we could read it.
+    if (parsed === null) {
+      return { count: null, csvFile, xlsxFile: null, warning: "EXPORT_FORMAT_CHANGED" };
+    }
     const xlsxFile = await context.saveArtifact({
       kind: `mis-comprobantes-${kind}-xlsx`,
       fileName: `${baseName}.xlsx`,
       mimeType: XLSX_MIME_TYPE,
       data: buildMisComprobantesXlsx({ title, parsed }),
     });
-    return { count: parsed.rows.length, csvFile, xlsxFile };
+    return { count: parsed.rows.length, csvFile, xlsxFile, layout: parsed.layout };
   }
 
   return defineOperation<MisComprobantesParams, MisComprobantesResult>({
