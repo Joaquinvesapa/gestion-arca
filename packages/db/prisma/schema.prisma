@@ -147,6 +147,10 @@ model ArcaCredential {
   sessionCiphertext  String?
   /// When the session above was created by a login; it expires 12 h later.
   sessionSavedAt     DateTime?
+  /// ArcaErrorCode of the last login that did not succeed for a reason other than
+  /// a rejected clave (captcha, token, lock, ARCA down after every retry, unknown
+  /// page). Null after a successful login and when the clave or CUIT changes.
+  lastLoginError     String?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
@@ -160,6 +164,14 @@ enum OperationRunStatus {
   PARTIAL
   FAILED
   CANCELLED
+}
+
+/// Where a RUNNING job is: waiting for its login turn, logging in to ARCA, or
+/// running the operation itself.
+enum OperationJobStep {
+  WAITING
+  LOGIN
+  OPERATION
 }
 
 enum OperationJobStatus {
@@ -197,6 +209,8 @@ model OperationJob {
   clientId   String
   client     Client             @relation(fields: [clientId], references: [id], onDelete: Cascade)
   status     OperationJobStatus @default(QUEUED)
+  /// Phase of a RUNNING job, shown to the accountant. Null before the worker starts.
+  step       OperationJobStep?
   attempts   Int                @default(0)
   /// Human-readable error for the accountant; never contains credentials.
   error      String?

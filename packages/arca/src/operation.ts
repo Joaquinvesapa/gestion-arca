@@ -37,6 +37,8 @@ export interface ArcaOperation<TParams = unknown, TResult = unknown> {
   /** Label and description shown to the accountant (Spanish). */
   label: string;
   description: string;
+  /** Internal operations (e.g. verify-credential) are never offered as a gestión. */
+  internal?: boolean;
   /** Validates OperationRun.params before any job is queued. */
   paramsSchema: z.ZodType<TParams>;
   run(context: OperationContext, params: TParams): Promise<TResult>;

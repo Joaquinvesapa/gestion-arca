@@ -13,10 +13,10 @@ import {
   stopJobTracing,
 } from "@gestion-arca/arca";
 import { credentialsKeyFromEnv } from "@gestion-arca/crypto";
-import { prisma, type Prisma } from "@gestion-arca/db";
+import { prisma, type OperationJobStep, type Prisma } from "@gestion-arca/db";
 import type { Browser, BrowserContext } from "playwright";
 
-import { ensureArcaSession, newClientContext, recordLoginFailure } from "./arca-session.ts";
+import { ensureArcaSession, newClientContext, recordJobFailure } from "./arca-session.ts";
 import { computeRunStatus, isRunFinished } from "./run-status.ts";
 import { createArtifactSaver } from "./storage.ts";
 
@@ -68,7 +68,13 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
   const { run, client } = job;
   const { attempts } = await prisma.operationJob.update({
     where: { id: job.id },
-    data: { status: "RUNNING", attempts: { increment: 1 }, startedAt: new Date(), error: null },
+    data: {
+      status: "RUNNING",
+      step: "WAITING",
+      attempts: { increment: 1 },
+      startedAt: new Date(),
+      error: null,
+    },
     select: { attempts: true },
   });
   await prisma.operationRun.update({
@@ -80,6 +86,11 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
   let browser: Browser | undefined;
   let context: BrowserContext | undefined;
   let tracing = false;
+  // Failures before the session is ready speak about the clave; later ones do not.
+  let loggedIn = false;
+  const setStep = async (step: OperationJobStep): Promise<void> => {
+    await prisma.operationJob.update({ where: { id: job.id }, data: { step } });
+  };
   try {
     const operation = getOperation(run.operationType);
     const parsed = operation.paramsSchema.safeParse(run.params);
@@ -103,8 +114,11 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
       {
         signal: deps.signal,
         loginThrottle: deps.loginThrottle,
+        onStep: setStep,
       },
     );
+    loggedIn = true;
+    await setStep("OPERATION");
     deps.log(`job ${job.id} arca session: ${session}`);
     // Only after the login: traces record typed values, including the clave.
     await startJobTracing(context);
@@ -170,13 +184,19 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
       data: willRetry
         ? {
             status: "QUEUED",
+            step: null,
             error: interrupted
               ? "Interrumpido por un reinicio, se va a reintentar"
               : userMessage(arcaError ?? error),
           }
         : { status: "FAILED", error: userMessage(arcaError ?? error), finishedAt: new Date() },
     });
-    if (arcaError && client.credential) await recordLoginFailure(client.credential.id, arcaError);
+    if (arcaError && client.credential && !interrupted) {
+      await recordJobFailure(client.credential.id, arcaError, {
+        phase: loggedIn ? "operation" : "login",
+        finalAttempt: !willRetry,
+      });
+    }
     // pg-boss stores what the handler throws: only the code, never the error.
     if (willRetry)
       retryableError = new Error(interrupted ? "INTERRUPTED" : (arcaError?.code ?? "INTERNAL"));
