@@ -141,13 +141,35 @@ describe("mis-comprobantes run against a fake ARCA", () => {
     expect(csv.startsWith(`"${V1_HEADERS[0]}"`)).toBe(true);
     expect(csv).toContain("14406,12");
     const sheet = strFromU8(unzipSync(saved[3]!.data)["xl/worksheets/sheet1.xml"]!);
-    expect(sheet).toContain(
-      `Mis Comprobantes Recibidos - CUIT ${FIDEICOMISO} - 01/11/2026 a 30/11/2026`,
-    );
-    expect(sheet).toContain("<v>14406.12</v>");
+    expect(sheet).toContain(`<t>Mis Comprobantes Recibidos - CUIT ${FIDEICOMISO}</t>`);
+    expect(sheet).toContain('<c r="AD3" s="66"><v>14406.12</v></c>');
+    // No page descriptions in this fake: the static fallback is used.
+    expect(sheet).toContain("<t>18 - Liquidación de Servicios Públicos clase B</t>");
+    expect(sheet).toContain("<t>CUIT</t>");
+    expect(logs).toContain("descriptions: 0 from page, 2 from fallback");
 
     // Only the main page is left: the service popup was closed.
     expect(context.pages()).toEqual([page]);
+  });
+
+  it("uses ARCA's own descriptions from the page when it exposes them", async () => {
+    const { saved, run } = await execute(
+      {
+        persons,
+        descriptions: {
+          tipoComprobante: { "1": "1 - Factura A (ARCA)", "18": "Liquidación (ARCA)" },
+          tipoDoc: { "80": "CUIT (ARCA)" },
+        },
+      },
+      FIDEICOMISO,
+    );
+    await run;
+    const emitidos = strFromU8(unzipSync(saved[1]!.data)["xl/worksheets/sheet1.xml"]!);
+    const recibidos = strFromU8(unzipSync(saved[3]!.data)["xl/worksheets/sheet1.xml"]!);
+    expect(emitidos).toContain("<t>1 - Factura A (ARCA)</t>");
+    expect(recibidos).toContain("<t>18 - Liquidación (ARCA)</t>");
+    expect(recibidos).toContain("<t>CUIT (ARCA)</t>");
+    expect(logs).toContain("descriptions: 2 from page, 0 from fallback");
   });
 
   it("goes straight to the index for a single person and honors the chosen kinds", async () => {

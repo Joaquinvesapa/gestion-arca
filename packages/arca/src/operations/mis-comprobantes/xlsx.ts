@@ -1,29 +1,183 @@
 import { strToU8, zipSync } from "fflate";
 
-import type { ParsedComprobantes } from "./csv.ts";
-
-const XML_HEADER = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
-const MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-const REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-const PKG_REL_NS = "http://schemas.openxmlformats.org/package/2006/relationships";
-
-// Cell styles (indexes into styles.xml cellXfs).
-const STYLE_BOLD = 1;
-const STYLE_DATE = 2;
-const STYLE_MONEY = 3;
+import type { CellValue, ParsedComprobantes } from "./csv.ts";
+import {
+  CONTENT_TYPES_XML,
+  ROOT_RELS_XML,
+  STYLES_XML,
+  WORKBOOK_RELS_XML,
+  WORKBOOK_XML,
+} from "./xlsx-template.ts";
 
 export const XLSX_MIME_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+// Cellxfs indexes of ARCA's stylesheet (stock DataTables Buttons).
+const STYLE_BOLD = 2;
+const STYLE_CENTERED = 51;
+const STYLE_INTEGER = 65; // numFmt 1 "0"
+const STYLE_DECIMAL = 66; // numFmt 2 "0.00"
+
+/** Tipo de comprobante codes per ARCA/AFIP; used when the page gives no description. */
+export const FALLBACK_COMPROBANTES: Readonly<Record<string, string>> = {
+  "1": "Factura A",
+  "2": "Nota de Débito A",
+  "3": "Nota de Crédito A",
+  "4": "Recibo A",
+  "5": "Nota de Venta al contado A",
+  "6": "Factura B",
+  "7": "Nota de Débito B",
+  "8": "Nota de Crédito B",
+  "9": "Recibo B",
+  "10": "Nota de Venta al contado B",
+  "11": "Factura C",
+  "12": "Nota de Débito C",
+  "13": "Nota de Crédito C",
+  "15": "Recibo C",
+  "16": "Nota de Venta al contado C",
+  "17": "Liquidación de Servicios Públicos clase A",
+  "18": "Liquidación de Servicios Públicos clase B",
+  "19": "Factura de Exportación",
+  "20": "Nota de Débito por Operaciones con el Exterior",
+  "21": "Nota de Crédito por Operaciones con el Exterior",
+  "51": "Factura M",
+  "52": "Nota de Débito M",
+  "53": "Nota de Crédito M",
+  "54": "Recibo M",
+  "201": "Factura de Crédito electrónica MiPyMEs (FCE) A",
+  "202": "Nota de Débito electrónica MiPyMEs (FCE) A",
+  "203": "Nota de Crédito electrónica MiPyMEs (FCE) A",
+  "206": "Factura de Crédito electrónica MiPyMEs (FCE) B",
+  "207": "Nota de Débito electrónica MiPyMEs (FCE) B",
+  "208": "Nota de Crédito electrónica MiPyMEs (FCE) B",
+  "211": "Factura de Crédito electrónica MiPyMEs (FCE) C",
+  "212": "Nota de Débito electrónica MiPyMEs (FCE) C",
+  "213": "Nota de Crédito electrónica MiPyMEs (FCE) C",
+};
+
+/** Tipo de documento codes per ARCA/AFIP. */
+export const FALLBACK_DOCUMENTS: Readonly<Record<string, string>> = {
+  "80": "CUIT",
+  "86": "CUIL",
+  "87": "CDI",
+  "89": "LE",
+  "90": "LC",
+  "91": "CI Extranjera",
+  "94": "Pasaporte",
+  "96": "DNI",
+  "99": "Doc. (Otro)",
+};
+
+/** Descriptions read from the Mis Comprobantes page itself, by code. */
+export interface PageDescriptions {
+  comprobante?: Readonly<Record<string, string>>;
+  document?: Readonly<Record<string, string>>;
+}
+
+export interface MisComprobantesXlsxInput {
+  /** "Mis Comprobantes Recibidos - CUIT <cuit>" (no period). */
+  title: string;
+  parsed: ParsedComprobantes;
+  descriptions?: PageDescriptions;
+}
+
+type ColumnRole = "date" | "comprobante" | "document" | "other";
+
+/** Header label for comparisons: no accents, lowercase, single spaces. */
+function normalize(name: string): string {
+  return name.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+function roleOf(name: string, type: string): ColumnRole {
+  const normalized = normalize(name);
+  if (type === "date") return "date";
+  if (normalized === "tipo de comprobante") return "comprobante";
+  if (normalized.startsWith("tipo doc.")) return "document";
+  return "other";
+}
+
+/** ARCA's Excel header for a CSV column name; unknown names are kept. */
+export function excelHeader(csvName: string): string {
+  const name = csvName.trim();
+  const normalized = normalize(name);
+  if (normalized === "fecha de emision") return "Fecha";
+  if (normalized === "tipo de comprobante") return "Tipo";
+  if (normalized === "imp. neto gravado total") return "Neto Gravado Total";
+  if (normalized === "imp. neto no gravado") return "Neto No Gravado";
+  if (normalized === "imp. op. exentas") return "Op. Exentas";
+  const grav = /^imp\. neto gravado iva (.+)$/.exec(normalized);
+  if (grav) return `Neto Grav. IVA ${name.slice(name.length - grav[1]!.length)}`;
+  return name;
+}
+
+function pageText(map: Readonly<Record<string, string>> | undefined, code: string) {
+  const text = map?.[code]?.trim();
+  return text !== undefined && text !== "" ? text : undefined;
+}
+
+function comprobanteText(code: string, descriptions: PageDescriptions | undefined): string {
+  const page = pageText(descriptions?.comprobante, code);
+  if (page !== undefined) return page.startsWith(`${code} - `) ? page : `${code} - ${page}`;
+  const fallback = FALLBACK_COMPROBANTES[code];
+  return fallback === undefined ? code : `${code} - ${fallback}`;
+}
+
+function documentText(code: string, descriptions: PageDescriptions | undefined): string {
+  return pageText(descriptions?.document, code) ?? FALLBACK_DOCUMENTS[code] ?? code;
+}
+
+/** How many distinct codes in the CSV the page described vs the static fallback. */
+export function countDescriptionSources(
+  parsed: ParsedComprobantes,
+  descriptions: PageDescriptions | undefined,
+): { page: number; fallback: number } {
+  const counts = { page: 0, fallback: 0 };
+  parsed.columns.forEach((column, index) => {
+    const role = roleOf(column.name, column.type);
+    if (role !== "comprobante" && role !== "document") return;
+    const map = role === "comprobante" ? descriptions?.comprobante : descriptions?.document;
+    const codes = new Set(
+      parsed.rows.map((row) => row[index]).filter((value) => value !== null && value !== undefined),
+    );
+    for (const code of codes) {
+      if (pageText(map, String(code)) !== undefined) counts.page += 1;
+      else counts.fallback += 1;
+    }
+  });
+  return counts;
+}
+
+/** The string ARCA's table holds for a cell; null when the CSV cell is empty. */
+function tableString(
+  value: CellValue,
+  column: ParsedComprobantes["columns"][number],
+  descriptions: PageDescriptions | undefined,
+): string | null {
+  if (value === null) return null;
+  const role = roleOf(column.name, column.type);
+  if (role === "date") {
+    const [year, month, day] = String(value).split("-");
+    return `${day}/${month}/${year}`;
+  }
+  if (role === "comprobante") return comprobanteText(String(value), descriptions);
+  if (role === "document") return documentText(String(value), descriptions);
+  if (typeof value === "number") return String(value);
+  // CAE and document numbers are numbers in ARCA's table; kept exact as text when
+  // a double could not hold them.
+  const normalized = normalize(column.name);
+  if (normalized.startsWith("cod. autorizacion") || normalized.startsWith("nro. doc.")) {
+    if (/^\d{1,15}$/.test(value)) return String(Number(value));
+  }
+  return value;
+}
 
 function escapeXml(value: string): string {
   return (
     value
-      // Characters XML 1.0 cannot carry at all.
       // oxlint-disable-next-line no-control-regex
-      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, "")
+      .replace(/[\u0000-\u0009\u000B\u000C\u000E-\u001F\u007F-\u009F]/g, "")
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
   );
 }
 
@@ -35,86 +189,95 @@ function columnName(index: number): string {
   return name;
 }
 
-/** Excel serial date (1900 system) for an ISO date. */
-function excelSerial(isoDate: string): number {
-  const [year, month, day] = isoDate.split("-").map(Number) as [number, number, number];
-  return (Date.UTC(year, month - 1, day) - Date.UTC(1899, 11, 30)) / 86_400_000;
-}
-
 function textCell(ref: string, value: string, style?: number): string {
   const s = style === undefined ? "" : ` s="${style}"`;
-  const space = value !== value.trim() ? ' xml:space="preserve"' : "";
-  return `<c r="${ref}"${s} t="inlineStr"><is><t${space}>${escapeXml(value)}</t></is></c>`;
+  return `<c t="inlineStr" r="${ref}"${s}><is><t>${escapeXml(value)}</t></is></c>`;
 }
 
-function numberCell(ref: string, value: number, style?: number): string {
-  const s = style === undefined ? "" : ` s="${style}"`;
-  return `<c r="${ref}"${s}><v>${value}</v></c>`;
+/** DataTables Buttons' cell typing: integers s=65, two decimals s=66, other numbers t="n". */
+function dataCell(ref: string, value: string): string {
+  if (/^-?\d+$/.test(value) && !/^0\d+/.test(value)) {
+    return `<c r="${ref}" s="${STYLE_INTEGER}"><v>${value}</v></c>`;
+  }
+  if (/^-?\d+\.\d{2}$/.test(value) && !/^0\d/.test(value)) {
+    return `<c r="${ref}" s="${STYLE_DECIMAL}"><v>${value}</v></c>`;
+  }
+  if (/^-?\d+(\.\d+)?$/.test(value) && !/^0\d/.test(value)) {
+    return `<c t="n" r="${ref}"><v>${value}</v></c>`;
+  }
+  return textCell(ref, value);
 }
 
-const STYLES = `${XML_HEADER}<styleSheet xmlns="${MAIN_NS}">
-<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
-<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
-<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
-<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="4">
-<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
-<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
-<xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-<xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
-</cellXfs>
-<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
-</styleSheet>`;
-
-export interface MisComprobantesXlsxInput {
-  title: string;
-  parsed: ParsedComprobantes;
+/** DataTables' _excelColWidth: 1.3 x the longest value, 52 past 40, minimum 6. */
+function columnWidth(header: string, values: readonly (string | null)[]): string {
+  let max = header.length;
+  if (max > 40) return "52";
+  for (const value of values) {
+    if (value === null) continue;
+    const longest = Math.max(...value.split("\n").map((line) => line.length));
+    if (longest > max) max = longest;
+    if (max > 40) return "52";
+  }
+  const width = max * 1.3;
+  return String(width > 6 ? width : 6);
 }
 
 /**
- * Builds our own .xlsx from the parsed CSV: one sheet with a title row, the
- * header row and one row per comprobante, with real dates and numbers. Written
- * by hand as SpreadsheetML (inline strings, no shared strings table).
+ * Builds our .xlsx from the parsed CSV so it matches ARCA's own "Excel" export
+ * (DataTables Buttons html5): same package parts, stylesheet, title row, header
+ * names, cell typing and column widths. Inline strings, no shared strings.
  */
-export function buildMisComprobantesXlsx({ title, parsed }: MisComprobantesXlsxInput): Uint8Array {
+export function buildMisComprobantesXlsx({
+  title,
+  parsed,
+  descriptions,
+}: MisComprobantesXlsxInput): Uint8Array {
+  const headers = parsed.columns.map((column) => excelHeader(column.name));
+  const table = parsed.rows.map((row) =>
+    row.map((value, index) => tableString(value, parsed.columns[index]!, descriptions)),
+  );
+  const lastColumn = columnName(parsed.columns.length - 1);
+
+  const cols = headers
+    .map((name, index) => {
+      const width = columnWidth(
+        name,
+        table.map((row) => row[index] ?? null),
+      );
+      return `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`;
+    })
+    .join("");
+
   const rows: string[] = [];
-  rows.push(`<row r="1">${textCell("A1", title, STYLE_BOLD)}</row>`);
+  rows.push(`<row  r="1">${textCell("A1", title, STYLE_CENTERED)}</row>`);
   rows.push(
-    `<row r="2">${parsed.columns
-      .map((column, index) => textCell(`${columnName(index)}2`, column.name, STYLE_BOLD))
+    `<row  r="2">${headers
+      .map((name, index) => textCell(`${columnName(index)}2`, name, STYLE_BOLD))
       .join("")}</row>`,
   );
-  parsed.rows.forEach((row, rowIndex) => {
+  table.forEach((row, rowIndex) => {
     const r = rowIndex + 3;
-    const cells = row.flatMap((value, index) => {
-      if (value === null) return [];
-      const ref = `${columnName(index)}${r}`;
-      const type = parsed.columns[index]!.type;
-      if (typeof value === "number") {
-        return [numberCell(ref, value, type === "decimal" ? STYLE_MONEY : undefined)];
-      }
-      if (type === "date") return [numberCell(ref, excelSerial(value), STYLE_DATE)];
-      return [textCell(ref, value)];
-    });
-    rows.push(`<row r="${r}">${cells.join("")}</row>`);
+    const cells = row.flatMap((value, index) =>
+      value === null ? [] : [dataCell(`${columnName(index)}${r}`, value)],
+    );
+    rows.push(`<row  r="${r}">${cells.join("")}</row>`);
   });
 
-  const sheet = `${XML_HEADER}<worksheet xmlns="${MAIN_NS}"><sheetData>${rows.join("")}</sheetData></worksheet>`;
-  const files: Record<string, Uint8Array> = {
-    "[Content_Types].xml": strToU8(
-      `${XML_HEADER}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
-    ),
-    "_rels/.rels": strToU8(
-      `${XML_HEADER}<Relationships xmlns="${PKG_REL_NS}"><Relationship Id="rId1" Type="${REL_NS}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
-    ),
-    "xl/workbook.xml": strToU8(
-      `${XML_HEADER}<workbook xmlns="${MAIN_NS}" xmlns:r="${REL_NS}"><sheets><sheet name="Comprobantes" sheetId="1" r:id="rId1"/></sheets></workbook>`,
-    ),
-    "xl/_rels/workbook.xml.rels": strToU8(
-      `${XML_HEADER}<Relationships xmlns="${PKG_REL_NS}"><Relationship Id="rId1" Type="${REL_NS}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${REL_NS}/styles" Target="styles.xml"/></Relationships>`,
-    ),
-    "xl/styles.xml": strToU8(STYLES),
-    "xl/worksheets/sheet1.xml": strToU8(sheet),
-  };
-  return zipSync(files, { level: 6 });
+  const sheet =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:x14ac="http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac" mc:Ignorable="x14ac">' +
+    `<cols >${cols}</cols><sheetData>${rows.join("")}</sheetData>` +
+    `<mergeCells count="1"><mergeCell  ref="A1:${lastColumn}1"/></mergeCells></worksheet>`;
+
+  return zipSync(
+    {
+      "[Content_Types].xml": strToU8(CONTENT_TYPES_XML),
+      "_rels/.rels": strToU8(ROOT_RELS_XML),
+      "xl/_rels/workbook.xml.rels": strToU8(WORKBOOK_RELS_XML),
+      "xl/workbook.xml": strToU8(WORKBOOK_XML),
+      "xl/styles.xml": strToU8(STYLES_XML),
+      "xl/worksheets/sheet1.xml": strToU8(sheet),
+    },
+    { level: 6 },
+  );
 }
