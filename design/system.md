@@ -36,6 +36,9 @@ white text); actions use `#5652d9`. No pure white or pure black anywhere.
 | `--destructive`            | `#b3261e` | Destructive action and field error | `packages/ui/src/styles/globals.css` |
 | `--destructive-foreground` | `#fdfbff` | Text on `--destructive` (new token) | `packages/ui/src/styles/globals.css` |
 | `--input`                  | `#8f84bb` | Field border (3:1 against the background) | `packages/ui/src/styles/globals.css` |
+| `--primary-hover`          | `#4743c4` | Primary button hover (new token) | `packages/ui/src/styles/globals.css` |
+| `--border-strong`          | `#c3b6e3` | Stronger border for options, chips and secondary buttons (new token) | `packages/ui/src/styles/globals.css` |
+| `--scrim`                  | `#241f4a66` | Dialog backdrop (new token) | `packages/ui/src/styles/globals.css` |
 | `--ring`                   | `#5652d9` | Focus ring | `packages/ui/src/styles/globals.css` |
 
 ## Colors — light · Status
@@ -103,6 +106,9 @@ white text); actions use `#5652d9`. No pure white or pure black anywhere.
 | `--destructive`            | `#ff9b8f` | Destructive action and field error | `packages/ui/src/styles/globals.css` |
 | `--destructive-foreground` | `#16142b` | Text on `--destructive` (new token) | `packages/ui/src/styles/globals.css` |
 | `--input`                  | `#6e66a3` | Field border (3:1 against the background) | `packages/ui/src/styles/globals.css` |
+| `--primary-hover`          | `#b8aafb` | Primary button hover (new token) | `packages/ui/src/styles/globals.css` |
+| `--border-strong`          | `#4a4478` | Stronger border for options, chips and secondary buttons (new token) | `packages/ui/src/styles/globals.css` |
+| `--scrim`                  | `#100e22b3` | Dialog backdrop (new token) | `packages/ui/src/styles/globals.css` |
 | `--ring`                   | `#cdc1ff` | Focus ring | `packages/ui/src/styles/globals.css` |
 
 ## Colors — dark · Status
