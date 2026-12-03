@@ -11,8 +11,11 @@ import type { Browser, BrowserContext, Page } from "playwright";
 
 export type ArcaStorageState = Awaited<ReturnType<BrowserContext["storageState"]>>;
 
-/** A saved session is reused for at most 12 h after the login that created it. */
-export const ARCA_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+/**
+ * A saved session is reused for at most 30 min after the login that created it:
+ * a live session was observed dead ~40 min after its login (2026-12-03).
+ */
+export const ARCA_SESSION_TTL_MS = 30 * 60 * 1000;
 
 /** Distinct from the clave's aad (the bare client id), so the two never swap. */
 function sessionAad(clientId: string): string {

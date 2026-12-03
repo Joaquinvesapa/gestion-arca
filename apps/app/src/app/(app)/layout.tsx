@@ -1,3 +1,4 @@
+import { PrePaintScript } from "@gestion-arca/ui/components/pre-paint-script";
 import { SIDEBAR_INIT_SCRIPT } from "@gestion-arca/ui/lib/sidebar-state";
 import { redirect } from "next/navigation";
 
@@ -24,7 +25,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <AppSidebar
         // Pre-paint script (see @gestion-arca/ui/lib/sidebar-state): rendered by this Server
         // Component so server and client trees match and a stored "unpinned" never flashes.
-        prelude={<script dangerouslySetInnerHTML={{ __html: SIDEBAR_INIT_SCRIPT }} />}
+        prelude={<PrePaintScript html={SIDEBAR_INIT_SCRIPT} />}
         incomplete={incomplete}
         topBar={
           <TopBar
