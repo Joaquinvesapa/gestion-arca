@@ -98,6 +98,12 @@ model Verification {
 // Domain
 // ---------------------------------------------------------------------------
 
+/// Condición frente al IVA of a client.
+enum IvaCondition {
+  MONOTRIBUTISTA
+  RESPONSABLE_INSCRIPTO
+}
+
 /// A taxpayer managed by the accountant.
 model Client {
   id         String          @id @default(uuid(7))
@@ -107,7 +113,9 @@ model Client {
   cuit       String
   name       String
   notes      String?
-  archivedAt DateTime?
+  ivaCondition IvaCondition
+  /// Inactive clients are kept (no delete) but are not offered when choosing clients for a gestión.
+  active     Boolean         @default(true)
   createdAt  DateTime        @default(now())
   updatedAt  DateTime        @updatedAt
   credential ArcaCredential?

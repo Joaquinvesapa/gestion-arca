@@ -1,0 +1,132 @@
+import { describe, expect, it } from "vitest";
+
+import { validateClientInput } from "./client-validation.ts";
+
+const valid = {
+  name: "Almacén Don Pepe SRL",
+  cuit: "30-71234567-1",
+  ivaCondition: "RESPONSABLE_INSCRIPTO",
+  clave: "s3creta",
+};
+
+describe("validateClientInput (create)", () => {
+  it("accepts a complete input and returns normalized values", () => {
+    expect(validateClientInput(valid, { mode: "create" })).toEqual({
+      ok: true,
+      values: {
+        name: "Almacén Don Pepe SRL",
+        cuit: "30712345671",
+        ivaCondition: "RESPONSABLE_INSCRIPTO",
+        clave: "s3creta",
+      },
+    });
+  });
+
+  it("trims the name and keeps the clave untouched", () => {
+    const result = validateClientInput(
+      { ...valid, name: "  Pepe  ", clave: " con espacios " },
+      { mode: "create" },
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      values: { name: "Pepe", clave: " con espacios " },
+    });
+  });
+
+  it("requires the name", () => {
+    expect(validateClientInput({ ...valid, name: "   " }, { mode: "create" })).toEqual({
+      ok: false,
+      errors: { name: "Ingresá el nombre o la razón social" },
+    });
+  });
+
+  it("rejects a name that is too long", () => {
+    const result = validateClientInput({ ...valid, name: "a".repeat(121) }, { mode: "create" });
+    expect(result).toEqual({
+      ok: false,
+      errors: { name: "El nombre puede tener hasta 120 caracteres" },
+    });
+  });
+
+  it.each(["", "3071234567", "307123456712", "abc"])("rejects CUIT %j by length", (cuit) => {
+    expect(validateClientInput({ ...valid, cuit }, { mode: "create" })).toEqual({
+      ok: false,
+      errors: { cuit: "El CUIT tiene que tener 11 dígitos" },
+    });
+  });
+
+  it("rejects a wrong check digit", () => {
+    expect(validateClientInput({ ...valid, cuit: "30-71234567-2" }, { mode: "create" })).toEqual({
+      ok: false,
+      errors: { cuit: "El CUIT no es válido: revisá el último dígito" },
+    });
+  });
+
+  it.each(["", "EXENTO", "monotributista"])("rejects IVA condition %j", (ivaCondition) => {
+    expect(validateClientInput({ ...valid, ivaCondition }, { mode: "create" })).toEqual({
+      ok: false,
+      errors: { ivaCondition: "Elegí la condición frente al IVA" },
+    });
+  });
+
+  it("accepts MONOTRIBUTISTA", () => {
+    expect(
+      validateClientInput({ ...valid, ivaCondition: "MONOTRIBUTISTA" }, { mode: "create" }),
+    ).toMatchObject({ ok: true, values: { ivaCondition: "MONOTRIBUTISTA" } });
+  });
+
+  it("requires the clave", () => {
+    expect(validateClientInput({ ...valid, clave: "" }, { mode: "create" })).toEqual({
+      ok: false,
+      errors: { clave: "Ingresá la clave fiscal" },
+    });
+  });
+
+  it("reports every invalid field at once", () => {
+    expect(
+      validateClientInput({ name: "", cuit: "1", ivaCondition: "", clave: "" }, { mode: "create" }),
+    ).toEqual({
+      ok: false,
+      errors: {
+        name: "Ingresá el nombre o la razón social",
+        cuit: "El CUIT tiene que tener 11 dígitos",
+        ivaCondition: "Elegí la condición frente al IVA",
+        clave: "Ingresá la clave fiscal",
+      },
+    });
+  });
+});
+
+describe("validateClientInput (edit)", () => {
+  it("does not touch the clave when no change was requested", () => {
+    const result = validateClientInput(
+      { ...valid, clave: "ignorada" },
+      { mode: "edit", changeKey: false },
+    );
+    expect(result).toMatchObject({ ok: true });
+    expect(result.ok && result.values.clave).toBeNull();
+  });
+
+  it("returns the new clave when a change was requested", () => {
+    const result = validateClientInput(valid, { mode: "edit", changeKey: true });
+    expect(result.ok && result.values.clave).toBe("s3creta");
+  });
+
+  it("requires a non-empty clave when a change was requested", () => {
+    expect(validateClientInput({ ...valid, clave: "" }, { mode: "edit", changeKey: true })).toEqual(
+      {
+        ok: false,
+        errors: { clave: "Ingresá la clave nueva o mantené la guardada" },
+      },
+    );
+  });
+
+  it("still validates the other fields", () => {
+    expect(
+      validateClientInput({ ...valid, cuit: "30-71234567-2" }, { mode: "edit", changeKey: false }),
+    ).toEqual({
+      ok: false,
+      errors: { cuit: "El CUIT no es válido: revisá el último dígito" },
+    });
+  });
+});
