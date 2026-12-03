@@ -91,6 +91,11 @@ the session cookies without their values, and saves `lastLoginOk`/`lastLoginAt`.
 captchas or records traces. Every login counts toward ARCA's controls: see
 [`docs/arca-automation-research.md`](docs/arca-automation-research.md).
 
+From the app, the client's page has **Probar clave** (test the clave). It enqueues an internal
+`verify-credential` job on the `arca-operation-job` queue, so the worker must be running
+(`pnpm dev` starts it). The page refreshes every 3 seconds while the check is queued or running
+and shows the outcome; the first gestión run for a client confirms the clave the same way.
+
 ## Scripts
 
 | Command                       | What it does                                 |

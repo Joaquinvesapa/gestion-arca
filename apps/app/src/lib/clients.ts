@@ -66,6 +66,8 @@ export interface ClientDetail {
     status: CredentialStatus;
     lastLoginOk: boolean | null;
     lastLoginAt: Date | null;
+    /** ArcaErrorCode of the last failed login other than a rejected clave; null when none. */
+    lastLoginError: string | null;
     updatedAt: Date;
   } | null;
 }
@@ -138,7 +140,9 @@ export async function getClient(userId: string, id: string): Promise<ClientDetai
       active: true,
       createdAt: true,
       updatedAt: true,
-      credential: { select: { lastLoginOk: true, lastLoginAt: true, updatedAt: true } },
+      credential: {
+        select: { lastLoginOk: true, lastLoginAt: true, lastLoginError: true, updatedAt: true },
+      },
     },
   });
   if (!row) return null;

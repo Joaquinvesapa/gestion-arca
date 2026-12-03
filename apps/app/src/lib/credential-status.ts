@@ -3,7 +3,7 @@ export type CredentialStatus = "untested" | "saved" | "rejected";
 
 export const CREDENTIAL_STATUS_LABELS: Record<CredentialStatus, string> = {
   untested: "Sin probar",
-  saved: "Guardada",
+  saved: "Confirmada",
   rejected: "Rechazada por ARCA",
 };
 

@@ -13,7 +13,7 @@ describe("credentialStatus", () => {
   it("has the labels shown in the screens", () => {
     expect(CREDENTIAL_STATUS_LABELS).toEqual({
       untested: "Sin probar",
-      saved: "Guardada",
+      saved: "Confirmada",
       rejected: "Rechazada por ARCA",
     });
   });

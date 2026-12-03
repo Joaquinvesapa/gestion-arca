@@ -47,7 +47,7 @@ export function keyStateTitle(status: CredentialStatus, at: Date | null): string
       return "Sin probar todavía";
     case "saved":
       return at
-        ? `${CREDENTIAL_STATUS_LABELS.saved} · aceptada por ARCA el ${formatDate(at)}`
+        ? `${CREDENTIAL_STATUS_LABELS.saved} · ARCA la aceptó el ${formatDateTime(at)}`
         : CREDENTIAL_STATUS_LABELS.saved;
     default:
       return at
@@ -59,10 +59,10 @@ export function keyStateTitle(status: CredentialStatus, at: Date | null): string
 export function keyStateDescription(status: CredentialStatus): string {
   switch (status) {
     case "untested":
-      return "Se prueba en la primera gestión de este cliente.";
+      return "Probala ahora o se confirma sola en la primera gestión de este cliente.";
     case "saved":
       return "Se usa solo para entrar a ARCA en tus gestiones.";
     default:
-      return "Cargá la clave nueva para que la próxima gestión funcione.";
+      return "ARCA dice que el CUIT o la clave no son correctos. Cargá la clave nueva.";
   }
 }
