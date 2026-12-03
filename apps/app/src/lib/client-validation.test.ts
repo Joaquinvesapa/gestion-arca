@@ -18,6 +18,7 @@ describe("validateClientInput (create)", () => {
         cuit: "30712345671",
         ivaCondition: "RESPONSABLE_INSCRIPTO",
         clave: "s3creta",
+        hasRelations: false,
       },
     });
   });
@@ -171,6 +172,46 @@ describe("validateClientInput (edit)", () => {
     ).toEqual({
       ok: false,
       errors: { cuit: "El CUIT no es válido: revisá el último dígito" },
+    });
+  });
+});
+
+describe("validateClientInput (relations)", () => {
+  const relationsMessage =
+    "Cargá la clave fiscal: la necesitamos para leer las relaciones en ARCA.";
+
+  it("keeps hasRelations false when the input does not say", () => {
+    expect(validateClientInput(valid, { mode: "create" })).toMatchObject({
+      ok: true,
+      values: { hasRelations: false },
+    });
+  });
+
+  it("carries the check into the values", () => {
+    expect(validateClientInput({ ...valid, hasRelations: true }, { mode: "create" })).toMatchObject(
+      { ok: true, values: { hasRelations: true } },
+    );
+    expect(
+      validateClientInput(
+        { ...valid, clave: "", hasRelations: true },
+        { mode: "edit", changeKey: false },
+      ),
+    ).toMatchObject({ ok: true, values: { hasRelations: true, clave: null } });
+  });
+
+  it("asks for the clave with the relations message when the check is on and there is none", () => {
+    expect(
+      validateClientInput({ ...valid, clave: "", hasRelations: true }, { mode: "create" }),
+    ).toEqual({ ok: false, errors: { clave: relationsMessage } });
+    expect(
+      validateClientInput({ ...valid, clave: "  ", hasRelations: true }, { mode: "create" }),
+    ).toEqual({ ok: false, errors: { clave: relationsMessage } });
+  });
+
+  it("keeps the plain clave messages when the check is off", () => {
+    expect(validateClientInput({ ...valid, clave: "" }, { mode: "create" })).toEqual({
+      ok: false,
+      errors: { clave: "Ingresá la clave fiscal" },
     });
   });
 });

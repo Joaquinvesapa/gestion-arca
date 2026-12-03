@@ -21,9 +21,17 @@ export type FakeArcaScenario =
   | "captcha"
   | "otp"
   | "unknown-page"
-  | "server-error";
+  | "server-error"
+  /** The session is dead: the portal lands on /expiredSession, then redirects to the login. */
+  | "expired-session"
+  /** The portal answers 200 but never shows the logged-in header. */
+  | "portal-without-header";
 
 export const FAKE_PORTAL_URL = "https://portalcf.cloud.afip.gob.ar/portal/app/";
+export const FAKE_EXPIRED_SESSION_URL =
+  "https://portalcf.cloud.afip.gob.ar/portal/app/expiredSession";
+/** How long the fake /expiredSession page waits before redirecting to the login. */
+export const FAKE_EXPIRED_REDIRECT_DELAY_MS = 3_000;
 export const FAKE_LOGIN_URL = "https://auth.afip.gob.ar/contribuyente_/login.xhtml";
 
 function page(body: string): string {
@@ -140,7 +148,17 @@ export async function installFakeArca(
   // sends visitors without it back to the login page.
   await context.route("https://portalcf.cloud.afip.gob.ar/**", async (route) => {
     const request = route.request();
-    const portal = page("<h1>Portal de servicios</h1><p>Bienvenido</p>");
+    const header =
+      scenario === "portal-without-header" ? "" : "<header>FAKE USUARIO [20-11111111-2]</header>";
+    const portal = page(`${header}<h1>Portal de servicios</h1><p>Bienvenido</p>`);
+    if (new URL(request.url()).pathname.endsWith("/expiredSession")) {
+      return html(
+        route,
+        page(
+          `<h1>Sesión expirada</h1><script>setTimeout(() => location.replace(${JSON.stringify(FAKE_LOGIN_URL)}), ${FAKE_EXPIRED_REDIRECT_DELAY_MS})</script>`,
+        ),
+      );
+    }
     if (new URL(request.url()).searchParams.get("login") === "ok") {
       fulfilled.add(request);
       return route.fulfill({
@@ -151,6 +169,7 @@ export async function installFakeArca(
       });
     }
     const cookie = (await request.allHeaders())["cookie"] ?? "";
+    if (scenario === "expired-session") return html(route, redirectPage(FAKE_EXPIRED_SESSION_URL));
     if (cookie.includes("AFIPSID=")) return html(route, portal);
     return html(route, redirectPage(FAKE_LOGIN_URL));
   });

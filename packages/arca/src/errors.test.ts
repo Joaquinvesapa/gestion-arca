@@ -12,8 +12,23 @@ describe("ArcaError", () => {
       "OTP_REQUIRED",
       "ACCOUNT_LOCKED",
       "UNEXPECTED_PAGE",
+      "SERVICE_NOT_ENABLED",
+      "PERSON_NOT_AVAILABLE",
+      "WRONG_PERSON",
+      "EXPORT_FORMAT_CHANGED",
     ] as const) {
       expect(new ArcaError(code, "x").retryable).toBe(false);
+    }
+  });
+
+  it("does not flag the operation-level failures as needing a person", () => {
+    for (const code of [
+      "SERVICE_NOT_ENABLED",
+      "PERSON_NOT_AVAILABLE",
+      "WRONG_PERSON",
+      "EXPORT_FORMAT_CHANGED",
+    ] as const) {
+      expect(new ArcaError(code, "x").needsHuman).toBe(false);
     }
   });
 

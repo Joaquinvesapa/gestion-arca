@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 
 import { Breadcrumb } from "@/components/breadcrumb";
 import { ClientActiveToggle } from "@/components/client-active-toggle";
+import { ClientRelations } from "@/components/client-relations";
 import { ActivePill } from "@/components/client-status";
 import { CredentialCheck } from "@/components/credential-check";
 import { formatDate, ivaLabel } from "@/lib/client-labels";
@@ -13,6 +14,8 @@ import { getClient } from "@/lib/clients";
 import { credentialCheckView } from "@/lib/credential-check";
 import { getActiveCredentialCheck } from "@/lib/credential-checks";
 import { formatCuit } from "@/lib/cuit";
+import { otherPeople, relationsErrorMessage, relationsView } from "@/lib/relations-state";
+import { getClientRelations } from "@/lib/relations-sync";
 import { requireUser } from "@/lib/session";
 
 export default async function ClientPage({ params }: PageProps<"/clientes/[id]">) {
@@ -24,6 +27,19 @@ export default async function ClientPage({ params }: PageProps<"/clientes/[id]">
   const activeCheck = await getActiveCredentialCheck(user.id, client.id);
   const view = credentialCheckView({ credential: client.credential, activeCheck });
   const cuit = formatCuit(client.cuit);
+  const relations = (await getClientRelations(user.id, client.id)) ?? {
+    representees: [],
+    activeSync: null,
+  };
+  const people = otherPeople(client.cuit, relations.representees);
+  const relationsViewState = relationsView({
+    hasRelations: client.hasRelations,
+    syncedAt: client.relationsSyncedAt,
+    syncError: client.relationsSyncError,
+    others: people.length,
+    credentialRejected: client.credential?.status === "rejected",
+    activeSync: relations.activeSync,
+  });
 
   return (
     <div className="mx-auto flex max-w-[880px] flex-col pb-10">
@@ -99,6 +115,22 @@ export default async function ClientPage({ params }: PageProps<"/clientes/[id]">
             gestión de este cliente.
           </p>
         </section>
+
+        <ClientRelations
+          clientId={client.id}
+          clientName={client.name}
+          clientCuit={cuit}
+          view={relationsViewState}
+          activeSync={relations.activeSync}
+          syncedAt={client.relationsSyncedAt}
+          errorMessage={
+            relationsViewState === "failed"
+              ? relationsErrorMessage(client.relationsSyncError)
+              : null
+          }
+          people={people.map((person) => ({ ...person, cuit: formatCuit(person.cuit) }))}
+          editHref={clientEditHref(client.id, "ficha")}
+        />
 
         <section aria-labelledby="s-gestiones" className="border-t border-border pt-5">
           <h2 id="s-gestiones" className="mb-4 text-xl font-semibold">
