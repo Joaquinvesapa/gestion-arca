@@ -80,7 +80,8 @@ file is in `.gitignore`.
 | `POSTGRES_PASSWORD`                               | `openssl rand -hex 32`. Must be URL-safe because it goes inside `DATABASE_URL` |
 | `BETTER_AUTH_SECRET`                              | `openssl rand -base64 32`                                                      |
 | `CREDENTIALS_ENCRYPTION_KEY`                      | `openssl rand -base64 32`                                                      |
-| `WORKER_CONCURRENCY`                              | `2` to start with 4 GB                                                         |
+| `WORKER_CONCURRENCY`                              | `1`: one ARCA session at a time (see `arca-automation-research.md`)            |
+| `HEADLESS`                                        | `false`: headful Chromium inside Xvfb, without the headless marker             |
 
 > ⚠️ **`CREDENTIALS_ENCRYPTION_KEY` must not be lost or changed lightly.**
 > Without that key, all stored claves fiscales (ARCA tax passwords) become
