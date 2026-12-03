@@ -291,7 +291,15 @@ function SidebarUser({ name, detail, action }: SidebarUserProps) {
 }
 
 // Icons for the app shell, re-exported so apps do not need their own lucide-react dependency.
-export { Folder, LayoutDashboard, LogOut, Play, SlidersHorizontal, Users } from "lucide-react";
+export {
+  Folder,
+  LayoutDashboard,
+  LogOut,
+  Play,
+  SlidersHorizontal,
+  User,
+  Users,
+} from "lucide-react";
 
 export {
   Sidebar,
