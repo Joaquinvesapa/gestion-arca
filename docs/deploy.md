@@ -1,91 +1,92 @@
-# Deploy en un Cloud Server de DonWeb
+# Deploy to a DonWeb Cloud Server
 
-Todo corre en **un solo servidor** con Docker Compose (`docker/compose.prod.yml`):
+Everything runs on **a single server** with Docker Compose (`docker/compose.prod.yml`):
 
-| Servicio   | Qué es                                             | Expuesto                           |
-| ---------- | -------------------------------------------------- | ---------------------------------- |
-| `postgres` | Postgres 18: la DB de producción                   | No: solo la red interna de compose |
-| `migrate`  | Corre `prisma migrate deploy` una vez y termina    | No                                 |
-| `app`      | Next.js, el sistema (:3001)                        | Solo a través de Caddy             |
-| `landing`  | Next.js, sitio público (:3000)                     | Solo a través de Caddy             |
-| `worker`   | Cola de pg-boss y Chromium headless                | No                                 |
-| `caddy`    | Reverse proxy con HTTPS automático (Let's Encrypt) | 80 / 443                           |
+| Service    | What it is                                         | Exposed                           |
+| ---------- | -------------------------------------------------- | --------------------------------- |
+| `postgres` | Postgres 18: the production DB                     | No: compose internal network only |
+| `migrate`  | Runs `prisma migrate deploy` once and exits        | No                                |
+| `app`      | Next.js, the system (:3001)                        | Only through Caddy                |
+| `landing`  | Next.js, public site (:3000)                       | Only through Caddy                |
+| `worker`   | pg-boss queue and headless Chromium                | No                                |
+| `caddy`    | Reverse proxy with automatic HTTPS (Let's Encrypt) | 80 / 443                          |
 
-`app` y `worker` arrancan recién cuando `migrate` terminó bien, así que cada
-deploy aplica las migraciones pendientes antes de servir tráfico.
+`app` and `worker` start only after `migrate` finishes successfully, so every
+deploy applies pending migrations before serving traffic.
 
-## 1. Crear el servidor
+## 1. Create the server
 
-- En DonWeb, crear un **Cloud Server** con **Ubuntu 24.04 LTS**, mínimo **2 vCPU
-  y 4 GB de RAM**, porque Chromium consume mucha memoria, y 40 GB de disco o más.
-- Cargar tu clave SSH pública al crearlo.
-- Anotar la IP pública.
+- In DonWeb, create a **Cloud Server** with **Ubuntu 24.04 LTS**, at least **2
+  vCPU and 4 GB of RAM** (Chromium uses a lot of memory), and 40 GB of disk or
+  more.
+- Add your public SSH key when creating it.
+- Note the public IP.
 
 ## 2. DNS
 
-Crear dos registros **A** que apunten a la IP del servidor:
+Create two **A** records pointing to the server IP:
 
 ```
-app.<tu-dominio>      A   <IP>     → DOMAIN_APP
-www.<tu-dominio>      A   <IP>     → DOMAIN_LANDING (o el dominio raíz)
+app.<your-domain>      A   <IP>     → DOMAIN_APP
+www.<your-domain>      A   <IP>     → DOMAIN_LANDING (or the root domain)
 ```
 
-Caddy necesita que el DNS ya resuelva para emitir los certificados.
+Caddy needs DNS to already resolve before it can issue certificates.
 
-## 3. Preparar el servidor (una sola vez)
+## 3. Prepare the server (once)
 
 ```bash
 ssh root@<IP>
 
-# usuario sin root con acceso a docker
+# non-root user with docker access
 adduser deploy && usermod -aG sudo deploy
 rsync --archive --chown=deploy:deploy ~/.ssh /home/deploy
 
-# firewall: solo SSH y web
+# firewall: only SSH and web
 ufw allow OpenSSH && ufw allow 80/tcp && ufw allow 443/tcp && ufw allow 443/udp && ufw enable
 
-# Docker (script oficial) + Compose plugin
+# Docker (official script) + Compose plugin
 curl -fsSL https://get.docker.com | sh
 usermod -aG docker deploy
 
-# swap de 2 GB, como colchón para Chromium
+# 2 GB swap, as a cushion for Chromium
 fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
 echo '/swapfile none swap sw 0 0' >> /etc/fstab
 ```
 
-Después, en `/etc/ssh/sshd_config`, poner `PermitRootLogin no` y
-`PasswordAuthentication no`, y reiniciar con `systemctl restart ssh`. Desde acá
-se trabaja como `deploy`.
+Then, in `/etc/ssh/sshd_config`, set `PermitRootLogin no` and
+`PasswordAuthentication no`, and restart with `systemctl restart ssh`. From here
+on, work as `deploy`.
 
-## 4. Código y variables
+## 4. Code and variables
 
 ```bash
 sudo mkdir -p /opt/gestion-arca && sudo chown deploy:deploy /opt/gestion-arca
-git clone <url-del-repo> /opt/gestion-arca && cd /opt/gestion-arca
+git clone <repo-url> /opt/gestion-arca && cd /opt/gestion-arca
 cp docker/prod.env.example docker/prod.env
 chmod 600 docker/prod.env
 ```
 
-Completar `docker/prod.env`. Cada variable está documentada en el template, y el
-archivo está en `.gitignore`.
+Fill in `docker/prod.env`. Each variable is documented in the template, and the
+file is in `.gitignore`.
 
-| Variable                                          | Valor                                                                             |
-| ------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `DOMAIN_APP` / `DOMAIN_LANDING`                   | Los dominios del paso 2                                                           |
-| `ACME_EMAIL`                                      | Email para Let's Encrypt                                                          |
-| `NEXT_PUBLIC_APP_URL` / `NEXT_PUBLIC_LANDING_URL` | `https://` + cada dominio                                                         |
-| `BETTER_AUTH_URL`                                 | Igual que `NEXT_PUBLIC_APP_URL`                                                   |
-| `POSTGRES_USER` / `POSTGRES_DB`                   | Por ejemplo, `gestion_arca`                                                       |
-| `POSTGRES_PASSWORD`                               | `openssl rand -hex 32`. Tiene que ser URL-safe porque va dentro de `DATABASE_URL` |
-| `BETTER_AUTH_SECRET`                              | `openssl rand -base64 32`                                                         |
-| `CREDENTIALS_ENCRYPTION_KEY`                      | `openssl rand -base64 32`                                                         |
-| `WORKER_CONCURRENCY`                              | `2` para empezar con 4 GB                                                         |
+| Variable                                          | Value                                                                          |
+| ------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `DOMAIN_APP` / `DOMAIN_LANDING`                   | The domains from step 2                                                        |
+| `ACME_EMAIL`                                      | Email for Let's Encrypt                                                        |
+| `NEXT_PUBLIC_APP_URL` / `NEXT_PUBLIC_LANDING_URL` | `https://` + each domain                                                       |
+| `BETTER_AUTH_URL`                                 | Same as `NEXT_PUBLIC_APP_URL`                                                  |
+| `POSTGRES_USER` / `POSTGRES_DB`                   | For example, `gestion_arca`                                                    |
+| `POSTGRES_PASSWORD`                               | `openssl rand -hex 32`. Must be URL-safe because it goes inside `DATABASE_URL` |
+| `BETTER_AUTH_SECRET`                              | `openssl rand -base64 32`                                                      |
+| `CREDENTIALS_ENCRYPTION_KEY`                      | `openssl rand -base64 32`                                                      |
+| `WORKER_CONCURRENCY`                              | `2` to start with 4 GB                                                         |
 
-> ⚠️ **`CREDENTIALS_ENCRYPTION_KEY` no se puede perder ni cambiar a la ligera.**
-> Sin esa llave, todas las claves fiscales guardadas quedan ilegibles. Guardala
-> en un gestor de contraseñas, **aparte** de los backups de la DB.
+> ⚠️ **`CREDENTIALS_ENCRYPTION_KEY` must not be lost or changed lightly.**
+> Without that key, all stored claves fiscales (ARCA tax passwords) become
+> unreadable. Keep it in a password manager, **separate** from the DB backups.
 
-## 5. Primer deploy
+## 5. First deploy
 
 ```bash
 cd /opt/gestion-arca
@@ -94,64 +95,64 @@ docker compose -f docker/compose.prod.yml --env-file docker/prod.env ps
 docker compose -f docker/compose.prod.yml --env-file docker/prod.env logs -f migrate app worker caddy
 ```
 
-Verificar:
+Verify:
 
-- `https://<DOMAIN_LANDING>` muestra la landing.
-- `https://<DOMAIN_APP>/login` muestra el login. No hay registro público: la
-  primera cuenta se crea con el servicio `user-create` (ver Operación) y después
-  se ingresa con ese usuario y contraseña.
+- `https://<DOMAIN_LANDING>` shows the landing page.
+- `https://<DOMAIN_APP>/login` shows the login. There is no public sign-up: the
+  first account is created with the `user-create` service (see Operations), and
+  then you log in with that username and password.
 
-Para no repetir los flags:
+To avoid repeating the flags:
 `alias dc='docker compose -f /opt/gestion-arca/docker/compose.prod.yml --env-file /opt/gestion-arca/docker/prod.env'`.
 
-## 6. Actualizar (cada deploy)
+## 6. Update (every deploy)
 
 ```bash
 cd /opt/gestion-arca
 git pull
-dc up -d --build          # reconstruye, corre migrate y reinicia app, landing y worker
-dc image prune -f         # limpia imágenes viejas
+dc up -d --build          # rebuilds, runs migrate, and restarts app, landing and worker
+dc image prune -f         # cleans up old images
 ```
 
-Los `NEXT_PUBLIC_*` se incrustan al construir la imagen: si cambian, hace
-falta `--build`. **Rollback:** `git checkout <commit-anterior> && dc up -d --build`.
-Las migraciones no se revierten solas, así que un cambio de schema destructivo
-necesita un backup previo.
+`NEXT_PUBLIC_*` values are baked in when the image is built: if they change,
+`--build` is required. **Rollback:** `git checkout <previous-commit> && dc up -d --build`.
+Migrations are not reverted automatically, so a destructive schema change
+needs a backup first.
 
 ## 7. Backups
 
 ```bash
-docker/scripts/backup.sh                      # dump gzip en ./backups, retención de 14 días
-docker/scripts/restore.sh backups/<archivo>   # pide confirmación; restaura en una DB temporal y recién ahí reemplaza la actual
+docker/scripts/backup.sh                      # gzip dump in ./backups, 14-day retention
+docker/scripts/restore.sh backups/<file>      # asks for confirmation; restores into a temporary DB and only then replaces the current one
 ```
 
-Cron diario como `deploy` (`crontab -e`):
+Daily cron as `deploy` (`crontab -e`):
 
 ```
 15 3 * * * /opt/gestion-arca/docker/scripts/backup.sh >> /opt/gestion-arca/backup.log 2>&1
 ```
 
-Copiar `./backups` **fuera del servidor** (por ejemplo, con `rsync` a otra
-máquina o a un storage S3-compatible). Un backup que vive en el mismo VPS no
-protege si se pierde el VPS.
+Copy `./backups` **off the server** (for example, with `rsync` to another
+machine or to S3-compatible storage). A backup that lives on the same VPS does
+not help if the VPS is lost.
 
-Los archivos que descargan las gestiones viven en el volumen `worker_storage`.
-Si hay que conservarlos, se respaldan aparte.
+Files downloaded by bulk operations live in the `worker_storage` volume.
+If they need to be kept, back them up separately.
 
-## 8. Operación
+## 8. Operations
 
-| Tarea                  | Comando                                                               |
-| ---------------------- | --------------------------------------------------------------------- |
-| Ver estado             | `dc ps`                                                               |
-| Logs                   | `dc logs -f --tail=200 <servicio>`                                    |
-| Consola SQL            | `dc exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'` |
-| Dump puntual           | `docker/scripts/backup.sh`, y bajarlo con `scp`                       |
-| Reiniciar el worker    | `dc restart worker`                                                   |
-| Crear una cuenta       | `dc run --rm user-create --username <usuario> [--name "<nombre>"]`    |
-| Escalar el paralelismo | Subir `WORKER_CONCURRENCY` en `prod.env` y correr `dc up -d worker`   |
+| Task               | Command                                                               |
+| ------------------ | --------------------------------------------------------------------- |
+| Check status       | `dc ps`                                                               |
+| Logs               | `dc logs -f --tail=200 <service>`                                     |
+| SQL console        | `dc exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'` |
+| One-off dump       | `docker/scripts/backup.sh`, then download it with `scp`               |
+| Restart the worker | `dc restart worker`                                                   |
+| Create an account  | `dc run --rm user-create --username <username> [--name "<name>"]`     |
+| Scale parallelism  | Raise `WORKER_CONCURRENCY` in `prod.env` and run `dc up -d worker`    |
 
-## Del local a producción, en resumen
+## From local to production, in short
 
-1. En local: `pnpm db:up`, después `pnpm db:migrate --name <cambio>`. Esto crea la migración en `packages/db/prisma/migrations`, que se commitea.
-2. Push y, en el servidor, `git pull && dc up -d --build`.
-3. El servicio `migrate` aplica esa migración a la DB de producción antes de levantar `app` y `worker`.
+1. Locally: `pnpm db:up`, then `pnpm db:migrate --name <change>`. This creates the migration in `packages/db/prisma/migrations`, which is committed.
+2. Push and, on the server, `git pull && dc up -d --build`.
+3. The `migrate` service applies that migration to the production DB before starting `app` and `worker`.
