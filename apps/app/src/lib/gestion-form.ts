@@ -44,12 +44,16 @@ export function holdsMisComprobantes(services: readonly string[]): boolean {
   return services.some((service) => normalizeService(service) === wanted);
 }
 
-/** The own person first, then the represented ones (with the service first, then by name). */
+/**
+ * The own person first, then the represented ones (with the service first, then by name).
+ * Without the relations check only the own person is offered: the stored representees are
+ * kept, and come back when the check is turned on again.
+ */
 export function buildPersons(
-  client: { name: string; cuit: string },
+  client: { name: string; cuit: string; hasRelations: boolean },
   representees: readonly { cuit: string; name: string | null; services: readonly string[] }[],
 ): FormPerson[] {
-  const represented = representees
+  const represented = (client.hasRelations ? representees : [])
     .filter((r) => r.cuit !== client.cuit)
     .map((r): FormPerson => ({
       cuit: r.cuit,

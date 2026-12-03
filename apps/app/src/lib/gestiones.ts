@@ -19,6 +19,7 @@ import {
 } from "./gestion-form.ts";
 import { isPublicOperation, publicOperationIds } from "./gestion-operations.ts";
 import {
+  ENQUEUE_FAILED_CODE,
   ENQUEUE_FAILED_MESSAGE,
   failureAdvice,
   isRetryableFailure,
@@ -224,7 +225,13 @@ async function markNotQueued(runId: string, jobIds: string[]): Promise<void> {
   await prisma.$transaction(async (tx) => {
     await tx.operationJob.updateMany({
       where: { id: { in: jobIds }, runId, status: "QUEUED" },
-      data: { status: "FAILED", step: null, error: ENQUEUE_FAILED_MESSAGE, finishedAt: new Date() },
+      data: {
+        status: "FAILED",
+        step: null,
+        error: ENQUEUE_FAILED_MESSAGE,
+        errorCode: ENQUEUE_FAILED_CODE,
+        finishedAt: new Date(),
+      },
     });
     await refreshRunStatus(tx, runId);
   });
@@ -254,6 +261,7 @@ export async function retryFailedJobs(
           id: true,
           clientId: true,
           error: true,
+          errorCode: true,
           client: {
             select: { active: true, credential: { select: { id: true, lastLoginOk: true } } },
           },
@@ -265,7 +273,7 @@ export async function retryFailedJobs(
 
   const candidates = run.jobs.filter(
     (job) =>
-      isRetryableFailure(job.error) &&
+      isRetryableFailure(job.error, job.errorCode) &&
       blockReason({
         active: job.client.active,
         hasCredential: job.client.credential !== null,
@@ -282,6 +290,7 @@ export async function retryFailedJobs(
           step: null,
           attempts: 0,
           error: null,
+          errorCode: null,
           result: Prisma.DbNull,
           startedAt: null,
           finishedAt: null,
@@ -442,6 +451,7 @@ export async function getGestion(userId: string, runId: string): Promise<Gestion
           step: true,
           attempts: true,
           error: true,
+          errorCode: true,
           result: true,
           client: { select: { name: true, cuit: true } },
           artifacts: { select: { id: true, kind: true } },
@@ -499,7 +509,7 @@ export async function getGestion(userId: string, runId: string): Promise<Gestion
       phase,
       error: failed ? (job.error ?? "El trabajo no se pudo completar") : null,
       retrying: job.status === "QUEUED" && job.attempts > 0,
-      retryable: failed && isRetryableFailure(job.error),
+      retryable: failed && isRetryableFailure(job.error, job.errorCode),
       advice: failed ? failureAdvice(job.error) : null,
       kinds,
     };

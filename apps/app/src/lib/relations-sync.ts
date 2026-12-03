@@ -8,6 +8,7 @@ import { prisma, type Prisma } from "@gestion-arca/db";
 
 import type { EnqueueOperationJob } from "./credential-checks.ts";
 import { credentialStatus } from "./credential-status.ts";
+import { ENQUEUE_FAILED_CODE, STALE_CODE } from "./gestion-states.ts";
 import type { ActiveSync, RelationsPerson } from "./relations-state.ts";
 
 export type RelationsSyncResult =
@@ -129,7 +130,7 @@ export async function requestRelationsSync(
     // Close abandoned rows so they do not linger as "running" forever.
     await tx.operationJob.updateMany({
       where: activeWhere(userId, clientId),
-      data: { status: "FAILED", error: STALE_SYNC, finishedAt: now },
+      data: { status: "FAILED", error: STALE_SYNC, errorCode: STALE_CODE, finishedAt: now },
     });
     const run = await tx.operationRun.create({
       data: {
@@ -155,7 +156,12 @@ export async function requestRelationsSync(
     await prisma.$transaction([
       prisma.operationJob.update({
         where: { id: created.jobId },
-        data: { status: "FAILED", error: ENQUEUE_FAILED, finishedAt: now },
+        data: {
+          status: "FAILED",
+          error: ENQUEUE_FAILED,
+          errorCode: ENQUEUE_FAILED_CODE,
+          finishedAt: now,
+        },
       }),
       prisma.operationRun.update({
         where: { id: created.runId },

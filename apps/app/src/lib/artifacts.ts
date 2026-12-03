@@ -6,7 +6,7 @@ import { isAbsolute, relative, resolve } from "node:path";
 import { prisma } from "@gestion-arca/db";
 import { Zip, ZipDeflate } from "fflate";
 
-import { isPublicOperation } from "./gestion-operations.ts";
+import { isPublicOperation, publicOperationIds } from "./gestion-operations.ts";
 
 /**
  * Where the worker writes artifacts (its STORAGE_DIR, default `./storage` relative to
@@ -64,14 +64,17 @@ export interface OwnedArtifact {
 
 /**
  * The artifact when it belongs to a gestión of the accountant (artifact → job → run →
- * user); another accountant's artifact behaves exactly like a missing one.
+ * user, never an internal operation's); another accountant's artifact behaves exactly like a missing one.
  */
 export function getOwnedArtifact(
   userId: string,
   artifactId: string,
 ): Promise<OwnedArtifact | null> {
   return prisma.artifact.findFirst({
-    where: { id: artifactId, job: { run: { userId } } },
+    where: {
+      id: artifactId,
+      job: { run: { userId, operationType: { in: publicOperationIds() } } },
+    },
     select: { id: true, fileName: true, mimeType: true, sizeBytes: true, path: true },
   });
 }
@@ -109,17 +112,31 @@ export async function listRunArtifacts(
   return run.jobs.flatMap((job) => job.artifacts);
 }
 
-/** A unique name inside the ZIP: a repeated one gets a numeric suffix before its extension. */
+/** A safe entry name from a stored file name: basename only, safe characters, never empty. */
+export function sanitizeZipName(fileName: string): string {
+  const base = fileName.split(/[\\/]/).pop() ?? "";
+  const safe = base
+    .replace(/[^\w.\- ]+/g, "_")
+    .replace(/^\.+/, "")
+    .trim();
+  return safe === "" ? "archivo" : safe;
+}
+
+/**
+ * Sanitized, unique names inside the ZIP: a repeated one gets a numeric suffix before its
+ * extension.
+ */
 export function uniqueZipNames(names: readonly string[]): string[] {
-  const seen = new Map<string, number>();
-  return names.map((name) => {
-    const count = seen.get(name) ?? 0;
-    seen.set(name, count + 1);
-    if (count === 0) return name;
+  const used = new Set<string>();
+  return names.map((original) => {
+    const name = sanitizeZipName(original);
     const dot = name.lastIndexOf(".");
-    return dot > 0
-      ? `${name.slice(0, dot)}-${count + 1}${name.slice(dot)}`
-      : `${name}-${count + 1}`;
+    let candidate = name;
+    for (let n = 2; used.has(candidate); n += 1) {
+      candidate = dot > 0 ? `${name.slice(0, dot)}-${n}${name.slice(dot)}` : `${name}-${n}`;
+    }
+    used.add(candidate);
+    return candidate;
   });
 }
 
@@ -146,7 +163,7 @@ export function zipArtifactStream(
         for (const [index, file] of files.entries()) {
           const absolute = await resolveArtifactPath(storageDir, file.path);
           if (!absolute) continue;
-          const entry = new ZipDeflate(names[index] ?? file.fileName, { level: 6 });
+          const entry = new ZipDeflate(names[index] ?? "archivo", { level: 6 });
           zip.add(entry);
           for await (const chunk of createReadStream(/* turbopackIgnore: true */ absolute)) {
             entry.push(chunk as Uint8Array, false);

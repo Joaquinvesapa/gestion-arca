@@ -90,6 +90,27 @@ describe("failures", () => {
     expect(isRetryableFailure(null)).toBe(false);
   });
 
+  it("decides by error code, never by the message", () => {
+    for (const code of ["ARCA_UNAVAILABLE", "BROWSER_CRASHED", "INTERRUPTED", "ENQUEUE_FAILED"]) {
+      expect(isRetryableFailure("ARCA no pudo entregar el archivo, se va a reintentar", code)).toBe(
+        true,
+      );
+      expect(isRetryableFailure(null, code)).toBe(true);
+    }
+    for (const code of [
+      "INVALID_CREDENTIALS",
+      "WRONG_PERSON",
+      "PERSON_NOT_AVAILABLE",
+      "SERVICE_NOT_ENABLED",
+      "EXPORT_FORMAT_CHANGED",
+      "INTERNAL",
+      "STALE",
+    ]) {
+      // Even when the text looks retryable, the code wins.
+      expect(isRetryableFailure("ARCA no está respondiendo, se va a reintentar", code)).toBe(false);
+    }
+  });
+
   it("points to the page that fixes the failure", () => {
     expect(failureAdvice("ARCA rechazó el CUIT o la clave fiscal")).toBe("clave");
     expect(failureAdvice("ARCA no lista a esta persona para Mis Comprobantes")).toBe("relations");
