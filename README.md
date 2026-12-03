@@ -77,6 +77,18 @@ to its owner at `/api/avatar/<id>`.
 The root `.env` is read by all apps and packages. If port 5433 is taken:
 `DB_PORT=5434 pnpm db:up`, then adjust `DATABASE_URL`.
 
+### Test a client's ARCA login
+
+```bash
+pnpm --filter @gestion-arca/worker arca:login-test --client <clientId> [--headless]
+```
+
+Logs in to ARCA once with the client's stored clave fiscal, in a visible Chromium window unless
+you pass `--headless`. It prints the outcome (`OK` or an error code such as `CAPTCHA_REQUIRED`)
+and the session cookies without their values, and saves `lastLoginOk`/`lastLoginAt` when the
+outcome is final. It never solves captchas or records traces. Every login counts toward ARCA's
+controls: see [`docs/arca-automation-research.md`](docs/arca-automation-research.md).
+
 ## Scripts
 
 | Command                       | What it does                                 |
