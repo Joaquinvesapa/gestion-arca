@@ -33,9 +33,11 @@ export async function isArcaSessionAlive(
     }
   } catch (error) {
     if (error instanceof ArcaError) throw error;
-    throw new ArcaError("ARCA_UNAVAILABLE", "ARCA no está respondiendo, se va a reintentar", {
-      cause: error,
-    });
+    throw new ArcaError(
+      "ARCA_UNAVAILABLE",
+      "ARCA no está respondiendo, se va a reintentar",
+      error instanceof Error ? error.name : undefined,
+    );
   }
   // A client-side redirect to the login can come right after the load.
   await page

@@ -108,14 +108,23 @@ describe("loginToArca", () => {
     const password = "CANARY-error-7f3c";
     const error = await loginError("ok", password);
     expect(error.message).not.toContain(password);
-    expect(error.cause instanceof Error ? error.cause.message : "").not.toContain(password);
+    expect(error.cause).toBeUndefined();
   });
 });
 
 describe("tracing canary", () => {
+  /**
+   * Every trace entry as text, minus the fake ARCA's own `Route.fulfill` calls:
+   * the fake hands out the session cookie, so those lines would always match.
+   */
   async function traceText(path: string): Promise<string> {
     const entries = readZipEntries(await readFile(path));
-    return [...entries.values()].map((data) => data.toString("latin1")).join("\n");
+    return [...entries.values()]
+      .map((data) => data.toString("latin1"))
+      .join("\n")
+      .split("\n")
+      .filter((line) => !line.includes('"class":"Route"'))
+      .join("\n");
   }
 
   it("a trace started after the login does not contain the clave", async () => {
@@ -137,6 +146,8 @@ describe("tracing canary", () => {
       const text = await traceText(path);
       expect(text).toContain("Bienvenido");
       expect(text).not.toContain(canary);
+      // Nor the session cookie the portal handed out: failure traces sit on disk.
+      expect(text).not.toContain("fake-session");
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -166,6 +177,11 @@ describe("tracing canary", () => {
 describe("classifyLoginMessage", () => {
   it.each([
     ["Clave o usuario incorrecto.", "INVALID_CREDENTIALS"],
+    [
+      "La clave ingresada es incorrecta. Tu clave será bloqueada luego de 3 intentos",
+      "INVALID_CREDENTIALS",
+    ],
+    ["Tu clave fue bloqueada por intentos incorrectos", "ACCOUNT_LOCKED"],
     ["El CUIT ingresado no es válido", "INVALID_CREDENTIALS"],
     ["Tu clave fiscal se encuentra bloqueada temporalmente.", "ACCOUNT_LOCKED"],
     ["Detectamos actividad anómala en tu cuenta", "ACCOUNT_LOCKED"],
@@ -173,5 +189,11 @@ describe("classifyLoginMessage", () => {
     ["Algo completamente distinto", "UNEXPECTED_PAGE"],
   ] as const)("%s -> %s", (text, code) => {
     expect(classifyLoginMessage(text).code).toBe(code);
+  });
+
+  it("keeps ARCA's own text out of the message shown to the accountant", () => {
+    const error = classifyLoginMessage("Texto raro de ARCA con datos 20-11111111-2");
+    expect(error.message).not.toContain("Texto raro");
+    expect(error.diagnostic).toContain("Texto raro");
   });
 });

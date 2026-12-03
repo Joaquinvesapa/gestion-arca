@@ -15,6 +15,9 @@ export const OPERATION_JOB_MAX_ATTEMPTS = OPERATION_JOB_RETRY_LIMIT + 1;
  * `singleton` + a per-client `singletonKey` allows only one active job per
  * client, so two logins with the same clave never run at once. The heartbeat
  * detects a dead worker sooner than the expiration.
+ *
+ * `createQueue` does not update an existing queue: changing these options
+ * later needs `boss.updateQueue` (and the policy cannot change at all).
  */
 export const OPERATION_JOB_QUEUE_OPTIONS = {
   policy: "singleton",

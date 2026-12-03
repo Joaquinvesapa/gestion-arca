@@ -110,12 +110,13 @@ export async function ensureArcaSession(
 }
 
 /**
- * After a failed login: a rejected clave is recorded, and the saved session is
- * dropped whenever ARCA rejected the clave or raised a stop signal.
+ * After a failed job: a rejected clave is recorded, and the saved session is
+ * dropped whenever ARCA rejected the clave, raised a stop signal or showed an
+ * unexpected page (the session may look alive to the probe and be dead).
  */
 export async function recordLoginFailure(credentialId: string, error: ArcaError): Promise<void> {
   const rejected = error.code === "INVALID_CREDENTIALS";
-  if (!rejected && !error.needsHuman) return;
+  if (!rejected && !error.needsHuman && error.code !== "UNEXPECTED_PAGE") return;
   await prisma.arcaCredential.update({
     where: { id: credentialId },
     data: {

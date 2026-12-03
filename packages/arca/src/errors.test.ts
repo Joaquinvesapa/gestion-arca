@@ -50,6 +50,17 @@ describe("classifyJobError", () => {
     }
   });
 
+  it("never keeps the Playwright error, whose call log can hold the typed clave", () => {
+    const playwrightError = new Error(
+      'locator.fill: Target page, context or browser has been closed\nCall log:\n  - fill("CANARY-x")',
+    );
+    const classified = classifyJobError(playwrightError, { browserConnected: false });
+    expect(classified?.cause).toBeUndefined();
+    // What a serializer like pg-boss's would see: own enumerable fields + message.
+    expect(JSON.stringify(Object.entries(classified ?? {}))).not.toContain("CANARY-x");
+    expect(classified?.message).not.toContain("CANARY-x");
+  });
+
   it("leaves other errors unclassified", () => {
     expect(classifyJobError(new Error("nope"), { browserConnected: true })).toBeUndefined();
     expect(classifyJobError("text", { browserConnected: true })).toBeUndefined();

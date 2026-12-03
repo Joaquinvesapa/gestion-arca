@@ -42,19 +42,29 @@ const LOCATORS = {
  */
 export function classifyLoginMessage(text: string): ArcaError {
   const message = text.trim().replace(/\s+/g, " ").slice(0, 200);
-  if (/bloquead|suspendid|inhabilitad/i.test(message)) {
-    return new ArcaError("ACCOUNT_LOCKED", "ARCA bloqueó la clave fiscal. Revisala en ARCA.");
+  const locked = () =>
+    new ArcaError("ACCOUNT_LOCKED", "ARCA bloqueó la clave fiscal. Revisala en ARCA.", message);
+  // A lock that already happened ("fue bloqueada"), not a warning ("será bloqueada").
+  if (
+    /(se encuentra|fue|est[aá]|ha sido|qued[oó]) (temporalmente )?(bloquead|suspendid|inhabilitad)|bloquead[ao] temporalmente/i.test(
+      message,
+    )
+  ) {
+    return locked();
   }
   if (/an[oó]mal|inusual|blanque|vencid|cambi(ar|á) (tu|la) clave/i.test(message)) {
     return new ArcaError(
       "ACCOUNT_LOCKED",
       "ARCA pide revisar o cambiar la clave fiscal. Ingresá a ARCA manualmente.",
+      message,
     );
   }
   if (/incorrect|inv[aá]lid|err[oó]ne|no (es|son) v[aá]lid/i.test(message)) {
-    return new ArcaError("INVALID_CREDENTIALS", "ARCA rechazó el CUIT o la clave fiscal");
+    return new ArcaError("INVALID_CREDENTIALS", "ARCA rechazó el CUIT o la clave fiscal", message);
   }
-  return new ArcaError("UNEXPECTED_PAGE", `ARCA mostró un mensaje inesperado: ${message}`);
+  if (/bloquead|suspendid|inhabilitad/i.test(message)) return locked();
+  // ARCA's own text stays out of the accountant-facing message.
+  return new ArcaError("UNEXPECTED_PAGE", "ARCA mostró un mensaje inesperado en el login", message);
 }
 
 function captchaError(): ArcaError {
@@ -95,9 +105,11 @@ async function expectField(page: Page, selector: string, timeoutMs: number): Pro
     await assertNoChallenge(page);
     const text = await messageText(page);
     if (text) throw classifyLoginMessage(text);
-    throw new ArcaError("UNEXPECTED_PAGE", "ARCA mostró una pantalla de login desconocida", {
-      cause,
-    });
+    throw new ArcaError(
+      "UNEXPECTED_PAGE",
+      "ARCA mostró una pantalla de login desconocida",
+      cause instanceof Error ? cause.name : undefined,
+    );
   }
 }
 
@@ -109,9 +121,11 @@ async function navigate(page: Page, url: string, timeoutMs: number): Promise<voi
     }
   } catch (error) {
     if (error instanceof ArcaError) throw error;
-    throw new ArcaError("ARCA_UNAVAILABLE", "ARCA no está respondiendo, se va a reintentar", {
-      cause: error,
-    });
+    throw new ArcaError(
+      "ARCA_UNAVAILABLE",
+      "ARCA no está respondiendo, se va a reintentar",
+      error instanceof Error ? error.name : undefined,
+    );
   }
 }
 

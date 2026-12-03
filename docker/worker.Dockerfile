@@ -50,4 +50,6 @@ WORKDIR /repo/apps/worker
 VOLUME ["/data/storage"]
 # With HEADLESS=false, start a virtual display and exec node so it keeps
 # receiving SIGTERM from the init process for a graceful shutdown.
-CMD ["sh", "-c", "if [ \"$HEADLESS\" = false ] || [ \"$HEADLESS\" = 0 ]; then Xvfb :99 -screen 0 1366x768x24 -nolisten tcp & export DISPLAY=:99; fi; exec node src/index.ts"]
+# A stale lock from a previous run would stop Xvfb, so it is removed first, and
+# node starts only once the display socket exists.
+CMD ["sh", "-c", "if [ \"$HEADLESS\" = false ] || [ \"$HEADLESS\" = 0 ]; then rm -f /tmp/.X99-lock; Xvfb :99 -screen 0 1366x768x24 -nolisten tcp & export DISPLAY=:99; i=0; while [ ! -S /tmp/.X11-unix/X99 ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done; [ -S /tmp/.X11-unix/X99 ] || { echo 'Xvfb did not start' >&2; exit 1; }; fi; exec node src/index.ts"]
