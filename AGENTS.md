@@ -51,7 +51,7 @@ odd/tasks/   task tracking for larger features
 ```
 
 **How a bulk operation flows:** the accountant picks an operation and N clients → the app
-creates one `OperationRun` and one `OperationJob` per client → each job goes into **pg-boss**
+creates one `OperationRun` and one `OperationJob` per client and person (target CUIT) → each job goes into **pg-boss**
 (same Postgres, no Redis) → the **worker** takes the job, decrypts the clave fiscal in memory
 only, opens a Chromium context, logs into ARCA and runs the operation → stores results and
 files → recomputes the run status.
