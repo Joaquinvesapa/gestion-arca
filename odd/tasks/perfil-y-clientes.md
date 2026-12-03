@@ -30,7 +30,7 @@ Design approved by the user on 2026-12-02: `design/perfil-y-clientes/` — profi
 
 - T1 [S4, S5] Shared base: AlertDialog in `packages/ui`, unsaved-changes guard (provider, hook, guarded link, beforeunload), app top bar, sidebar changes. Route: worker. Commit: f728fa2
 - T2 [S1, S2, S3, S4] Profile: migration (firstName, lastName, user_avatar), Better Auth fields, onboarding redirect, `/perfil` page, profile and avatar actions, avatar route. Route: worker. Risk: item 1 (migration). Commit: f24a0e0 (independent verify batched with T3)
-- T3 [S6, S7] Client data layer: migration (enum, active replacing archivedAt), CUIT validation, scoped queries and create/update/activate actions with encrypted credential. Route: worker + gentle-ai-verify (Risk: items 1, 2). Commit: —
+- T3 [S6, S7] Client data layer: migration (enum, active replacing archivedAt), CUIT validation, scoped queries and create/update/activate actions with encrypted credential. Route: worker + gentle-ai-verify (Risk: items 1, 2). Commit: b785119
 - T4 [S6, S7, S8] Client screens: list, form (create/edit), view, sidebar link. Route: worker. Commit: —
 
 ## Log
