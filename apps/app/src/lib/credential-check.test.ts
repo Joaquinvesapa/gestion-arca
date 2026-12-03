@@ -1,4 +1,5 @@
-import { JOB_INTERRUPTED_MESSAGE } from "@gestion-arca/arca";
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import {
@@ -54,24 +55,20 @@ describe("credentialCheckView", () => {
       status: "QUEUED" | "RUNNING";
       step: "WAITING" | "LOGIN" | "OPERATION" | null;
       attempts: number;
-      error?: string | null;
+      interrupted?: boolean;
     }) =>
       credentialCheckView({
         credential: credential({ lastLoginOk: true }),
-        activeCheck: { error: null, ...activeCheck },
+        activeCheck: { interrupted: false, ...activeCheck },
       });
     expect(view({ status: "QUEUED", step: null, attempts: 0 })).toBe("queued");
     expect(view({ status: "RUNNING", step: "WAITING", attempts: 1 })).toBe("queued");
     expect(view({ status: "RUNNING", step: "LOGIN", attempts: 1 })).toBe("login");
     expect(view({ status: "RUNNING", step: "OPERATION", attempts: 1 })).toBe("login");
     // Back in the queue after a failed attempt: pg-boss retries it.
-    expect(
-      view({ status: "QUEUED", step: null, attempts: 1, error: "ARCA no está respondiendo" }),
-    ).toBe("retrying");
+    expect(view({ status: "QUEUED", step: null, attempts: 1 })).toBe("retrying");
     // Requeued because the worker restarted: ARCA may be fine, so it is just waiting.
-    expect(
-      view({ status: "QUEUED", step: null, attempts: 1, error: JOB_INTERRUPTED_MESSAGE }),
-    ).toBe("queued");
+    expect(view({ status: "QUEUED", step: null, attempts: 1, interrupted: true })).toBe("queued");
   });
 });
 
@@ -142,5 +139,14 @@ describe("checkPhases", () => {
     expect(checkPhases("human")).toEqual(["done", "bad", "todo"]);
     expect(checkPhases("retrying")).toEqual(["done", "bad", "todo"]);
     expect(checkPhases("failed")).toEqual(["done", "bad", "todo"]);
+  });
+});
+
+describe("browser bundle", () => {
+  it("does not import @gestion-arca/arca, whose index pulls Node-only modules", () => {
+    // credential-check.ts is imported by a client component: anything it imports reaches the
+    // browser bundle, and next dev fails on node:timers/promises (pacing.ts).
+    const source = readFileSync(new URL("./credential-check.ts", import.meta.url), "utf8");
+    expect(source).not.toMatch(/from "@gestion-arca\/arca"/);
   });
 });

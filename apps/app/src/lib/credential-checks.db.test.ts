@@ -73,7 +73,7 @@ describe.skipIf(!enabled)("credential checks (database)", () => {
       status: "QUEUED",
       step: null,
       attempts: 0,
-      error: null,
+      interrupted: false,
     });
   });
 

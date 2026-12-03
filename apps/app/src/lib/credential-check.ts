@@ -1,6 +1,7 @@
-import { JOB_INTERRUPTED_MESSAGE } from "@gestion-arca/arca";
-
 import { keyStateDescription, keyStateTitle } from "./client-labels.ts";
+
+// No imports from @gestion-arca/arca here: a client component imports this file, and the
+// package index pulls Node-only modules into the browser bundle.
 
 /**
  * What the client's clave fiscal card shows (design/prueba-clave-fiscal/04): the state of a
@@ -26,8 +27,8 @@ export interface ActiveCheck {
   status: "QUEUED" | "RUNNING";
   step: "WAITING" | "LOGIN" | "OPERATION" | null;
   attempts: number;
-  /** Message of the last failed attempt, when pg-boss requeued it. */
-  error: string | null;
+  /** Requeued because the worker restarted, not because ARCA failed. */
+  interrupted: boolean;
 }
 
 /** ARCA stop signals: a person has to log in by hand before trying again. */
@@ -45,7 +46,7 @@ export function credentialCheckView(input: {
   if (activeCheck) {
     if (activeCheck.status === "QUEUED") {
       // A requeue after a worker restart says nothing about ARCA: it is just waiting.
-      const arcaFailed = activeCheck.attempts > 0 && activeCheck.error !== JOB_INTERRUPTED_MESSAGE;
+      const arcaFailed = activeCheck.attempts > 0 && !activeCheck.interrupted;
       return arcaFailed ? "retrying" : "queued";
     }
     return activeCheck.step === "LOGIN" || activeCheck.step === "OPERATION" ? "login" : "queued";

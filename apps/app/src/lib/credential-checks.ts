@@ -1,5 +1,9 @@
 import "server-only";
-import { OPERATION_JOB_QUEUE_OPTIONS, VERIFY_CREDENTIAL_OPERATION } from "@gestion-arca/arca";
+import {
+  JOB_INTERRUPTED_MESSAGE,
+  OPERATION_JOB_QUEUE_OPTIONS,
+  VERIFY_CREDENTIAL_OPERATION,
+} from "@gestion-arca/arca";
 import { prisma, type Prisma } from "@gestion-arca/db";
 
 import type { ActiveCheck } from "./credential-check.ts";
@@ -48,7 +52,12 @@ async function findActive(db: Db, userId: string, clientId: string): Promise<Act
     select: { status: true, step: true, attempts: true, error: true },
   });
   if (!job || (job.status !== "QUEUED" && job.status !== "RUNNING")) return null;
-  return { status: job.status, step: job.step, attempts: job.attempts, error: job.error };
+  return {
+    status: job.status,
+    step: job.step,
+    attempts: job.attempts,
+    interrupted: job.error === JOB_INTERRUPTED_MESSAGE,
+  };
 }
 
 /** The client's queued or running "Probar clave" check, scoped to the accountant. */
