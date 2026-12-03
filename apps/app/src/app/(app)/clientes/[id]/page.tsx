@@ -1,24 +1,19 @@
 import { buttonVariants } from "@gestion-arca/ui/components/button";
-import { Key, Lock, CircleX, Clock, Pencil } from "@gestion-arca/ui/components/icons";
-import { cn } from "@gestion-arca/ui/lib/utils";
+import { Pencil } from "@gestion-arca/ui/components/icons";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Breadcrumb } from "@/components/breadcrumb";
 import { ClientActiveToggle } from "@/components/client-active-toggle";
 import { ActivePill } from "@/components/client-status";
-import { formatDate, ivaLabel, keyStateDescription, keyStateTitle } from "@/lib/client-labels";
+import { CredentialCheck } from "@/components/credential-check";
+import { formatDate, ivaLabel } from "@/lib/client-labels";
 import { clientEditHref } from "@/lib/client-origin";
 import { getClient } from "@/lib/clients";
+import { credentialCheckView } from "@/lib/credential-check";
+import { getActiveCredentialCheck } from "@/lib/credential-checks";
 import { formatCuit } from "@/lib/cuit";
 import { requireUser } from "@/lib/session";
-
-const KEY_ICON = { saved: Lock, untested: Clock, rejected: CircleX } as const;
-const KEY_ICON_STYLE = {
-  saved: "bg-status-success-bg text-status-success",
-  untested: "bg-status-queued-bg text-status-queued",
-  rejected: "bg-status-failed-bg text-status-failed",
-} as const;
 
 export default async function ClientPage({ params }: PageProps<"/clientes/[id]">) {
   const user = await requireUser();
@@ -26,8 +21,8 @@ export default async function ClientPage({ params }: PageProps<"/clientes/[id]">
   const client = await getClient(user.id, id);
   if (!client) notFound();
 
-  const status = client.credential?.status ?? "untested";
-  const KeyIcon = KEY_ICON[status];
+  const activeCheck = await getActiveCredentialCheck(user.id, client.id);
+  const view = credentialCheckView({ credential: client.credential, activeCheck });
   const cuit = formatCuit(client.cuit);
 
   return (
@@ -92,38 +87,16 @@ export default async function ClientPage({ params }: PageProps<"/clientes/[id]">
           <h2 id="s-clave" className="mb-4 text-xl font-semibold">
             Clave fiscal de ARCA
           </h2>
-          <div className="flex items-center gap-3 rounded-lg border border-input bg-card p-3">
-            <span
-              className={cn(
-                "grid size-9 flex-none place-items-center rounded-full",
-                KEY_ICON_STYLE[status],
-              )}
-            >
-              <KeyIcon className="size-5" aria-hidden="true" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <b className="block text-sm">
-                {keyStateTitle(status, client.credential?.lastLoginAt ?? null)}
-              </b>
-              <span
-                className={cn(
-                  "block text-[13px] text-muted-foreground",
-                  status === "rejected" && "text-destructive",
-                )}
-              >
-                {keyStateDescription(status)}
-              </span>
-            </div>
-            <Link
-              href={clientEditHref(client.id, "ficha")}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
-              <Key aria-hidden="true" />
-              Cambiar clave
-            </Link>
-          </div>
+          <CredentialCheck
+            clientId={client.id}
+            clientName={client.name}
+            view={view}
+            lastLoginAt={client.credential?.lastLoginAt ?? null}
+            editHref={clientEditHref(client.id, "ficha")}
+          />
           <p className="mt-2.5 text-[13px] text-muted-foreground">
-            La clave se guarda cifrada y no se puede ver.
+            La clave se guarda cifrada y no se puede ver. También se confirma sola en la primera
+            gestión de este cliente.
           </p>
         </section>
 

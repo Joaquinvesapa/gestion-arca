@@ -39,19 +39,19 @@ describe("key state texts", () => {
 
   it("titles per state", () => {
     expect(keyStateTitle("untested", null)).toBe("Sin probar todavía");
-    expect(keyStateTitle("saved", at)).toBe("Guardada · aceptada por ARCA el 28/11/2026");
-    expect(keyStateTitle("saved", null)).toBe("Guardada");
+    expect(keyStateTitle("saved", at)).toBe("Confirmada · ARCA la aceptó el 28/11/2026 09:47");
+    expect(keyStateTitle("saved", null)).toBe("Confirmada");
     expect(keyStateTitle("rejected", at)).toBe("Rechazada por ARCA el 28/11/2026 09:47");
     expect(keyStateTitle("rejected", null)).toBe("Rechazada por ARCA");
   });
 
   it("descriptions per state", () => {
     expect(keyStateDescription("untested")).toBe(
-      "Se prueba en la primera gestión de este cliente.",
+      "Probala ahora o se confirma sola en la primera gestión de este cliente.",
     );
     expect(keyStateDescription("saved")).toBe("Se usa solo para entrar a ARCA en tus gestiones.");
     expect(keyStateDescription("rejected")).toBe(
-      "Cargá la clave nueva para que la próxima gestión funcione.",
+      "ARCA dice que el CUIT o la clave no son correctos. Cargá la clave nueva.",
     );
   });
 });

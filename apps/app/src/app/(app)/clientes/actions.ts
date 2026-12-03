@@ -10,6 +10,8 @@ import {
   type ClientWriteResult,
 } from "@/lib/client-validation";
 import { createClientForUser, setClientActiveForUser, updateClientForUser } from "@/lib/clients";
+import { requestCredentialCheck } from "@/lib/credential-checks";
+import { enqueueOperationJob } from "@/lib/queue";
 import { getSessionUser, profileComplete } from "@/lib/session";
 
 export type ClientActionResult = ClientWriteResult;
@@ -35,6 +37,13 @@ const updateSchema = fieldsSchema.extend({
   active: z.boolean(),
 });
 const toggleSchema = z.object({ id: z.string().min(1), active: z.boolean() });
+const checkSchema = z.object({ id: z.string().min(1) });
+
+const CHECK_FAILED = "No pudimos iniciar la prueba. Probá de nuevo en unos minutos.";
+
+export type CredentialCheckActionResult =
+  | { ok: true; started: boolean }
+  | { ok: false; error: string };
 
 /** The session user id, or the failure to return. The profile must be complete (S2). */
 async function authorize(): Promise<{ userId: string } | { error: ClientWriteResult }> {
@@ -111,4 +120,32 @@ export async function setClientActive(raw: unknown): Promise<ClientActionResult>
   const result = await setClientActiveForUser(auth.userId, parsed.data.id, parsed.data.active);
   if (result.ok) revalidateClient(parsed.data.id);
   return result;
+}
+
+/**
+ * "Probar clave" (design/prueba-clave-fiscal/04): hands an internal verify-credential job to the
+ * worker, which logs in to ARCA (or reuses a live session) and records the outcome. Scoped to the
+ * session user's clients; while a check is queued or running it starts nothing.
+ */
+export async function testClientCredential(raw: unknown): Promise<CredentialCheckActionResult> {
+  const auth = await authorize();
+  if ("error" in auth) {
+    return {
+      ok: false,
+      error: auth.error.ok ? CHECK_FAILED : (auth.error.formError ?? CHECK_FAILED),
+    };
+  }
+
+  const parsed = checkSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: CHECK_FAILED };
+
+  try {
+    const result = await requestCredentialCheck(auth.userId, parsed.data.id, enqueueOperationJob);
+    if (!result.ok) return { ok: false, error: result.error };
+    revalidatePath(`/clientes/${parsed.data.id}`);
+    return result;
+  } catch {
+    // Never return or log the error: database errors can echo query arguments.
+    return { ok: false, error: CHECK_FAILED };
+  }
 }
