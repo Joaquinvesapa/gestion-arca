@@ -10,6 +10,8 @@ import {
   FAKE_LOGIN_URL,
   FAKE_PORTAL_URL,
   installFakeArca,
+  OFFLINE_LAUNCH_OPTIONS,
+  takeEscapedRequests,
   type FakeArcaScenario,
 } from "../test/fake-arca.ts";
 import { readZipEntries } from "../test/zip.ts";
@@ -23,7 +25,7 @@ let browser: Browser;
 let context: BrowserContext;
 
 beforeAll(async () => {
-  browser = await chromium.launch();
+  browser = await chromium.launch(OFFLINE_LAUNCH_OPTIONS);
 });
 afterAll(async () => {
   await browser.close();
@@ -33,6 +35,9 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await context.close();
+  // Nothing may reach the real ARCA from a test.
+  const escaped = takeEscapedRequests();
+  if (escaped.length > 0) throw new Error(`Requests left the fake ARCA: ${escaped.join(", ")}`);
 });
 
 async function login(scenario: FakeArcaScenario, password = "clave-correcta") {

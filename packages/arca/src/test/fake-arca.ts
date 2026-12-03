@@ -1,4 +1,13 @@
-import type { BrowserContext, Route } from "playwright";
+import type { BrowserContext, LaunchOptions, Request, Route } from "playwright";
+
+/**
+ * Launch options for every test browser: a dead proxy, so a request the fake
+ * does not fulfill can never reach the real ARCA (routing happens before the
+ * network; a request that follows a fulfilled redirect skips routing).
+ */
+export const OFFLINE_LAUNCH_OPTIONS: LaunchOptions = {
+  proxy: { server: "http://127.0.0.1:9" },
+};
 
 /**
  * Offline stand-in for ARCA's login, served through Playwright routing. The
@@ -57,6 +66,26 @@ const otpForm = page(`
 export interface FakeArca {
   /** POST bodies ARCA received, so tests can count password submissions. */
   passwordSubmissions: number;
+  /** Requests that tried to leave the fake (aborted). Must stay empty. */
+  escaped: string[];
+}
+
+/**
+ * Redirect through the page instead of a fulfilled 3xx: Playwright does not
+ * route the request that follows a fulfilled redirect, so it would reach the
+ * real ARCA.
+ */
+function redirectPage(url: string): string {
+  return page(`<script>location.replace(${JSON.stringify(url)})</script>`);
+}
+
+const installed: FakeArca[] = [];
+
+/** Every request that tried to leave a fake installed since the last call. */
+export function takeEscapedRequests(): string[] {
+  const escaped = installed.flatMap((fake) => fake.escaped);
+  installed.length = 0;
+  return escaped;
 }
 
 export async function installFakeArca(
@@ -64,9 +93,27 @@ export async function installFakeArca(
   scenario: FakeArcaScenario,
   password: string,
 ): Promise<FakeArca> {
-  const state: FakeArca = { passwordSubmissions: 0 };
-  const html = (route: Route, body: string, status = 200) =>
-    route.fulfill({ status, contentType: "text/html; charset=utf-8", body });
+  const state: FakeArca = { passwordSubmissions: 0, escaped: [] };
+  installed.push(state);
+  // Detection on top of the dead proxy: every request the browser makes must
+  // be one a route below fulfilled.
+  const fulfilled = new WeakSet<Request>();
+  context.on("requestfinished", (request) => {
+    if (!fulfilled.has(request)) state.escaped.push(request.url());
+  });
+  context.on("requestfailed", (request) => {
+    if (!fulfilled.has(request)) state.escaped.push(request.url());
+  });
+  const html = (route: Route, body: string, status = 200) => {
+    fulfilled.add(route.request());
+    return route.fulfill({ status, contentType: "text/html; charset=utf-8", body });
+  };
+
+  // Safety net, registered first so the specific routes below win: nothing
+  // leaves the test, ever. Tests assert `escaped` stays empty.
+  await context.route("**/*", async (route) => {
+    await route.abort("blockedbyclient");
+  });
 
   await context.route("https://auth.afip.gob.ar/**", async (route) => {
     const request = route.request();
@@ -87,10 +134,25 @@ export async function installFakeArca(
     if (scenario === "wrong-password" || form.get("F1:password") !== password) {
       return html(route, passwordForm("Clave o usuario incorrecto."));
     }
-    return route.fulfill({ status: 302, headers: { location: FAKE_PORTAL_URL } });
+    return html(route, redirectPage(`${FAKE_PORTAL_URL}?login=ok`));
   });
-  await context.route("https://portalcf.cloud.afip.gob.ar/**", (route) =>
-    html(route, page("<h1>Portal de servicios</h1><p>Bienvenido</p>")),
-  );
+  // Like ARCA, the portal hands out its own session cookie after the login and
+  // sends visitors without it back to the login page.
+  await context.route("https://portalcf.cloud.afip.gob.ar/**", async (route) => {
+    const request = route.request();
+    const portal = page("<h1>Portal de servicios</h1><p>Bienvenido</p>");
+    if (new URL(request.url()).searchParams.get("login") === "ok") {
+      fulfilled.add(request);
+      return route.fulfill({
+        status: 200,
+        contentType: "text/html; charset=utf-8",
+        headers: { "set-cookie": "AFIPSID=fake-session; Path=/; Secure" },
+        body: portal,
+      });
+    }
+    const cookie = (await request.allHeaders())["cookie"] ?? "";
+    if (cookie.includes("AFIPSID=")) return html(route, portal);
+    return html(route, redirectPage(FAKE_LOGIN_URL));
+  });
   return state;
 }

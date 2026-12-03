@@ -140,6 +140,13 @@ model ArcaCredential {
   /// Result of the last login attempt made by the worker.
   lastLoginOk        Boolean?
   lastLoginAt        DateTime?
+  /// ARCA session (Playwright storageState) saved after a login, encrypted with
+  /// @gestion-arca/crypto (aad = "arca-session:<client id>"). It holds live
+  /// cookies that can impersonate the client: never logged, never sent to the
+  /// browser, cleared when ARCA rejects the clave.
+  sessionCiphertext  String?
+  /// When the session above was created by a login; it expires 12 h later.
+  sessionSavedAt     DateTime?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
