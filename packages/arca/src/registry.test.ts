@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { ArcaError } from "./errors.ts";
-import { getOperation, operations } from "./registry.ts";
+import type { OperationContext } from "./operation.ts";
+import { VERIFY_CREDENTIAL_OPERATION } from "./operations/verify-credential/index.ts";
+import { getOperation, operations, publicOperations } from "./registry.ts";
 
 function thrownBy(fn: () => unknown): unknown {
   try {
@@ -16,6 +18,17 @@ describe("operation registry", () => {
   it("has unique operation ids", () => {
     const ids = operations.map((operation) => operation.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("has the internal verify-credential operation, hidden from the gestión picker", async () => {
+    const operation = getOperation(VERIFY_CREDENTIAL_OPERATION);
+    expect(operation.internal).toBe(true);
+    expect(operation.paramsSchema.safeParse({}).success).toBe(true);
+    expect(operation.paramsSchema.safeParse({ period: "2026-11" }).success).toBe(false);
+    expect(publicOperations().map((o) => o.id)).not.toContain(VERIFY_CREDENTIAL_OPERATION);
+    // The worker logs in before run(): reaching run() is the proof.
+    const context = { log: () => undefined } as unknown as OperationContext;
+    await expect(operation.run(context, {})).resolves.toEqual({ verified: true });
   });
 
   it("rejects unknown operations with a non-retryable UNKNOWN_OPERATION", () => {

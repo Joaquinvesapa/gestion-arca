@@ -5,6 +5,7 @@ import {
   type LoginThrottle,
 } from "@gestion-arca/arca";
 import { decryptSecret, encryptSecret } from "@gestion-arca/crypto";
+import type { OperationJobStep, Prisma } from "@gestion-arca/db";
 import { prisma } from "@gestion-arca/db";
 import type { Browser, BrowserContext, Page } from "playwright";
 
@@ -76,6 +77,66 @@ export interface EnsureSessionDeps {
   signal: AbortSignal;
   /** Spaces logins; omitted by the manual test command. */
   loginThrottle?: LoginThrottle;
+  /** Reports the phase (waiting for the login turn, logging in) for the UI. */
+  onStep?: (step: Extract<OperationJobStep, "WAITING" | "LOGIN">) => Promise<void>;
+}
+
+type CredentialUpdate = Prisma.ArcaCredentialUpdateInput;
+
+/** What a successful login writes: confirmed, no pending error, new session. */
+export function credentialUpdateAfterLogin(sessionCiphertext: string, now: Date) {
+  return {
+    lastLoginOk: true,
+    lastLoginAt: now,
+    lastLoginError: null,
+    sessionCiphertext,
+    sessionSavedAt: now,
+  } satisfies CredentialUpdate;
+}
+
+/**
+ * What reusing a live session writes: ARCA accepted the clave's session just
+ * now, so the clave is confirmed and an older error no longer applies.
+ */
+export function credentialUpdateAfterReuse(now: Date) {
+  return { lastLoginOk: true, lastLoginAt: now, lastLoginError: null } satisfies CredentialUpdate;
+}
+
+export interface FailureContext {
+  /** "login" until ensureArcaSession resolved, "operation" afterwards. */
+  phase: "login" | "operation";
+  /** False when pg-boss will retry the job. */
+  finalAttempt: boolean;
+}
+
+const RECORDED_AT_LOGIN: ReadonlySet<string> = new Set([
+  "CAPTCHA_REQUIRED",
+  "OTP_REQUIRED",
+  "ACCOUNT_LOCKED",
+  "UNEXPECTED_PAGE",
+  "ARCA_UNAVAILABLE",
+  "BROWSER_CRASHED",
+]);
+
+/**
+ * What a failed job writes on the credential, or null for nothing. Only login
+ * failures speak about the clave; transient ones only once retries ran out.
+ */
+export function credentialUpdateAfterFailure(
+  error: ArcaError,
+  context: FailureContext,
+  now: Date,
+): CredentialUpdate | null {
+  const dropSession = { sessionCiphertext: null, sessionSavedAt: null };
+  if (context.phase === "operation") {
+    return error.code === "UNEXPECTED_PAGE" ? dropSession : null;
+  }
+  if (error.code === "INVALID_CREDENTIALS") {
+    return { lastLoginOk: false, lastLoginAt: now, lastLoginError: null, ...dropSession };
+  }
+  if (!RECORDED_AT_LOGIN.has(error.code)) return null;
+  if (error.retryable) return context.finalAttempt ? { lastLoginError: error.code } : null;
+  return { lastLoginError: error.code, ...dropSession };
 }
 
 /**
@@ -91,38 +152,36 @@ export async function ensureArcaSession(
   restored: boolean,
   deps: EnsureSessionDeps,
 ): Promise<"reused" | "logged-in"> {
-  if (restored && (await isArcaSessionAlive(page, deps.signal))) return "reused";
+  if (restored) {
+    await deps.onStep?.("LOGIN");
+    if (await isArcaSessionAlive(page, deps.signal)) {
+      await prisma.arcaCredential.update({
+        where: { id: credential.id },
+        data: credentialUpdateAfterReuse(new Date()),
+      });
+      return "reused";
+    }
+  }
 
   const password = decryptSecret(credential.passwordCiphertext, key, clientId);
+  await deps.onStep?.("WAITING");
   await deps.loginThrottle?.waitTurn(deps.signal);
+  await deps.onStep?.("LOGIN");
   await loginToArca(page, { cuit: credential.loginCuit, password }, deps.signal);
-  const now = new Date();
+  const sealed = sealArcaSession(await page.context().storageState(), key, clientId);
   await prisma.arcaCredential.update({
     where: { id: credential.id },
-    data: {
-      lastLoginOk: true,
-      lastLoginAt: now,
-      sessionCiphertext: sealArcaSession(await page.context().storageState(), key, clientId),
-      sessionSavedAt: now,
-    },
+    data: credentialUpdateAfterLogin(sealed, new Date()),
   });
   return "logged-in";
 }
 
-/**
- * After a failed job: a rejected clave is recorded, and the saved session is
- * dropped whenever ARCA rejected the clave, raised a stop signal or showed an
- * unexpected page (the session may look alive to the probe and be dead).
- */
-export async function recordLoginFailure(credentialId: string, error: ArcaError): Promise<void> {
-  const rejected = error.code === "INVALID_CREDENTIALS";
-  if (!rejected && !error.needsHuman && error.code !== "UNEXPECTED_PAGE") return;
-  await prisma.arcaCredential.update({
-    where: { id: credentialId },
-    data: {
-      sessionCiphertext: null,
-      sessionSavedAt: null,
-      ...(rejected ? { lastLoginOk: false, lastLoginAt: new Date() } : {}),
-    },
-  });
+/** Applies credentialUpdateAfterFailure to the stored credential. */
+export async function recordJobFailure(
+  credentialId: string,
+  error: ArcaError,
+  context: FailureContext,
+): Promise<void> {
+  const data = credentialUpdateAfterFailure(error, context, new Date());
+  if (data) await prisma.arcaCredential.update({ where: { id: credentialId }, data });
 }

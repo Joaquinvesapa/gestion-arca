@@ -210,6 +210,7 @@ describe.skipIf(!enabled)("clients data access (database)", () => {
         lastLoginAt: new Date(),
         sessionCiphertext: "v1.session",
         sessionSavedAt: new Date(),
+        lastLoginError: "CAPTCHA_REQUIRED",
       },
     });
     const before = await db.prisma.arcaCredential.findUniqueOrThrow({ where: { clientId: id } });
@@ -228,16 +229,21 @@ describe.skipIf(!enabled)("clients data access (database)", () => {
     expect(decryptSecret(after.passwordCiphertext, otherKey, id)).toBe("clave-nueva");
     expect(after.lastLoginOk).toBeNull();
     expect(after.lastLoginAt).toBeNull();
-    // The saved ARCA session belonged to the old clave.
+    // The saved ARCA session and the last login error belonged to the old clave.
     expect(after.sessionCiphertext).toBeNull();
     expect(after.sessionSavedAt).toBeNull();
+    expect(after.lastLoginError).toBeNull();
   });
 
   it("changing the CUIT keeps loginCuit in sync and rejects a CUIT the user already has", async () => {
     const id = await createFor(userA, "20000000060", "Cambio de CUIT");
     await db.prisma.arcaCredential.update({
       where: { clientId: id },
-      data: { sessionCiphertext: "v1.session", sessionSavedAt: new Date() },
+      data: {
+        sessionCiphertext: "v1.session",
+        sessionSavedAt: new Date(),
+        lastLoginError: "ACCOUNT_LOCKED",
+      },
     });
     const ok = await clients.updateClientForUser(
       userA,
@@ -251,6 +257,7 @@ describe.skipIf(!enabled)("clients data access (database)", () => {
     // A session of the old CUIT must never be reused for the new one.
     expect(cred.sessionCiphertext).toBeNull();
     expect(cred.sessionSavedAt).toBeNull();
+    expect(cred.lastLoginError).toBeNull();
 
     const dup = await clients.updateClientForUser(
       userA,

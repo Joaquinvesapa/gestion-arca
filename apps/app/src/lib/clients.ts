@@ -271,6 +271,7 @@ export async function updateClientForUser(
             lastLoginAt: null,
             sessionCiphertext: null,
             sessionSavedAt: null,
+            lastLoginError: null,
           },
           select: { id: true },
         });
@@ -278,7 +279,12 @@ export async function updateClientForUser(
         await tx.arcaCredential.updateMany({
           where: { clientId: id },
           // Never reuse a session of the old CUIT for the new one.
-          data: { loginCuit: values.cuit, sessionCiphertext: null, sessionSavedAt: null },
+          data: {
+            loginCuit: values.cuit,
+            sessionCiphertext: null,
+            sessionSavedAt: null,
+            lastLoginError: null,
+          },
         });
       }
       return { ok: true, id };

@@ -16,7 +16,7 @@ import { credentialsKeyFromEnv } from "@gestion-arca/crypto";
 import { prisma } from "@gestion-arca/db";
 import { chromium } from "playwright";
 
-import { ensureArcaSession, newClientContext, recordLoginFailure } from "../arca-session.ts";
+import { ensureArcaSession, newClientContext, recordJobFailure } from "../arca-session.ts";
 import { loadEnv } from "../env.ts";
 
 const { values } = parseArgs({
@@ -70,7 +70,8 @@ try {
   if (error instanceof ArcaError) {
     console.log(`${error.code} en ${Date.now() - started} ms: ${error.message}`);
     if (error.diagnostic) console.log(`Detalle de ARCA: ${error.diagnostic}`);
-    await recordLoginFailure(client.credential.id, error);
+    // A manual run is a single attempt: record it as final.
+    await recordJobFailure(client.credential.id, error, { phase: "login", finalAttempt: true });
   } else {
     // Only the name: a Playwright message can include the typed clave.
     console.log(`Error inesperado: ${error instanceof Error ? error.name : "desconocido"}`);

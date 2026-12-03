@@ -1,16 +1,23 @@
 import { ArcaError } from "./errors.ts";
 import type { ArcaOperation } from "./operation.ts";
+import { verifyCredential } from "./operations/verify-credential/index.ts";
 
 /**
  * Every available operation. Add new ones here.
  * Roadmap: "mis-comprobantes" (download emitted/received comprobantes) first.
  */
 // oxlint-disable-next-line typescript/no-explicit-any -- heterogeneous registry
-export const operations: readonly ArcaOperation<any, unknown>[] = [];
+export const operations: readonly ArcaOperation<any, unknown>[] = [verifyCredential];
 
 // oxlint-disable-next-line typescript/no-explicit-any -- heterogeneous registry
 export function getOperation(id: string): ArcaOperation<any, unknown> {
   const operation = operations.find((candidate) => candidate.id === id);
   if (!operation) throw new ArcaError("UNKNOWN_OPERATION", `Operación desconocida: ${id}`);
   return operation;
+}
+
+/** Operations the accountant can pick for a gestión (internal ones excluded). */
+// oxlint-disable-next-line typescript/no-explicit-any -- heterogeneous registry
+export function publicOperations(): readonly ArcaOperation<any, unknown>[] {
+  return operations.filter((operation) => operation.internal !== true);
 }
