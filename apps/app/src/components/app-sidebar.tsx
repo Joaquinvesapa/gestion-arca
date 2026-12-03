@@ -75,7 +75,15 @@ export function AppSidebar({ topBar, prelude, incomplete = false, children }: Ap
             disabled={incomplete}
             disabledHint="Completá tu perfil"
           />
-          <SidebarItem icon={<Play />} label="Gestiones" disabled />
+          <SidebarItem
+            icon={<Play />}
+            label="Gestiones"
+            href="/gestiones"
+            linkComponent={GuardedLink}
+            active={pathname === "/gestiones" || pathname.startsWith("/gestiones/")}
+            disabled={incomplete}
+            disabledHint="Completá tu perfil"
+          />
           <SidebarItem icon={<Folder />} label="Archivos" disabled />
         </SidebarList>
         <SidebarGroupLabel>Estudio</SidebarGroupLabel>
