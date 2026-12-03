@@ -1,3 +1,6 @@
+import { mkdir } from "node:fs/promises";
+import { resolve } from "node:path";
+
 import {
   ArcaError,
   classifyJobError,
@@ -7,6 +10,8 @@ import {
   OPERATION_JOB_MAX_ATTEMPTS,
   type OperationContext,
   type SavedArtifact,
+  startJobTracing,
+  stopJobTracing,
 } from "@gestion-arca/arca";
 import { credentialsKeyFromEnv, decryptSecret } from "@gestion-arca/crypto";
 import { prisma, type Prisma } from "@gestion-arca/db";
@@ -74,6 +79,7 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
   let retryableError: Error | undefined;
   let browser: Browser | undefined;
   let context: BrowserContext | undefined;
+  let tracing = false;
   try {
     browser = await deps.getBrowser();
     context = await browser.newContext();
@@ -97,6 +103,9 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
       where: { id: client.credential.id },
       data: { lastLoginOk: true, lastLoginAt: new Date() },
     });
+    // Only after the login: traces record typed values, including the clave.
+    await startJobTracing(context);
+    tracing = true;
 
     const saved: SavedArtifact[] = [];
     const saveInner = createArtifactSaver(deps.storageDir, run.id, job.id);
@@ -125,7 +134,20 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
         },
       }),
     ]);
+    if (tracing) {
+      tracing = false;
+      await stopJobTracing(context);
+    }
   } catch (error) {
+    if (tracing && context) {
+      tracing = false;
+      const tracesDir = resolve(deps.storageDir, "traces");
+      const tracePath = resolve(tracesDir, `${job.id}-attempt-${attempts}.zip`);
+      await mkdir(tracesDir, { recursive: true })
+        .then(() => stopJobTracing(context!, tracePath))
+        .then(() => deps.log(`job ${job.id} trace saved: traces/${job.id}-attempt-${attempts}.zip`))
+        .catch(() => undefined);
+    }
     const arcaError = classifyJobError(error, {
       browserConnected: browser?.isConnected() ?? true,
     });

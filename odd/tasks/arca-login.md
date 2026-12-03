@@ -18,7 +18,7 @@ Approved by the user on 2026-12-03 ("Si arranca con la feature"), accepting the 
 
 ## Tasks
 
-- T1 [S1, S5] Browser + queue base: launch options, crash = retryable, singleton queue, error codes for stop signals, pacing helper, concurrency default 1. Route: inline. Commit: —
+- T1 [S1, S5] Browser + queue base: launch options, crash = retryable, singleton queue, error codes for stop signals, pacing helper, concurrency default 1. Route: inline. Commit: 37fa787 (research doc: 37ce571) ✅
 - T2 [S2, S5] `loginToArca`: steps, page classification, fixture tests, canary test, tracing after login. Route: inline. Risk: item 2 (credentials). Commit: —
 - T3 [S4] Manual login test command + live run with the S4 client. Route: inline. Commit: —
 - T4 [S3] Encrypted per-client session store with 12 h TTL + logged-in probe, used by run-job. Route: inline. Risk: item 2 (session cookies). Commit: —

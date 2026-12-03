@@ -96,6 +96,10 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      # packages/arca runs its login tests against a fake ARCA in real Chromium.
+      - name: Install Chromium
+        run: pnpm --filter @gestion-arca/arca exec playwright install --with-deps chromium
+
       - name: Test
         run: pnpm test
 
