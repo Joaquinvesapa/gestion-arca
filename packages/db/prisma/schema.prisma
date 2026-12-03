@@ -145,7 +145,7 @@ model ArcaCredential {
   /// cookies that can impersonate the client: never logged, never sent to the
   /// browser, cleared when ARCA rejects the clave.
   sessionCiphertext  String?
-  /// When the session above was created by a login; it expires 12 h later.
+  /// When the session above was created by a login; it expires 30 min later.
   sessionSavedAt     DateTime?
   /// ArcaErrorCode of the last login that did not succeed for a reason other than
   /// a rejected clave (captcha, token, lock, ARCA down after every retry, unknown

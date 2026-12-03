@@ -41,7 +41,7 @@ describe("ARCA session store", () => {
     ).toEqual(state);
   });
 
-  it("expires 12 h after the login", () => {
+  it("expires 30 min after the login", () => {
     const sessionCiphertext = sealArcaSession(state, key, "client-1");
     const almost = new Date(savedAt.getTime() + ARCA_SESSION_TTL_MS - 1);
     const expired = new Date(savedAt.getTime() + ARCA_SESSION_TTL_MS);
