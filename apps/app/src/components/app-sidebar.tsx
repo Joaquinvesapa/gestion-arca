@@ -27,10 +27,12 @@ type AppSidebarProps = {
   topBar: React.ReactNode;
   /** Pre-paint script rendered by a Server Component. */
   prelude?: React.ReactNode;
+  /** Profile not completed yet: every item except "Mi perfil" is disabled (S2). */
+  incomplete?: boolean;
   children: React.ReactNode;
 };
 
-export function AppSidebar({ topBar, prelude, children }: AppSidebarProps) {
+export function AppSidebar({ topBar, prelude, incomplete = false, children }: AppSidebarProps) {
   const pathname = usePathname();
 
   return (
@@ -61,6 +63,8 @@ export function AppSidebar({ topBar, prelude, children }: AppSidebarProps) {
             href="/"
             linkComponent={GuardedLink}
             active={pathname === "/"}
+            disabled={incomplete}
+            disabledHint="Completá tu perfil"
           />
           <SidebarItem icon={<Users />} label="Clientes" disabled />
           <SidebarItem icon={<Play />} label="Gestiones" disabled />

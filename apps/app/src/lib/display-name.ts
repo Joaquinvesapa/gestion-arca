@@ -9,3 +9,15 @@ export function initialsFor(name: string, username: string | null | undefined): 
   if (fromName) return fromName;
   return username?.trim()[0]?.toUpperCase() ?? "?";
 }
+
+/** Avatar initials of a profile: first letter of nombre + apellido, else of the username. */
+export function profileInitials(
+  firstName: string | null | undefined,
+  lastName: string | null | undefined,
+  username: string | null | undefined,
+): string {
+  const letters = [firstName, lastName]
+    .map((part) => part?.trim()[0]?.toUpperCase() ?? "")
+    .join("");
+  return letters || initialsFor("", username);
+}

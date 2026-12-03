@@ -34,6 +34,14 @@ function createAuth() {
       // Blocks /sign-up/email, including server-side auth.api.signUpEmail calls.
       disableSignUp: true,
     },
+    // Profile fields (S1). input:false: they are never accepted from the auth API itself;
+    // only the updateProfile server action writes them.
+    user: {
+      additionalFields: {
+        firstName: { type: "string", required: false, input: false },
+        lastName: { type: "string", required: false, input: false },
+      },
+    },
     plugins: [
       username({
         minUsernameLength: USERNAME_MIN_LENGTH,
