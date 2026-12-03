@@ -5,6 +5,7 @@ import {
   ArcaError,
   classifyJobError,
   getOperation,
+  JOB_INTERRUPTED_MESSAGE,
   type LoginThrottle,
   OPERATION_JOB_MAX_ATTEMPTS,
   type OperationContext,
@@ -185,9 +186,7 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
         ? {
             status: "QUEUED",
             step: null,
-            error: interrupted
-              ? "Interrumpido por un reinicio, se va a reintentar"
-              : userMessage(arcaError ?? error),
+            error: interrupted ? JOB_INTERRUPTED_MESSAGE : userMessage(arcaError ?? error),
           }
         : { status: "FAILED", error: userMessage(arcaError ?? error), finishedAt: new Date() },
     });

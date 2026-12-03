@@ -8,6 +8,7 @@ import {
   ARCA_SESSION_TTL_MS,
   credentialUpdateAfterFailure,
   credentialUpdateAfterLogin,
+  credentialUpdateAfterReuse,
   openArcaSession,
   sealArcaSession,
   type ArcaStorageState,
@@ -98,6 +99,14 @@ describe("credential updates after a login attempt", () => {
       lastLoginError: null,
       sessionCiphertext: "v1.session",
       sessionSavedAt: now,
+    });
+  });
+
+  it("a reused live session also confirms the clave and clears a stale error", () => {
+    expect(credentialUpdateAfterReuse(now)).toEqual({
+      lastLoginOk: true,
+      lastLoginAt: now,
+      lastLoginError: null,
     });
   });
 

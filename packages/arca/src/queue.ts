@@ -34,6 +34,12 @@ export function operationJobSendOptions(clientId: string): { singletonKey: strin
   return { singletonKey: clientId };
 }
 
+/**
+ * Error stored on a job requeued because the worker shut down mid-run. The app
+ * tells it apart from ARCA failures ("ARCA no está respondiendo").
+ */
+export const JOB_INTERRUPTED_MESSAGE = "Interrumpido por un reinicio, se va a reintentar";
+
 export const operationJobMessageSchema = z.object({
   jobId: z.string().min(1),
 });

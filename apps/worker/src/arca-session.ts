@@ -94,6 +94,14 @@ export function credentialUpdateAfterLogin(sessionCiphertext: string, now: Date)
   } satisfies CredentialUpdate;
 }
 
+/**
+ * What reusing a live session writes: ARCA accepted the clave's session just
+ * now, so the clave is confirmed and an older error no longer applies.
+ */
+export function credentialUpdateAfterReuse(now: Date) {
+  return { lastLoginOk: true, lastLoginAt: now, lastLoginError: null } satisfies CredentialUpdate;
+}
+
 export interface FailureContext {
   /** "login" until ensureArcaSession resolved, "operation" afterwards. */
   phase: "login" | "operation";
@@ -146,7 +154,13 @@ export async function ensureArcaSession(
 ): Promise<"reused" | "logged-in"> {
   if (restored) {
     await deps.onStep?.("LOGIN");
-    if (await isArcaSessionAlive(page, deps.signal)) return "reused";
+    if (await isArcaSessionAlive(page, deps.signal)) {
+      await prisma.arcaCredential.update({
+        where: { id: credential.id },
+        data: credentialUpdateAfterReuse(new Date()),
+      });
+      return "reused";
+    }
   }
 
   const password = decryptSecret(credential.passwordCiphertext, key, clientId);
