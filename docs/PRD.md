@@ -79,7 +79,7 @@ clients, this work is repetitive, slow, and error-prone.
 - AC-05 (FR-05, NFR-01): Given a client with a stored key, when the `arca_credential` table is inspected, then the key column does not contain the original text.
 - AC-06 (FR-06): Given accountant A with clients, when accountant B lists their clients, then B sees none of A's clients (access control).
 - AC-07 (FR-07): Given an existing client, when the accountant changes their clave fiscal, then the next bulk operation uses the new key.
-- AC-08 (FR-08, FR-10): Given an accountant with 3 selected clients, when they launch a bulk operation, then one job is created per client and each shows its status.
+- AC-08 (FR-08, FR-10): Given an accountant with 3 selected clients, when they launch a bulk operation, then one job is created per client and person (target CUIT) and each shows its status.
 - AC-09 (FR-09): Given a queued job, when the worker processes it, then it logs in to ARCA with that client's key without manual intervention.
 - AC-10 (FR-10, NFR-04): Given a client whose key was rejected by ARCA, when its job finishes, then it ends as "failed" with a message that does not include the key, and the rest of the bulk operation continues.
 - AC-11 (FR-11): Given a completed job with files, when the accountant downloads them, then they receive the file. A different accountant gets an access error.

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { ArcaError } from "./errors.ts";
 import type { OperationContext } from "./operation.ts";
+import { MIS_COMPROBANTES_OPERATION } from "./operations/mis-comprobantes/index.ts";
 import { SYNC_RELATIONS_OPERATION } from "./operations/sync-relations/index.ts";
 import { VERIFY_CREDENTIAL_OPERATION } from "./operations/verify-credential/index.ts";
 import { getOperation, operations, publicOperations } from "./registry.ts";
@@ -32,9 +33,10 @@ describe("operation registry", () => {
     await expect(operation.run(context, {})).resolves.toEqual({ verified: true });
   });
 
-  it("keeps sync-relations internal", () => {
+  it("offers mis-comprobantes as the only gestión and keeps sync-relations internal", () => {
+    expect(publicOperations().map((o) => o.id)).toEqual([MIS_COMPROBANTES_OPERATION]);
     expect(getOperation(SYNC_RELATIONS_OPERATION).internal).toBe(true);
-    expect(publicOperations().map((o) => o.id)).not.toContain(SYNC_RELATIONS_OPERATION);
+    expect(getOperation(MIS_COMPROBANTES_OPERATION).label).toBe("Descargar Mis Comprobantes");
   });
 
   it("rejects unknown operations with a non-retryable UNKNOWN_OPERATION", () => {
