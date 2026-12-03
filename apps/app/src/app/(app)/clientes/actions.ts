@@ -12,6 +12,7 @@ import {
 import { createClientForUser, setClientActiveForUser, updateClientForUser } from "@/lib/clients";
 import { requestCredentialCheck } from "@/lib/credential-checks";
 import { enqueueOperationJob } from "@/lib/queue";
+import { requestRelationsSync } from "@/lib/relations-sync";
 import { getSessionUser, profileComplete } from "@/lib/session";
 
 export type ClientActionResult = ClientWriteResult;
@@ -27,6 +28,8 @@ const fieldsSchema = z.object({
   cuit: z.string(),
   ivaCondition: z.string(),
   clave: z.string(),
+  /** "Tiene relaciones además de la suya". */
+  hasRelations: z.boolean(),
 });
 const createSchema = fieldsSchema;
 const updateSchema = fieldsSchema.extend({
@@ -40,6 +43,11 @@ const toggleSchema = z.object({ id: z.string().min(1), active: z.boolean() });
 const checkSchema = z.object({ id: z.string().min(1) });
 
 const CHECK_FAILED = "No pudimos iniciar la prueba. Probá de nuevo en unos minutos.";
+const RELATIONS_FAILED = "No pudimos iniciar la lectura. Probá de nuevo en unos minutos.";
+
+export type RelationsSyncActionResult =
+  | { ok: true; started: boolean }
+  | { ok: false; error: string };
 
 export type CredentialCheckActionResult =
   | { ok: true; started: boolean }
@@ -70,6 +78,25 @@ function revalidateClient(id: string): void {
   revalidatePath(`/clientes/${id}/editar`);
 }
 
+/**
+ * After a save that needs a read (check newly on, or relations never read), starts the read.
+ * The client is already saved: a read that cannot start never fails the save, it only means
+ * `readRelations` is false and the client page offers the button.
+ */
+async function startRelationsAfterSave(
+  userId: string,
+  result: ClientActionResult,
+): Promise<ClientActionResult> {
+  if (!result.ok || !result.readRelations) return result;
+  try {
+    const started = await requestRelationsSync(userId, result.id, enqueueOperationJob);
+    return { ...result, readRelations: started.ok };
+  } catch {
+    // Never return or log the error: database errors can echo query arguments.
+    return { ...result, readRelations: false };
+  }
+}
+
 export async function createClient(raw: unknown): Promise<ClientActionResult> {
   const auth = await authorize();
   if ("error" in auth) return auth.error;
@@ -84,8 +111,12 @@ export async function createClient(raw: unknown): Promise<ClientActionResult> {
   const key = readKey();
   if (!key) return { ok: false, errors: {}, formError: KEY_UNAVAILABLE };
 
-  const result = await createClientForUser(auth.userId, { ...values, clave }, key);
-  if (result.ok) revalidatePath("/clientes");
+  const created = await createClientForUser(auth.userId, { ...values, clave }, key);
+  const result = await startRelationsAfterSave(auth.userId, created);
+  if (result.ok) {
+    revalidatePath("/clientes");
+    revalidatePath(`/clientes/${result.id}`);
+  }
   return result;
 }
 
@@ -105,7 +136,8 @@ export async function updateClient(raw: unknown): Promise<ClientActionResult> {
     if (!key) return { ok: false, errors: {}, formError: KEY_UNAVAILABLE };
   }
 
-  const result = await updateClientForUser(auth.userId, id, { ...validation.values, active }, key);
+  const updated = await updateClientForUser(auth.userId, id, { ...validation.values, active }, key);
+  const result = await startRelationsAfterSave(auth.userId, updated);
   if (result.ok) revalidateClient(id);
   return result;
 }
@@ -147,5 +179,33 @@ export async function testClientCredential(raw: unknown): Promise<CredentialChec
   } catch {
     // Never return or log the error: database errors can echo query arguments.
     return { ok: false, error: CHECK_FAILED };
+  }
+}
+
+/**
+ * "Actualizar relaciones" (design/mis-comprobantes/04): hands an internal sync-relations job to
+ * the worker, which logs in to ARCA and reads the persons the client's clave represents.
+ * Scoped to the session user's clients; while a read is queued or running it starts nothing.
+ */
+export async function syncClientRelations(raw: unknown): Promise<RelationsSyncActionResult> {
+  const auth = await authorize();
+  if ("error" in auth) {
+    return {
+      ok: false,
+      error: auth.error.ok ? RELATIONS_FAILED : (auth.error.formError ?? RELATIONS_FAILED),
+    };
+  }
+
+  const parsed = checkSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: RELATIONS_FAILED };
+
+  try {
+    const result = await requestRelationsSync(auth.userId, parsed.data.id, enqueueOperationJob);
+    if (!result.ok) return { ok: false, error: result.error };
+    revalidatePath(`/clientes/${parsed.data.id}`);
+    return result;
+  } catch {
+    // Never return or log the error: database errors can echo query arguments.
+    return { ok: false, error: RELATIONS_FAILED };
   }
 }

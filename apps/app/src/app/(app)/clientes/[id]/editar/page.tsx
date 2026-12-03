@@ -5,6 +5,8 @@ import { formatDate, keyStateTitle } from "@/lib/client-labels";
 import { parseClientOrigin } from "@/lib/client-origin";
 import { getClient } from "@/lib/clients";
 import { formatCuit } from "@/lib/cuit";
+import { otherPeople } from "@/lib/relations-state";
+import { getClientRelations } from "@/lib/relations-sync";
 import { requireUser } from "@/lib/session";
 
 export default async function EditClientPage({
@@ -18,6 +20,7 @@ export default async function EditClientPage({
   if (!client) notFound();
 
   const credential = client.credential;
+  const relations = await getClientRelations(user.id, client.id);
   return (
     <ClientForm
       mode="edit"
@@ -29,6 +32,9 @@ export default async function EditClientPage({
         ivaCondition: client.ivaCondition,
         active: client.active,
         loadedOn: formatDate(client.createdAt),
+        hasRelations: client.hasRelations,
+        relationsSyncedAt: client.relationsSyncedAt ? formatDate(client.relationsSyncedAt) : null,
+        relationsCount: otherPeople(client.cuit, relations?.representees ?? []).length,
         stored: credential
           ? {
               status: credential.status,
