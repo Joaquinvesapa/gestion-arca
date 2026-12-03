@@ -96,6 +96,13 @@ From the app, the client's page has **Probar clave** (test the clave). It enqueu
 (`pnpm dev` starts it). The page refreshes every 3 seconds while the check is queued or running
 and shows the outcome; the first gestión run for a client confirms the clave the same way.
 
+### Downloaded files
+
+The worker saves the files of each gestión under `STORAGE_DIR` (default `apps/worker/storage`).
+The app serves downloads from the same folder: with `STORAGE_DIR` unset it reads
+`../worker/storage` relative to `apps/app`, so `pnpm dev` works without extra setup. In
+production both share the `worker_storage` volume (see [`docs/deploy.md`](docs/deploy.md)).
+
 ## Scripts
 
 | Command                       | What it does                                 |
