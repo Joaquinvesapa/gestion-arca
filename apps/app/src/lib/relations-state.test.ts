@@ -109,13 +109,22 @@ describe("relationsErrorMessage", () => {
     ["ARCA_UNAVAILABLE", /ARCA no respondió/],
     ["BROWSER_CRASHED", /Probá de nuevo/],
     ["UNEXPECTED_PAGE", /pantalla inesperada/],
-    ["SERVICE_NOT_ENABLED", /Administrador de Relaciones/],
+    ["SERVICE_NOT_ENABLED", /habilitar .*Administrador de Relaciones de Clave Fiscal/],
     ["INTERNAL", /Probá de nuevo/],
     ["SOMETHING_NEW", /Probá de nuevo/],
   ])("maps %s to Spanish copy that keeps the last read", (code, pattern) => {
     const message = relationsErrorMessage(code);
     expect(message).toMatch(pattern);
     expect(message).not.toContain(code);
+  });
+});
+
+describe("relationsErrorMessage SERVICE_NOT_ENABLED", () => {
+  it("tells the accountant to enable the service in ARCA, with no retry suggestion", () => {
+    const message = relationsErrorMessage("SERVICE_NOT_ENABLED");
+    expect(message).toContain("Administrador de Relaciones de Clave Fiscal");
+    expect(message).not.toMatch(/prob[aá]/i);
+    expect(message).not.toMatch(/reintent/i);
   });
 });
 

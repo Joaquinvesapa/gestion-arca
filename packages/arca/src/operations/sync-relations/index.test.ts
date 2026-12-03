@@ -102,13 +102,26 @@ describe("sync-relations operation", () => {
     expect(value.representees.find((r) => r.cuit === FAKE_LOGIN_CUIT)?.name).toBe("PEREZ JUAN");
   });
 
-  it("fails without retry when the client lacks Administrador de Relaciones", async () => {
+  it("waits for the delayed services list instead of stopping at the header logo", async () => {
+    const { result } = await run();
+    const value = (await result) as { representees: unknown[] };
+    expect(value.representees).toHaveLength(3);
+  });
+
+  it("fails with SERVICE_NOT_ENABLED, no retry, when the list lacks adminrel", async () => {
     const { result } = await run({ services: ["mcmp"] });
     const error = await errorOf(result);
-    expect(error).toMatchObject({ code: "UNEXPECTED_PAGE", retryable: false });
+    expect(error).toMatchObject({ code: "SERVICE_NOT_ENABLED", retryable: false });
     expect(error.message).toBe(
-      "El cliente no tiene el servicio Administrador de Relaciones en ARCA",
+      "El cliente no tiene habilitado el servicio Administrador de Relaciones en ARCA",
     );
+  });
+
+  it("fails with UNEXPECTED_PAGE when the list never renders (header logo is not a service)", async () => {
+    const { result } = await run({ noServiceList: true });
+    const error = await errorOf(result);
+    expect(error).toMatchObject({ code: "UNEXPECTED_PAGE" });
+    expect(error.message).toBe("ARCA no mostró la lista de servicios");
   });
 
   it("fails with UNEXPECTED_PAGE when the consult page has an unknown shape", async () => {

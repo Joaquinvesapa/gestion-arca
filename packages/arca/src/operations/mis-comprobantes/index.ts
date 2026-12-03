@@ -4,6 +4,7 @@ import type { Page } from "playwright";
 import { ArcaError } from "../../errors.ts";
 import { defineOperation, type OperationContext, type SavedArtifact } from "../../operation.ts";
 import { pause, STEP_PAUSE_MS } from "../../pacing.ts";
+import { openPortalService } from "../../session/portal.ts";
 import { parseMisComprobantesCsv, PARSER_VERSION } from "./csv.ts";
 import {
   MIS_COMPROBANTES_KINDS,
@@ -28,8 +29,6 @@ export {
 } from "./params.ts";
 export { PARSER_VERSION } from "./csv.ts";
 
-const MIS_SERVICIOS_URL = "https://portalcf.cloud.afip.gob.ar/portal/app/mis-servicios";
-const SERVICE_ANCHOR = 'a[title="mcmp"]';
 const PICKER_FORM = 'form[name="seleccionaEmpresaForm"]';
 const PICKER_CARD = "a.hoverazul";
 const KIND_PAGES: Record<MisComprobantesKind, string> = {
@@ -113,55 +112,14 @@ export function createMisComprobantes(options: MisComprobantesOptions = {}) {
     }
   }
 
-  async function openServicePopup(context: OperationContext): Promise<Page> {
-    const { page, signal } = context;
-    try {
-      const response = await page.goto(MIS_SERVICIOS_URL, {
-        waitUntil: "domcontentloaded",
-        timeout: timeoutMs,
-      });
-      if (response && response.status() >= 500) {
-        throw new ArcaError("ARCA_UNAVAILABLE", "ARCA no está respondiendo, se va a reintentar");
-      }
-    } catch (error) {
-      if (error instanceof ArcaError) throw error;
-      throw new ArcaError("ARCA_UNAVAILABLE", "ARCA no está respondiendo, se va a reintentar");
-    }
-    if (new URL(page.url()).hostname === "auth.afip.gob.ar") {
-      throw unexpected("La sesión de ARCA no está activa");
-    }
-    const anchor = page.locator(SERVICE_ANCHOR).first();
-    try {
-      await anchor.waitFor({ state: "attached", timeout: timeoutMs });
-    } catch {
-      // A list with other services but not this one: the client lacks it. An
-      // empty list means the page did not load as expected.
-      if ((await page.locator("a[title]").count()) > 0) {
-        throw new ArcaError(
-          "SERVICE_NOT_ENABLED",
-          "El cliente no tiene habilitado el servicio Mis Comprobantes en ARCA",
-        );
-      }
-      throw unexpected("ARCA no mostró la lista de servicios");
-    }
-    await pauseStep(signal);
-    const opened = page.context().waitForEvent("page", { timeout: timeoutMs });
-    opened.catch(() => undefined);
-    await anchor.click({ timeout: timeoutMs });
-    let popup: Page;
-    try {
-      popup = await opened;
-    } catch {
-      throw unexpected("ARCA no abrió Mis Comprobantes");
-    }
-    try {
-      await popup.waitForLoadState("domcontentloaded", { timeout: timeoutMs });
-    } catch {
-      await popup.close().catch(() => undefined);
-      throw unexpected("Mis Comprobantes no cargó");
-    }
-    return popup;
-  }
+  const openServicePopup = ({ page, signal }: OperationContext) =>
+    openPortalService(page, {
+      serviceId: "mcmp",
+      serviceLabel: "Mis Comprobantes",
+      timeoutMs,
+      pauseStep,
+      signal,
+    });
 
   /** Clicks the picker card whose CUIT is the target. Never stores the positional index. */
   async function pickPerson(popup: Page, targetCuit: string): Promise<void> {

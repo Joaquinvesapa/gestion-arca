@@ -111,7 +111,7 @@ export function relationsErrorMessage(code: string | null): string {
     case "UNEXPECTED_PAGE":
       return `ARCA mostró una pantalla inesperada en el Administrador de Relaciones. ${KEPT} Probá de nuevo más tarde.`;
     case "SERVICE_NOT_ENABLED":
-      return `Este CUIT no tiene el servicio Administrador de Relaciones en ARCA. ${KEPT}`;
+      return `El cliente tiene que habilitar el servicio "Administrador de Relaciones de Clave Fiscal" en ARCA para que podamos leer sus relaciones. ${KEPT}`;
     default:
       return `No pudimos completar la lectura. ${KEPT} Probá de nuevo en unos minutos.`;
   }

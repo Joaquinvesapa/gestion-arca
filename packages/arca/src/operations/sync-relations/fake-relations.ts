@@ -23,6 +23,8 @@ export interface FakeRelationsOptions {
   representees?: FakeRepresentee[];
   /** Makes the Consultar page render something unknown. */
   unknownConsult?: boolean;
+  /** The portal never renders the services list (only the static header). */
+  noServiceList?: boolean;
   /** Skip selectAuthority and land directly on main.aspx. */
   directMain?: boolean;
 }
@@ -84,14 +86,21 @@ export async function installFakeRelations(
   await context.route(`${FAKE_PORTAL_ORIGIN}/**`, (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith("/mis-servicios")) {
-      const anchors = services
-        .map((s) =>
-          s === "adminrel"
-            ? `<a title="adminrel" target="_blank" href="${ADMINREL}/selectAuthority.aspx">Administrador de Relaciones</a>`
-            : `<a title="${s}" target="_blank" href="${ADMINREL}/other.aspx">${s}</a>`,
-        )
+      const panels = services
+        .map((s) => {
+          const target =
+            s === "adminrel" ? `${ADMINREL}/selectAuthority.aspx` : `${ADMINREL}/other.aspx`;
+          return `<a class="panel panel-default" title="${s}" role="button" onclick="window.open('${target}')"><div class="media p-a-2"><div class="media-body"><h3 class="roboto-font bold h5">${s}</h3><p class="text-muted">Servicio</p></div></div></a>`;
+        })
         .join("");
-      return html(route, `<h1>Mis servicios</h1>${anchors}`);
+      // Like the real Angular SPA: static header first, the list rendered after load.
+      const render = options.noServiceList
+        ? ""
+        : `<script>setTimeout(function(){document.getElementById("list").innerHTML=${JSON.stringify(panels)};},400);</script>`;
+      return html(
+        route,
+        `<nav><a class="navbar-brand" title="Ir al portal de ARCA" href="http://www.afip.gob.ar"></a></nav><h1>Mis servicios</h1><div id="list"></div>${render}`,
+      );
     }
     return html(route, "<h1>Portal</h1>");
   });
