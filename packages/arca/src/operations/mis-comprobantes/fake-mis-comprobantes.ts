@@ -23,6 +23,8 @@ export interface FakeComprobante {
 export interface FakeMisComprobantesOptions {
   /** Portal service anchors present for the client. Defaults to mcmp and adminrel. */
   services?: string[];
+  /** The portal never renders the services list (only the static header). */
+  noServiceList?: boolean;
   /** Persons the picker lists, in order. One person: no picker, straight to the index. */
   persons: FakePerson[];
   /** Comprobantes each kind's CSV holds. Defaults to one per kind. */
@@ -134,13 +136,23 @@ export async function installFakeMisComprobantes(
   await context.route("**/*", (route) => route.abort("blockedbyclient"));
 
   await context.route("https://portalcf.cloud.afip.gob.ar/**", (route) => {
-    const anchors = services
-      .map(
-        (id) =>
-          `<a title="${id}" href="${id === "mcmp" ? MCMP_HOME : "https://servicios1.afip.gov.ar/clavefiscal/adminrel"}" target="_blank">${id}</a>`,
-      )
+    const panels = services
+      .map((id) => {
+        const target =
+          id === "mcmp" ? MCMP_HOME : "https://servicios1.afip.gov.ar/clavefiscal/adminrel";
+        return `<a class="panel panel-default" title="${id}" role="button" onclick="window.open('${target}')"><div class="media p-a-2"><div class="media-body"><h3 class="roboto-font bold h5">${id}</h3><p class="text-muted">Servicio</p></div></div></a>`;
+      })
       .join("");
-    return ok(route, html(`<h1>Mis servicios</h1>${anchors}`));
+    // Like the real Angular SPA: static header first, the list rendered after load.
+    const render = options.noServiceList
+      ? ""
+      : `<script>setTimeout(function(){document.getElementById("list").innerHTML=${JSON.stringify(panels)};},400);</script>`;
+    return ok(
+      route,
+      html(
+        `<nav><a class="navbar-brand" title="Ir al portal de ARCA" href="http://www.afip.gob.ar"></a></nav><h1>Mis servicios</h1><div id="list"></div>${render}`,
+      ),
+    );
   });
 
   const header = () => {

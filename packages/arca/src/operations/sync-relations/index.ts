@@ -4,10 +4,9 @@ import { z } from "zod";
 import { ArcaError } from "../../errors.ts";
 import { defineOperation, type OperationContext } from "../../operation.ts";
 import { pause, STEP_PAUSE_MS } from "../../pacing.ts";
+import { openPortalService } from "../../session/portal.ts";
 
 export const SYNC_RELATIONS_OPERATION = "sync-relations";
-
-const SERVICES_URL = "https://portalcf.cloud.afip.gob.ar/portal/app/mis-servicios";
 
 export interface RelationsRepresentee {
   /** 11 digits, no dashes. */
@@ -130,25 +129,15 @@ export async function readRelations(
     await pauseStep(signal);
   };
 
-  await goto(page, SERVICES_URL, timeoutMs);
-  const anyService = page.locator("a[title]");
-  await expectPage("servicios", () =>
-    anyService.first().waitFor({ state: "attached", timeout: timeoutMs }),
-  );
-  const adminRel = page.locator('a[title="adminrel"]');
-  if ((await adminRel.count()) === 0) {
-    throw unexpected("El cliente no tiene el servicio Administrador de Relaciones en ARCA");
-  }
   context.log("step: open adminrel");
-  await step();
-  const popupPromise = page.context().waitForEvent("page", { timeout: timeoutMs });
-  await adminRel.first().click({ timeout: timeoutMs });
-  const popup = await expectPage("administrador de relaciones", () => popupPromise);
+  const popup = await openPortalService(page, {
+    serviceId: "adminrel",
+    serviceLabel: "Administrador de Relaciones",
+    timeoutMs,
+    pauseStep,
+    signal,
+  });
   try {
-    await expectPage("administrador de relaciones", () =>
-      popup.waitForLoadState("domcontentloaded", { timeout: timeoutMs }),
-    );
-
     const names = new Map<string, string>();
     const select = popup.locator("#tblAutoridadAplicacion_cmbCont");
     if ((await select.count()) > 0) {

@@ -206,6 +206,21 @@ describe("mis-comprobantes run against a fake ARCA", () => {
     expect(context.pages()).toEqual([page]);
   });
 
+  it("waits for the delayed services list and proceeds", async () => {
+    const { run } = await execute({ persons }, OWN);
+    await expect(run).resolves.toMatchObject({ targetCuit: OWN });
+  });
+
+  it("fails with UNEXPECTED_PAGE when the list never renders (header logo is not a service)", async () => {
+    const { saved, run, page } = await execute({ persons, noServiceList: true }, OWN);
+    await expect(run).rejects.toMatchObject({
+      code: "UNEXPECTED_PAGE",
+      message: "ARCA no mostró la lista de servicios",
+    });
+    expect(saved).toEqual([]);
+    expect(context.pages()).toEqual([page]);
+  });
+
   it("returns count 0 for zero results without downloading or failing", async () => {
     const { fake, saved, run } = await execute(
       {
