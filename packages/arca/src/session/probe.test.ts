@@ -60,6 +60,22 @@ describe("isArcaSessionAlive", () => {
     }
   });
 
+  it("is false when the portal lands on /expiredSession and redirects to the login later", async () => {
+    await installFakeArca(context, "expired-session", "clave");
+    const page = await context.newPage();
+    const alive = await isArcaSessionAlive(page, signal, { ...options, timeoutMs: 6_000 });
+    expect(alive).toBe(false);
+  });
+
+  it("is false when the portal answers without the logged-in header", async () => {
+    await context.addCookies([
+      { name: "AFIPSID", value: "x", domain: "portalcf.cloud.afip.gob.ar", path: "/" },
+    ]);
+    await installFakeArca(context, "portal-without-header", "clave");
+    const page = await context.newPage();
+    expect(await isArcaSessionAlive(page, signal, options)).toBe(false);
+  });
+
   it("maps a 5xx portal to ARCA_UNAVAILABLE", async () => {
     await context.route("**/*", (route) => route.abort("blockedbyclient"));
     await context.route("https://portalcf.cloud.afip.gob.ar/**", (route) =>
