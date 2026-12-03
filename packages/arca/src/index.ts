@@ -1,6 +1,7 @@
 export * from "./browser.ts";
 export * from "./errors.ts";
 export * from "./operation.ts";
+export * from "./operations/sync-relations/index.ts";
 export * from "./operations/verify-credential/index.ts";
 export * from "./pacing.ts";
 export * from "./queue.ts";

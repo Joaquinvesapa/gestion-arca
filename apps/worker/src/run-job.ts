@@ -18,6 +18,7 @@ import { prisma, type OperationJobStep, type Prisma } from "@gestion-arca/db";
 import type { Browser, BrowserContext } from "playwright";
 
 import { ensureArcaSession, newClientContext, recordJobFailure } from "./arca-session.ts";
+import { planRelationsFailure, planRelationsSync, SYNC_RELATIONS_OPERATION } from "./relations.ts";
 import { computeRunStatus, isRunFinished } from "./run-status.ts";
 import { createArtifactSaver } from "./storage.ts";
 
@@ -129,7 +130,12 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
     const saveInner = createArtifactSaver(deps.storageDir, run.id, job.id);
     const operationContext: OperationContext = {
       page,
-      client: { id: client.id, cuit: client.cuit, name: client.name },
+      client: {
+        id: client.id,
+        cuit: client.cuit,
+        loginCuit: client.credential.loginCuit,
+        name: client.name,
+      },
       target: { cuit: job.targetCuit },
       saveArtifact: async (input) => {
         const artifact = await saveInner(input);
@@ -141,7 +147,19 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
     };
     const result = await operation.run(operationContext, parsed.data);
 
+    // Same transaction as the job's success, so a read is never half-stored.
+    const relations =
+      run.operationType === SYNC_RELATIONS_OPERATION
+        ? planRelationsSync(client.id, result, new Date())
+        : undefined;
     await prisma.$transaction([
+      ...(relations
+        ? [
+            ...relations.upserts.map((args) => prisma.clientRepresentee.upsert(args)),
+            prisma.clientRepresentee.deleteMany({ where: relations.deleteWhere }),
+            prisma.client.update({ where: { id: client.id }, data: relations.clientUpdate }),
+          ]
+        : []),
       prisma.artifact.createMany({ data: saved.map((a) => ({ ...a, jobId: job.id })) }),
       prisma.operationJob.update({
         where: { id: job.id },
@@ -191,6 +209,12 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
           }
         : { status: "FAILED", error: userMessage(arcaError ?? error), finishedAt: new Date() },
     });
+    if (!willRetry && run.operationType === SYNC_RELATIONS_OPERATION) {
+      await prisma.client.update({
+        where: { id: client.id },
+        data: planRelationsFailure(arcaError?.code),
+      });
+    }
     if (arcaError && client.credential && !interrupted) {
       await recordJobFailure(client.credential.id, arcaError, {
         phase: loggedIn ? "operation" : "login",
