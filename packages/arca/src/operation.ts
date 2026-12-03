@@ -6,6 +6,11 @@ export interface OperationContext {
   /** Playwright page already logged in to ARCA as this client. */
   page: Page;
   client: { id: string; cuit: string; name: string };
+  /**
+   * The person the operation must act on: the CUIT of the job's target. It equals
+   * `client.cuit` for the client's own person, or is a represented person's CUIT.
+   */
+  target: { cuit: string };
   /** Writes a produced file under STORAGE_DIR and returns its metadata. */
   saveArtifact(input: ArtifactInput): Promise<SavedArtifact>;
   log(message: string): void;

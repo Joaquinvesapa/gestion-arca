@@ -84,7 +84,7 @@ export async function requestCredentialCheck(
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"credential-check:" + clientId}))`;
       const client = await tx.client.findFirst({
         where: { id: clientId, userId },
-        select: { id: true, credential: { select: { id: true } } },
+        select: { id: true, cuit: true, credential: { select: { id: true } } },
       });
       if (!client) return { ok: false, error: NOT_FOUND, notFound: true };
       if (!client.credential) return { ok: false, error: NO_CREDENTIAL };
@@ -101,7 +101,7 @@ export async function requestCredentialCheck(
           userId,
           operationType: VERIFY_CREDENTIAL_OPERATION,
           params: {},
-          jobs: { create: { clientId } },
+          jobs: { create: { clientId, targetCuit: client.cuit } },
         },
         select: { id: true, jobs: { select: { id: true } } },
       });

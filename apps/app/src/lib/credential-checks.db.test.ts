@@ -66,7 +66,11 @@ describe.skipIf(!enabled)("credential checks (database)", () => {
     expect(result).toEqual({ ok: true, started: true });
     const jobs = await checksOf(clientId);
     expect(jobs).toHaveLength(1);
-    expect(jobs[0]).toMatchObject({ status: "QUEUED", attempts: 0 });
+    expect(jobs[0]).toMatchObject({
+      status: "QUEUED",
+      attempts: 0,
+      targetCuit: "20284561237",
+    });
     expect(jobs[0]?.run).toMatchObject({ userId: userA, params: {}, status: "PENDING" });
     expect(enqueue).toHaveBeenCalledExactlyOnceWith({ jobId: jobs[0]?.id, clientId });
     expect(await checks.getActiveCredentialCheck(userA, clientId)).toEqual({

@@ -130,6 +130,7 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
     const operationContext: OperationContext = {
       page,
       client: { id: client.id, cuit: client.cuit, name: client.name },
+      target: { cuit: job.targetCuit },
       saveArtifact: async (input) => {
         const artifact = await saveInner(input);
         saved.push(artifact);

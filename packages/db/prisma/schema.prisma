@@ -117,14 +117,45 @@ model Client {
   ivaCondition IvaCondition?
   /// Inactive clients are kept (no delete) but are not offered when choosing clients for a gestión.
   active     Boolean         @default(true)
+  /// The accountant's check "tiene relaciones además de la suya": when true, the
+  /// persons this clave represents are read from ARCA's Administrador de Relaciones.
+  hasRelations Boolean       @default(false)
+  /// Last successful read of the relations from ARCA. Null = never synced.
+  relationsSyncedAt DateTime?
+  /// ArcaErrorCode of the last failed relations read. Null after a success.
+  relationsSyncError String?
   createdAt  DateTime        @default(now())
   updatedAt  DateTime        @updatedAt
   credential ArcaCredential?
   jobs       OperationJob[]
+  representees ClientRepresentee[]
 
   @@unique([userId, cuit])
   @@index([userId])
   @@map("client")
+}
+
+/// A person listed under "Representados por el Usuario" in ARCA's Administrador de
+/// Relaciones for the client's clave. It is read-only data synced from ARCA (it
+/// includes the client's own CUIT when ARCA lists it) and tells each gestión which
+/// persons it can act on: a gestión offers only persons holding the service it needs.
+model ClientRepresentee {
+  id        String   @id @default(uuid(7))
+  clientId  String
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  /// 11-digit CUIT of the represented person, without dashes.
+  cuit      String
+  /// ARCA's relation detail shows only CUITs, so the name may be filled in later.
+  name      String?
+  /// ARCA service names delegated to the client for this person, exactly as ARCA
+  /// writes them (e.g. "Mis Comprobantes").
+  services  String[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([clientId, cuit])
+  @@index([clientId])
+  @@map("clientsRepresentees")
 }
 
 /// The client's own ARCA clave fiscal. The password is stored only as an
@@ -208,6 +239,8 @@ model OperationJob {
   run        OperationRun       @relation(fields: [runId], references: [id], onDelete: Cascade)
   clientId   String
   client     Client             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  /// CUIT the job acts on: the client's own CUIT or a represented person's.
+  targetCuit String
   status     OperationJobStatus @default(QUEUED)
   /// Phase of a RUNNING job, shown to the accountant. Null before the worker starts.
   step       OperationJobStep?
@@ -221,7 +254,7 @@ model OperationJob {
   updatedAt  DateTime           @updatedAt
   artifacts  Artifact[]
 
-  @@unique([runId, clientId])
+  @@unique([runId, clientId, targetCuit])
   @@index([clientId])
   @@map("operation_job")
 }
