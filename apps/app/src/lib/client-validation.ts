@@ -14,7 +14,12 @@ export interface ClientInput {
   cuit: string;
   ivaCondition: string;
   clave: string;
+  /** "Tiene relaciones además de la suya"; absent counts as off. */
+  hasRelations?: boolean;
 }
+
+export const RELATIONS_NEED_KEY_MESSAGE =
+  "Cargá la clave fiscal: la necesitamos para leer las relaciones en ARCA.";
 
 export type ClientValidationMode = { mode: "create" } | { mode: "edit"; changeKey: boolean };
 
@@ -26,6 +31,8 @@ export interface ClientValues {
   ivaCondition: IvaConditionValue | null;
   /** The clave to encrypt, or null when the stored one is kept (edit without key change). */
   clave: string | null;
+  /** The accountant's check: the persons this clave represents are read from ARCA. */
+  hasRelations: boolean;
 }
 
 export type ClientValidation =
@@ -78,7 +85,9 @@ export function validateClientInput(
   if (!keepsKey && input.clave.trim().length === 0) {
     errors.clave =
       options.mode === "create"
-        ? "Ingresá la clave fiscal"
+        ? input.hasRelations
+          ? RELATIONS_NEED_KEY_MESSAGE
+          : "Ingresá la clave fiscal"
         : "Ingresá la clave nueva o mantené la guardada";
   }
 
@@ -92,13 +101,19 @@ export function validateClientInput(
       cuit: normalizeCuit(input.cuit),
       ivaCondition,
       clave: keepsKey ? null : input.clave,
+      hasRelations: input.hasRelations === true,
     },
   };
 }
 
 /** Result of creating/updating/toggling a client; never carries raw database errors. */
 export type ClientWriteResult =
-  | { ok: true; id: string }
+  | {
+      ok: true;
+      id: string;
+      /** Set by the save: this client's relations are being read from ARCA now. */
+      readRelations?: boolean;
+    }
   | { ok: false; errors: ClientErrors; formError?: string; notFound?: true };
 
 export const CLIENT_NOT_FOUND = "No encontramos ese cliente";

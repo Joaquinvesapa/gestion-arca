@@ -370,6 +370,85 @@ describe.skipIf(!enabled)("clients data access (database)", () => {
     });
   });
 
+  it("create stores the relations check and flags a read; the default is off", async () => {
+    const plain = await createFor(userA, "20000000508", "Sin relaciones");
+    expect(await clients.getClient(userA, plain)).toMatchObject({
+      hasRelations: false,
+      relationsSyncedAt: null,
+      relationsSyncError: null,
+    });
+
+    const on = await clients.createClientForUser(
+      userA,
+      { ...valuesFor("20000000516", "Con relaciones"), hasRelations: true },
+      key,
+    );
+    expect(on).toEqual({ ok: true, id: expect.any(String), readRelations: true });
+    if (!on.ok) throw new Error("setup failed");
+    expect((await clients.getClient(userA, on.id))?.hasRelations).toBe(true);
+  });
+
+  it("update reads relations when the check is newly on or they were never read, not otherwise", async () => {
+    const id = await createFor(userA, "20000000524", "Marcable");
+    const values = { ...valuesFor("20000000524", "Marcable"), clave: null };
+
+    // Off -> off: nothing to read.
+    expect(await clients.updateClientForUser(userA, id, values, null)).toEqual({ ok: true, id });
+    // Newly on.
+    expect(
+      await clients.updateClientForUser(userA, id, { ...values, hasRelations: true }, null),
+    ).toEqual({ ok: true, id, readRelations: true });
+    expect((await clients.getClient(userA, id))?.hasRelations).toBe(true);
+    // Still on and never read: saved while relations were never read.
+    expect(
+      await clients.updateClientForUser(userA, id, { ...values, hasRelations: true }, null),
+    ).toEqual({ ok: true, id, readRelations: true });
+
+    // Read once: saving again does not read them again.
+    await db.prisma.client.update({ where: { id }, data: { relationsSyncedAt: new Date() } });
+    expect(
+      await clients.updateClientForUser(userA, id, { ...values, hasRelations: true }, null),
+    ).toEqual({ ok: true, id });
+
+    // Off keeps what was read; turning it on again does read them.
+    expect(
+      await clients.updateClientForUser(userA, id, { ...values, hasRelations: false }, null),
+    ).toEqual({ ok: true, id });
+    expect(await clients.getClient(userA, id)).toMatchObject({ hasRelations: false });
+    expect(
+      await clients.updateClientForUser(userA, id, { ...values, hasRelations: true }, null),
+    ).toEqual({ ok: true, id, readRelations: true });
+  });
+
+  it("an update that does not mention the check leaves it as it was", async () => {
+    const id = await createFor(userA, "20000000532", "Sin tocar");
+    await clients.updateClientForUser(
+      userA,
+      id,
+      { ...valuesFor("20000000532", "Sin tocar"), clave: null, hasRelations: true },
+      null,
+    );
+    await clients.updateClientForUser(
+      userA,
+      id,
+      { name: "Sin tocar 2", cuit: "20000000532", ivaCondition: null, clave: null },
+      null,
+    );
+    expect((await clients.getClient(userA, id))?.hasRelations).toBe(true);
+  });
+
+  it("another user's client never gets its relations check changed", async () => {
+    const bId = await createFor(userB, "20000000540", "De B");
+    const result = await clients.updateClientForUser(
+      userA,
+      bId,
+      { ...valuesFor("20000000540", "De B"), clave: null, hasRelations: true },
+      null,
+    );
+    expect(result).toMatchObject({ ok: false, notFound: true });
+    expect((await clients.getClient(userB, bId))?.hasRelations).toBe(false);
+  });
+
   it("never returns the ciphertext or the clave", async () => {
     const list = await clients.listClients(userA);
     const detail = await clients.getClient(userA, list.clients[0]!.id);
