@@ -33,7 +33,7 @@ Source (coolors): `#e5d9f2` `#f5efff` `#cdc1ff` `#a594f9` `#7371fc`.
 
 Light values live in `:root` and dark values in `.dark`. Every token is mapped in `@theme inline`, so it exists as a Tailwind utility (`bg-status-success`, `text-sidebar-muted-foreground`).
 
-Tokens added on top of shadcn: `--destructive-foreground`, `--sidebar-muted-foreground`, `--sidebar-hover` and the eight `--status-*` tokens.
+Tokens added on top of shadcn: `--destructive-foreground`, `--sidebar-muted-foreground`, `--sidebar-hover`, `--primary-hover`, `--border-strong`, `--scrim` and the eight `--status-*` tokens.
 
 #### Surfaces and text
 
@@ -55,14 +55,17 @@ Tokens added on top of shadcn: `--destructive-foreground`, `--sidebar-muted-fore
 
 #### Action
 
-| Token                      | Light     | Dark      | Usage                                     |
-| -------------------------- | --------- | --------- | ----------------------------------------- |
-| `--primary`                | `#5652d9` | `#a594f9` | Primary button, links, emphasis           |
-| `--primary-foreground`     | `#fdfbff` | `#16142b` | Text on `--primary`                       |
-| `--destructive`            | `#b3261e` | `#ff9b8f` | Destructive action and field error        |
-| `--destructive-foreground` | `#fdfbff` | `#16142b` | Text on `--destructive` (new token)       |
-| `--input`                  | `#8f84bb` | `#6e66a3` | Field border (3:1 against the background) |
-| `--ring`                   | `#5652d9` | `#cdc1ff` | Focus ring                                |
+| Token                      | Light       | Dark        | Usage                                                                |
+| -------------------------- | ----------- | ----------- | -------------------------------------------------------------------- |
+| `--primary`                | `#5652d9`   | `#a594f9`   | Primary button, links, emphasis                                      |
+| `--primary-foreground`     | `#fdfbff`   | `#16142b`   | Text on `--primary`                                                  |
+| `--destructive`            | `#b3261e`   | `#ff9b8f`   | Destructive action and field error                                   |
+| `--destructive-foreground` | `#fdfbff`   | `#16142b`   | Text on `--destructive` (new token)                                  |
+| `--input`                  | `#8f84bb`   | `#6e66a3`   | Field border (3:1 against the background)                            |
+| `--primary-hover`          | `#4743c4`   | `#b8aafb`   | Primary button hover (new token)                                     |
+| `--border-strong`          | `#c3b6e3`   | `#4a4478`   | Stronger border for options, chips and secondary buttons (new token) |
+| `--scrim`                  | `#241f4a66` | `#100e22b3` | Dialog backdrop (new token)                                          |
+| `--ring`                   | `#5652d9`   | `#cdc1ff`   | Focus ring                                                           |
 
 #### Status
 

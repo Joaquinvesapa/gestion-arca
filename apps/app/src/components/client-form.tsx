@@ -8,6 +8,7 @@ import {
   Clock,
   Eye,
   EyeOff,
+  Info,
   Key,
   Lock,
   ShieldCheck,
@@ -29,7 +30,13 @@ import { clientReturnHref, type ClientOrigin } from "@/lib/client-origin";
 import { IVA_CONDITIONS, validateClientInput, type ClientField } from "@/lib/client-validation";
 import type { CredentialStatus } from "@/lib/credential-status";
 
-type Values = { name: string; cuit: string; ivaCondition: string; active: boolean };
+type Values = {
+  name: string;
+  cuit: string;
+  ivaCondition: string;
+  active: boolean;
+  hasRelations: boolean;
+};
 
 export type ClientFormClient = {
   id: string;
@@ -41,6 +48,12 @@ export type ClientFormClient = {
   active: boolean;
   /** dd/mm/aaaa. */
   loadedOn: string;
+  /** The saved "Tiene relaciones" check. */
+  hasRelations: boolean;
+  /** dd/mm/aaaa of the last good read of the relations; null = never read. */
+  relationsSyncedAt: string | null;
+  /** Persons other than the client itself already read from ARCA. */
+  relationsCount: number;
   /** State of the stored clave; null when the client has none (it must be entered). */
   stored: { status: CredentialStatus; title: string } | null;
 };
@@ -111,6 +124,7 @@ export function ClientForm(props: ClientFormProps) {
     // "" is the "No aplica" choice (saved as null).
     ivaCondition: client?.ivaCondition ?? "",
     active: client?.active ?? true,
+    hasRelations: client?.hasRelations ?? false,
   };
   const [saved, setSaved] = React.useState<Values>(initial);
   const [values, setValues] = React.useState<Values>(initial);
@@ -136,6 +150,9 @@ export function ClientForm(props: ClientFormProps) {
   const changeKeyRef = React.useRef<HTMLButtonElement>(null);
 
   const hasStored = client?.stored != null;
+  // Saving reads the relations when the check is on and they were never read (S3).
+  const willRead =
+    values.hasRelations && (!editing || !client?.hasRelations || !client.relationsSyncedAt);
   const keepsStored = editing && hasStored && !changeKey;
 
   const dirty =
@@ -143,13 +160,20 @@ export function ClientForm(props: ClientFormProps) {
     values.cuit !== saved.cuit ||
     values.ivaCondition !== saved.ivaCondition ||
     values.active !== saved.active ||
+    values.hasRelations !== saved.hasRelations ||
     clave !== "" ||
     (hasStored && changeKey);
   useUnsavedChanges(dirty, editing ? "este cliente" : "el cliente nuevo");
 
   function currentErrors(next: Values, nextClave: string, nextChangeKey: boolean): ClientErrors {
     const result = validateClientInput(
-      { name: next.name, cuit: next.cuit, ivaCondition: next.ivaCondition, clave: nextClave },
+      {
+        name: next.name,
+        cuit: next.cuit,
+        ivaCondition: next.ivaCondition,
+        clave: nextClave,
+        hasRelations: next.hasRelations,
+      },
       editing && hasStored ? { mode: "edit", changeKey: nextChangeKey } : { mode: "create" },
     );
     return result.ok ? {} : result.errors;
@@ -168,6 +192,19 @@ export function ClientForm(props: ClientFormProps) {
       }
       return copy;
     });
+  }
+
+  function toggleRelations(checked: boolean) {
+    const next = { ...values, hasRelations: checked };
+    setValues(next);
+    // A shown clave error follows the check: its message depends on it.
+    if (errors.clave) {
+      const found = currentErrors(next, clave, changeKey);
+      setErrors((current) => {
+        const { clave: _removed, ...rest } = current;
+        return found.clave ? { ...rest, clave: found.clave } : rest;
+      });
+    }
   }
 
   function updateClave(value: string) {
@@ -212,6 +249,7 @@ export function ClientForm(props: ClientFormProps) {
         cuit: values.cuit,
         ivaCondition: values.ivaCondition,
         clave: keepsStored ? "" : clave,
+        hasRelations: values.hasRelations,
       };
       const result =
         props.mode === "edit"
@@ -232,6 +270,17 @@ export function ClientForm(props: ClientFormProps) {
       setSaved(values);
       setClave("");
       setChangeKey(false);
+      if (result.readRelations) {
+        toast.success("Cliente guardado. Leyendo relaciones en ARCA…");
+        router.push(`/clientes/${result.id}`);
+        return;
+      }
+      if (willRead) {
+        // Saved, but the read could not start: the client page offers the button.
+        toast.warning("Cliente guardado. No pudimos iniciar la lectura de relaciones.");
+        router.push(`/clientes/${result.id}`);
+        return;
+      }
       toast.success(props.mode === "edit" ? "Cambios guardados" : "Cliente guardado");
       router.push(returnHref);
     });
@@ -431,6 +480,88 @@ export function ClientForm(props: ClientFormProps) {
               </div>
             </section>
 
+            <section aria-labelledby="h-relaciones" className="border-t border-border pt-5">
+              <h2 id="h-relaciones" className="mb-4 text-xl font-semibold">
+                Relaciones
+              </h2>
+              <div className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  id="client-relations"
+                  checked={values.hasRelations}
+                  onChange={(event) => toggleRelations(event.target.checked)}
+                  aria-describedby="client-relations-help"
+                  className="mt-0.5 size-[22px] flex-none cursor-pointer accent-primary"
+                />
+                <div className="flex flex-col gap-0.5">
+                  <label htmlFor="client-relations" className="cursor-pointer font-semibold">
+                    Tiene relaciones además de la suya
+                  </label>
+                  <p id="client-relations-help" className="text-[13px] text-muted-foreground">
+                    Marcalo si este cliente también representa a otras personas en ARCA, por ejemplo
+                    un fideicomiso o una sucesión. Las leemos del «Administrador de Relaciones de
+                    Clave Fiscal» para que puedas elegirlas al lanzar una gestión. No cambiamos nada
+                    en ARCA.
+                  </p>
+                </div>
+              </div>
+              {values.hasRelations ? (
+                <div className="mt-4 rounded-[10px] border border-border-strong bg-accent px-4 py-3.5">
+                  {editing && client?.relationsSyncedAt ? (
+                    <>
+                      <h3 className="mb-2 text-sm font-semibold">Personas ya leídas</h3>
+                      <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm">
+                        <li>
+                          Hoy hay{" "}
+                          {client.relationsCount === 1
+                            ? "1 persona guardada"
+                            : `${client.relationsCount} personas guardadas`}
+                          , leídas de ARCA el {client.relationsSyncedAt}.
+                        </li>
+                        <li>
+                          Para actualizarlas, usá «Actualizar relaciones» en la ficha del cliente.
+                          Guardar este formulario no entra a ARCA.
+                        </li>
+                      </ol>
+                    </>
+                  ) : (
+                    <>
+                      <h3 className="mb-2 text-sm font-semibold">Qué pasa cuando guardás</h3>
+                      <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm">
+                        <li>Guardamos el cliente y su clave.</li>
+                        <li>
+                          Entramos a ARCA con esa clave y leemos a quién representa. Puede tardar
+                          hasta 2 minutos.
+                        </li>
+                        <li>
+                          Guardamos cada persona (CUIT, nombre y servicios) y la ofrecemos en las
+                          gestiones que la necesiten.
+                        </li>
+                      </ol>
+                    </>
+                  )}
+                  <p className="mt-2.5 flex items-start gap-1.5 text-[13px]">
+                    <ShieldCheck
+                      className="mt-0.5 size-4 flex-none text-primary"
+                      aria-hidden="true"
+                    />
+                    <span>Solo leemos. No modificamos, aceptamos ni revocamos nada en ARCA.</span>
+                  </p>
+                </div>
+              ) : null}
+              {editing && !values.hasRelations && client && client.relationsCount > 0 ? (
+                <p className="mt-3 flex items-start gap-1.5 rounded-md bg-accent px-2.5 py-2 text-[13px]">
+                  <Info className="mt-0.5 size-4 flex-none text-primary" aria-hidden="true" />
+                  <span>
+                    {client.relationsCount === 1
+                      ? "La persona ya guardada se conserva, pero deja"
+                      : `Las ${client.relationsCount} personas ya guardadas se conservan, pero dejan`}{" "}
+                    de ofrecerse en las gestiones hasta que vuelvas a marcar esta opción.
+                  </span>
+                </p>
+              ) : null}
+            </section>
+
             {editing ? (
               <section aria-labelledby="h-estado" className="border-t border-border pt-5">
                 <h2 id="h-estado" className="mb-4 text-xl font-semibold">
@@ -464,6 +595,23 @@ export function ClientForm(props: ClientFormProps) {
           </div>
 
           <aside aria-label="Información" className="flex flex-col gap-3.5 lg:sticky lg:top-0">
+            <div className="rounded-[10px] border border-border bg-card px-[18px] pt-[18px] pb-4">
+              <h2 className="flex items-start gap-2.5 text-lg leading-tight font-semibold">
+                <Info className="mt-0.5 size-5 flex-none text-primary" aria-hidden="true" />
+                Qué son las relaciones
+              </h2>
+              <ul className="mt-3 flex list-disc flex-col gap-2 pl-5 text-sm text-muted-foreground">
+                <li>
+                  Son las personas que el cliente representa con su clave fiscal: una sociedad, un
+                  fideicomiso, una sucesión.
+                </li>
+                <li>
+                  Cada una tiene sus propios servicios en ARCA. Una gestión solo ofrece las que
+                  tienen el servicio que necesita.
+                </li>
+                <li>Si no las marcás, las gestiones usan solo la persona del cliente.</li>
+              </ul>
+            </div>
             <div className="rounded-[10px] border border-border bg-card px-[18px] pt-[18px] pb-4">
               <h2 className="flex items-start gap-2.5 text-lg leading-tight font-semibold">
                 <ShieldCheck className="mt-0.5 size-5 flex-none text-primary" aria-hidden="true" />
@@ -520,7 +668,11 @@ export function ClientForm(props: ClientFormProps) {
             Volver
           </GuardedLink>
           <Button type="submit" size="lg" disabled={(editing && !dirty) || saving}>
-            {editing ? "Guardar cambios" : "Guardar cliente"}
+            {willRead
+              ? "Guardar y leer relaciones"
+              : editing
+                ? "Guardar cambios"
+                : "Guardar cliente"}
           </Button>
         </div>
       </form>

@@ -59,6 +59,12 @@ export interface ClientDetail {
   cuit: string;
   ivaCondition: IvaCondition | null;
   active: boolean;
+  /** "Tiene relaciones además de la suya". */
+  hasRelations: boolean;
+  /** Last good read of the relations from ARCA; null = never read. */
+  relationsSyncedAt: Date | null;
+  /** ArcaErrorCode of the last failed read; null after a success. */
+  relationsSyncError: string | null;
   createdAt: Date;
   updatedAt: Date;
   /** Null only for rows without a stored clave (should not happen for clients created in-app). */
@@ -138,6 +144,9 @@ export async function getClient(userId: string, id: string): Promise<ClientDetai
       cuit: true,
       ivaCondition: true,
       active: true,
+      hasRelations: true,
+      relationsSyncedAt: true,
+      relationsSyncError: true,
       createdAt: true,
       updatedAt: true,
       credential: {
@@ -154,6 +163,9 @@ export async function getClient(userId: string, id: string): Promise<ClientDetai
       : null,
   };
 }
+
+/** Values written to a client; `hasRelations` left out keeps the stored check (create: off). */
+export type ClientWriteValues = Omit<ClientValues, "hasRelations"> & { hasRelations?: boolean };
 
 const GENERIC_ERROR = "No pudimos guardar el cliente. Probá de nuevo.";
 
@@ -189,7 +201,7 @@ async function mapWriteError(
  */
 export async function createClientForUser(
   userId: string,
-  values: ClientValues & { clave: string },
+  values: ClientWriteValues & { clave: string },
   key: Buffer,
 ): Promise<ClientWriteResult> {
   const duplicate = await duplicateResult(userId, values.cuit);
@@ -203,6 +215,7 @@ export async function createClientForUser(
           cuit: values.cuit,
           name: values.name,
           ivaCondition: values.ivaCondition,
+          hasRelations: values.hasRelations === true,
         },
         select: { id: true },
       });
@@ -216,7 +229,8 @@ export async function createClientForUser(
       });
       return client.id;
     });
-    return { ok: true, id };
+    // A new client with the check on has never been read.
+    return values.hasRelations === true ? { ok: true, id, readRelations: true } : { ok: true, id };
   } catch (error) {
     return mapWriteError(error, userId, values.cuit);
   }
@@ -226,19 +240,21 @@ export async function createClientForUser(
  * Updates name/CUIT/IVA condition. With `key` and a non-null `values.clave` the clave is
  * re-encrypted (aad = client id) and the login state is reset; otherwise the stored ciphertext is
  * left untouched. `loginCuit` follows the CUIT. `values.active`, when given, is written in the
- * same transaction. A client of another user returns `notFound`.
+ * same transaction. `values.hasRelations`, when given, is the relations check. The result carries
+ * `readRelations: true` when the check is on and the relations are about to need a read: it was
+ * just turned on, or they were never read. A client of another user returns `notFound`.
  */
 export async function updateClientForUser(
   userId: string,
   id: string,
-  values: ClientValues & { active?: boolean },
+  values: ClientWriteValues & { active?: boolean },
   key: Buffer | null,
 ): Promise<ClientWriteResult> {
   try {
     return await prisma.$transaction(async (tx): Promise<ClientWriteResult> => {
       const current = await tx.client.findFirst({
         where: { id, userId },
-        select: { id: true, cuit: true },
+        select: { id: true, cuit: true, hasRelations: true, relationsSyncedAt: true },
       });
       if (!current) return notFound();
 
@@ -257,6 +273,7 @@ export async function updateClientForUser(
           name: values.name,
           ivaCondition: values.ivaCondition,
           ...(values.active === undefined ? {} : { active: values.active }),
+          ...(values.hasRelations === undefined ? {} : { hasRelations: values.hasRelations }),
         },
         select: { id: true },
       });
@@ -291,7 +308,10 @@ export async function updateClientForUser(
           },
         });
       }
-      return { ok: true, id };
+      const hasRelations = values.hasRelations ?? current.hasRelations;
+      const needsRead =
+        hasRelations && (!current.hasRelations || current.relationsSyncedAt === null);
+      return needsRead ? { ok: true, id, readRelations: true } : { ok: true, id };
     });
   } catch (error) {
     return mapWriteError(error, userId, values.cuit);

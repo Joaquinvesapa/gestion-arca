@@ -7,6 +7,7 @@ import {
 import { prisma, type Prisma } from "@gestion-arca/db";
 
 import type { ActiveCheck } from "./credential-check.ts";
+import { ENQUEUE_FAILED_CODE, STALE_CODE } from "./gestion-states.ts";
 
 /** Puts a job on the worker queue; injected so tests never touch pg-boss. */
 export type EnqueueOperationJob = (job: { jobId: string; clientId: string }) => Promise<void>;
@@ -84,7 +85,7 @@ export async function requestCredentialCheck(
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"credential-check:" + clientId}))`;
       const client = await tx.client.findFirst({
         where: { id: clientId, userId },
-        select: { id: true, credential: { select: { id: true } } },
+        select: { id: true, cuit: true, credential: { select: { id: true } } },
       });
       if (!client) return { ok: false, error: NOT_FOUND, notFound: true };
       if (!client.credential) return { ok: false, error: NO_CREDENTIAL };
@@ -94,14 +95,14 @@ export async function requestCredentialCheck(
       // Close abandoned rows so they do not linger as "running" forever.
       await tx.operationJob.updateMany({
         where: activeWhere(userId, clientId),
-        data: { status: "FAILED", error: STALE_CHECK, finishedAt: now },
+        data: { status: "FAILED", error: STALE_CHECK, errorCode: STALE_CODE, finishedAt: now },
       });
       const run = await tx.operationRun.create({
         data: {
           userId,
           operationType: VERIFY_CREDENTIAL_OPERATION,
           params: {},
-          jobs: { create: { clientId } },
+          jobs: { create: { clientId, targetCuit: client.cuit } },
         },
         select: { id: true, jobs: { select: { id: true } } },
       });
@@ -121,7 +122,12 @@ export async function requestCredentialCheck(
     await prisma.$transaction([
       prisma.operationJob.update({
         where: { id: created.jobId },
-        data: { status: "FAILED", error: ENQUEUE_FAILED, finishedAt: now },
+        data: {
+          status: "FAILED",
+          error: ENQUEUE_FAILED,
+          errorCode: ENQUEUE_FAILED_CODE,
+          finishedAt: now,
+        },
       }),
       prisma.operationRun.update({
         where: { id: created.runId },

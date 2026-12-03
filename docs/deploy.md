@@ -137,8 +137,9 @@ Copy `./backups` **off the server** (for example, with `rsync` to another
 machine or to S3-compatible storage). A backup that lives on the same VPS does
 not help if the VPS is lost.
 
-Files downloaded by bulk operations live in the `worker_storage` volume.
-If they need to be kept, back them up separately.
+Files downloaded by bulk operations live in the `worker_storage` volume. The worker
+writes them; the app mounts the same volume read-only (`STORAGE_DIR=/data/storage`) to
+serve downloads. If they need to be kept, back them up separately.
 
 ## 8. Operations
 

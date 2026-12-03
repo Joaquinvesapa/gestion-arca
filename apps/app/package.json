@@ -17,6 +17,7 @@
     "@gestion-arca/db": "workspace:*",
     "@gestion-arca/ui": "workspace:*",
     "better-auth": "^1.7.29",
+    "fflate": "^0.8.3",
     "next": "^16.4.6",
     "pg-boss": "^12.40.0",
     "react": "^19.3.1",

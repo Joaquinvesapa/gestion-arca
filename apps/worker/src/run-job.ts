@@ -18,6 +18,8 @@ import { prisma, type OperationJobStep, type Prisma } from "@gestion-arca/db";
 import type { Browser, BrowserContext } from "playwright";
 
 import { ensureArcaSession, newClientContext, recordJobFailure } from "./arca-session.ts";
+import { jobErrorCode } from "./job-error.ts";
+import { planRelationsFailure, planRelationsSync, SYNC_RELATIONS_OPERATION } from "./relations.ts";
 import { computeRunStatus, isRunFinished } from "./run-status.ts";
 import { createArtifactSaver } from "./storage.ts";
 
@@ -75,6 +77,7 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
       attempts: { increment: 1 },
       startedAt: new Date(),
       error: null,
+      errorCode: null,
     },
     select: { attempts: true },
   });
@@ -129,7 +132,13 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
     const saveInner = createArtifactSaver(deps.storageDir, run.id, job.id);
     const operationContext: OperationContext = {
       page,
-      client: { id: client.id, cuit: client.cuit, name: client.name },
+      client: {
+        id: client.id,
+        cuit: client.cuit,
+        loginCuit: client.credential.loginCuit,
+        name: client.name,
+      },
+      target: { cuit: job.targetCuit },
       saveArtifact: async (input) => {
         const artifact = await saveInner(input);
         saved.push(artifact);
@@ -140,7 +149,19 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
     };
     const result = await operation.run(operationContext, parsed.data);
 
+    // Same transaction as the job's success, so a read is never half-stored.
+    const relations =
+      run.operationType === SYNC_RELATIONS_OPERATION
+        ? planRelationsSync(client.id, result, new Date())
+        : undefined;
     await prisma.$transaction([
+      ...(relations
+        ? [
+            ...relations.upserts.map((args) => prisma.clientRepresentee.upsert(args)),
+            prisma.clientRepresentee.deleteMany({ where: relations.deleteWhere }),
+            prisma.client.update({ where: { id: client.id }, data: relations.clientUpdate }),
+          ]
+        : []),
       prisma.artifact.createMany({ data: saved.map((a) => ({ ...a, jobId: job.id })) }),
       prisma.operationJob.update({
         where: { id: job.id },
@@ -148,6 +169,7 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
           status: "SUCCEEDED",
           result: (result ?? null) as Prisma.InputJsonValue,
           error: null,
+          errorCode: null,
           finishedAt: new Date(),
         },
       }),
@@ -180,6 +202,8 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
     deps.log(
       `job ${job.id} ${interrupted ? "interrupted" : `failed: ${arcaError?.code ?? "INTERNAL"}`}${willRetry ? " (will retry)" : ""}`,
     );
+    // A requeued job is not failed: it keeps its message but no code.
+    const errorCode = jobErrorCode(arcaError, interrupted);
     await prisma.operationJob.update({
       where: { id: job.id },
       data: willRetry
@@ -187,9 +211,21 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
             status: "QUEUED",
             step: null,
             error: interrupted ? JOB_INTERRUPTED_MESSAGE : userMessage(arcaError ?? error),
+            errorCode: null,
           }
-        : { status: "FAILED", error: userMessage(arcaError ?? error), finishedAt: new Date() },
+        : {
+            status: "FAILED",
+            error: interrupted ? JOB_INTERRUPTED_MESSAGE : userMessage(arcaError ?? error),
+            errorCode,
+            finishedAt: new Date(),
+          },
     });
+    if (!willRetry && run.operationType === SYNC_RELATIONS_OPERATION) {
+      await prisma.client.update({
+        where: { id: client.id },
+        data: planRelationsFailure(arcaError?.code),
+      });
+    }
     if (arcaError && client.credential && !interrupted) {
       await recordJobFailure(client.credential.id, arcaError, {
         phase: loggedIn ? "operation" : "login",
@@ -197,8 +233,7 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
       });
     }
     // pg-boss stores what the handler throws: only the code, never the error.
-    if (willRetry)
-      retryableError = new Error(interrupted ? "INTERRUPTED" : (arcaError?.code ?? "INTERNAL"));
+    if (willRetry) retryableError = new Error(errorCode);
   } finally {
     await context?.close().catch(() => undefined);
     await refreshRunStatus(run.id);

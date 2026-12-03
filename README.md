@@ -29,7 +29,7 @@ odd/         development task tracking
 ```
 
 **How a bulk operation flows:** the accountant picks an ARCA operation and N
-clients → the app creates an `OperationRun` and one `OperationJob` per client →
+clients → the app creates an `OperationRun` and one `OperationJob` per client and person (target CUIT) →
 it enqueues each job in **pg-boss**, which uses the same Postgres, no Redis →
 the **worker** takes the job, decrypts the clave fiscal in memory only, opens a
 Chromium context, logs in to ARCA and runs the operation → stores the result and
@@ -95,6 +95,13 @@ From the app, the client's page has **Probar clave** (test the clave). It enqueu
 `verify-credential` job on the `arca-operation-job` queue, so the worker must be running
 (`pnpm dev` starts it). The page refreshes every 3 seconds while the check is queued or running
 and shows the outcome; the first gestión run for a client confirms the clave the same way.
+
+### Downloaded files
+
+The worker saves the files of each gestión under `STORAGE_DIR` (default `apps/worker/storage`).
+The app serves downloads from the same folder: with `STORAGE_DIR` unset it reads
+`../worker/storage` relative to `apps/app`, so `pnpm dev` works without extra setup. In
+production both share the `worker_storage` volume (see [`docs/deploy.md`](docs/deploy.md)).
 
 ## Scripts
 

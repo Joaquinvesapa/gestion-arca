@@ -32,6 +32,9 @@
   --destructive-foreground: #fdfbff;
   --border: #e2d9f2;
   --input: #8f84bb;
+  --primary-hover: #4743c4;
+  --border-strong: #c3b6e3;
+  --scrim: #241f4a66;
   --ring: #5652d9;
   --chart-1: #5652d9;
   --chart-2: #a594f9;
@@ -77,6 +80,9 @@
   --destructive-foreground: #16142b;
   --border: #322d57;
   --input: #6e66a3;
+  --primary-hover: #b8aafb;
+  --border-strong: #4a4478;
+  --scrim: #100e22b3;
   --ring: #cdc1ff;
   --chart-1: #a594f9;
   --chart-2: #cdc1ff;
@@ -124,6 +130,9 @@
   --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-primary-hover: var(--primary-hover);
+  --color-border-strong: var(--border-strong);
+  --color-scrim: var(--scrim);
   --color-ring: var(--ring);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);

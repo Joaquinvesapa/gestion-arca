@@ -1,0 +1,901 @@
+"use client";
+
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogIcon,
+  AlertDialogTitle,
+} from "@gestion-arca/ui/components/alert-dialog";
+import { Badge } from "@gestion-arca/ui/components/badge";
+import { Button, buttonVariants } from "@gestion-arca/ui/components/button";
+import {
+  CircleAlert,
+  CircleX,
+  Clock,
+  Info,
+  Lock,
+  Search,
+  ShieldCheck,
+} from "@gestion-arca/ui/components/icons";
+import { Input } from "@gestion-arca/ui/components/input";
+import { Play } from "@gestion-arca/ui/components/sidebar";
+import { cn } from "@gestion-arca/ui/lib/utils";
+import Link from "next/link";
+import * as React from "react";
+import { toast } from "sonner";
+
+import { checkGestionPeriodAction, launchGestionAction } from "@/app/(app)/gestiones/actions";
+import { ChevronRightIcon, CircleCheckIcon } from "@/components/gestion-icons";
+import { formatDate } from "@/lib/client-labels";
+import { CREDENTIAL_STATUS_LABELS } from "@/lib/credential-status";
+import { formatCuit } from "@/lib/cuit";
+import {
+  BLOCK_MESSAGES,
+  blockReason,
+  estimateSeconds,
+  formatEstimate,
+  kindsFor,
+  MIS_COMPROBANTES_SERVICE,
+  selectAllRunnable,
+  setClientSelected,
+  setPersonSelected,
+  summarizeSelection,
+  type FormClient,
+  type FormPerson,
+  type KindChoice,
+  type Selection,
+} from "@/lib/gestion-form";
+import { inclusiveDays, periodPresets, yesterdayOf } from "@/lib/gestion-presets";
+import { isoToDisplay, kindsLabel } from "@/lib/gestion-states";
+
+export interface GestionOperation {
+  id: string;
+  label: string;
+}
+
+type ListFilter = "all" | "relations" | "off";
+
+const KIND_OPTIONS: { value: KindChoice; title: string; hint: string }[] = [
+  { value: "emitidos", title: "Emitidos", hint: "Los que emitió el cliente" },
+  { value: "recibidos", title: "Recibidos", hint: "Los que le emitieron a él" },
+  { value: "ambos", title: "Ambos", hint: "Un archivo de cada tipo, en la misma entrada a ARCA" },
+];
+
+const PILL =
+  "inline-flex items-center rounded-full border border-border-strong bg-secondary px-2 py-px text-xs font-semibold whitespace-nowrap text-muted-foreground";
+const INLINE_LINK = "font-medium text-primary underline-offset-2 hover:underline";
+const PRESSED = "aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:font-semibold";
+
+function hasRelations(c: FormClient): boolean {
+  return c.hasRelations || c.persons.length > 1;
+}
+
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+function digits(value: string): string {
+  return value.replace(/\D/g, "");
+}
+
+const checkboxClass = "size-[18px] flex-none accent-primary";
+
+/** "Nueva gestión" (design/mis-comprobantes/02-tabla-de-clientes.html). */
+export function GestionLauncher({
+  clients,
+  operations,
+  today,
+}: {
+  clients: FormClient[];
+  operations: GestionOperation[];
+  today: string;
+}) {
+  const presets = React.useMemo(() => periodPresets(today), [today]);
+  const initial = presets[0]!;
+  const [operationId, setOperationId] = React.useState(operations[0]?.id ?? "");
+  const [kind, setKind] = React.useState<KindChoice>("ambos");
+  const [from, setFrom] = React.useState(initial.from);
+  const [to, setTo] = React.useState(initial.to);
+  // What the server answered for one pair of dates (the presets are valid by construction).
+  const [verified, setVerified] = React.useState<{ period: string; issues: string[] }>({
+    period: `${initial.from}|${initial.to}`,
+    issues: [],
+  });
+  const [selection, setSelection] = React.useState<Selection>({});
+  const [query, setQuery] = React.useState("");
+  const [filter, setFilter] = React.useState<ListFilter>("all");
+  const [expanded, setExpanded] = React.useState<Record<string, boolean>>({});
+  const [confirmOpen, setConfirmOpen] = React.useState(false);
+  const [pending, startTransition] = React.useTransition();
+  const [launched, setLaunched] = React.useState<{
+    runId: string;
+    estimate: string;
+    jobs: number;
+    preview: { id: string; name: string; cuit: string; via: string | null }[];
+  } | null>(null);
+
+  const periodId = `${from}|${to}`;
+  React.useEffect(() => {
+    if (!from || !to) return;
+    let cancelled = false;
+    void checkGestionPeriodAction({ dateFrom: from, dateTo: to }).then((result) => {
+      if (!cancelled) {
+        setVerified({ period: periodId, issues: result.ok ? result.issues : [result.error] });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [from, to, periodId]);
+
+  // null while the server has not answered for the current dates.
+  const issues: string[] | null =
+    !from || !to
+      ? ["Completá las dos fechas."]
+      : verified.period === periodId
+        ? verified.issues
+        : null;
+  const periodInvalid = issues !== null && issues.length > 0;
+  const days = inclusiveDays(from, to);
+
+  const runnable = clients.filter((c) => blockReason(c) === null);
+  const counts = summarizeSelection(selection);
+  const kinds = kindsFor(kind);
+  const estimateInput = { clients: counts.clients, persons: counts.persons, kinds: kinds.length };
+  const estimate = estimateSeconds(estimateInput);
+  const estimateText = estimate ? formatEstimate(estimate, estimateInput) : null;
+  const blocker = issues?.[0] ?? (counts.clients === 0 ? "Elegí al menos un cliente." : null);
+  const canLaunch = issues !== null && issues.length === 0 && counts.clients > 0 && !pending;
+
+  const visible = clients.filter((c) => {
+    const q = query.trim().toLowerCase();
+    const matches = !q || c.name.toLowerCase().includes(q) || c.cuit.includes(digits(q));
+    if (!matches) return false;
+    if (filter === "relations") return hasRelations(c);
+    if (filter === "off") return blockReason(c) !== null;
+    return true;
+  });
+  const filterCounts: Record<ListFilter, number> = {
+    all: clients.length,
+    relations: clients.filter(hasRelations).length,
+    off: clients.length - runnable.length,
+  };
+
+  const allBox = React.useRef<HTMLInputElement>(null);
+  React.useEffect(() => {
+    if (allBox.current) {
+      allBox.current.indeterminate = counts.clients > 0 && counts.clients < runnable.length;
+    }
+  }, [counts.clients, runnable.length]);
+
+  function previewJobs() {
+    return clients.flatMap((client) =>
+      (selection[client.id] ?? []).map((cuit) => {
+        const person = client.persons.find((p) => p.cuit === cuit);
+        return {
+          id: `${client.id}:${cuit}`,
+          name: person?.name ?? formatCuit(cuit),
+          cuit: formatCuit(cuit),
+          via: person?.own === false ? client.name : null,
+        };
+      }),
+    );
+  }
+
+  function launch() {
+    startTransition(async () => {
+      const result = await launchGestionAction({
+        operation: operationId,
+        kinds,
+        dateFrom: from,
+        dateTo: to,
+        targets: Object.entries(selection).map(([clientId, cuits]) => ({ clientId, cuits })),
+      });
+      setConfirmOpen(false);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      if (result.notQueued > 0) {
+        toast.warning(
+          `${plural(result.notQueued, "trabajo no se pudo poner", "trabajos no se pudieron poner")} en la cola. Podés reintentarlos desde la gestión.`,
+        );
+      }
+      setLaunched({
+        runId: result.runId,
+        estimate: estimateText ?? "",
+        jobs: result.jobs,
+        preview: previewJobs().slice(0, 4),
+      });
+      setSelection({});
+    });
+  }
+
+  const operation = operations.find((o) => o.id === operationId);
+
+  return (
+    <div className="mx-auto flex max-w-[1180px] flex-col">
+      <nav aria-label="Ruta" className="mb-2.5 text-sm text-muted-foreground">
+        <ol className="flex items-center gap-x-1.5">
+          <li>
+            <Link href="/gestiones" className="underline-offset-2 hover:underline">
+              Gestiones
+            </Link>
+          </li>
+          <li aria-hidden="true">/</li>
+          <li aria-current="page">Nueva gestión</li>
+        </ol>
+      </nav>
+      <header>
+        <h1 className="text-3xl font-semibold">Nueva gestión</h1>
+        <p className="mt-1.5 text-muted-foreground">
+          Configurá la operación, marcá los clientes y lanzá. Todo en una sola pantalla.
+        </p>
+      </header>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-[5fr_6fr]">
+        <section
+          aria-labelledby="t-op"
+          className="flex flex-col gap-4 rounded-[10px] border border-border bg-card p-4"
+        >
+          <h2 id="t-op" className="sr-only">
+            Operación y tipo
+          </h2>
+          <fieldset className="flex min-w-0 flex-col gap-1.5 border-0 p-0">
+            <legend className="mb-1.5 text-sm font-semibold">Operación</legend>
+            <div className="flex flex-wrap items-center gap-2">
+              {operations.map((o) => (
+                <button
+                  key={o.id}
+                  type="button"
+                  aria-pressed={o.id === operationId}
+                  onClick={() => setOperationId(o.id)}
+                  className={cn(
+                    "inline-flex min-h-10 items-center gap-2 rounded-md border px-3.5 py-2 text-sm",
+                    o.id === operationId
+                      ? "border-primary bg-accent font-semibold text-foreground"
+                      : "border-border-strong bg-card text-muted-foreground",
+                  )}
+                >
+                  {o.label}
+                </button>
+              ))}
+              <p className="w-full text-[13px] text-muted-foreground">
+                <span className={cn(PILL, "mr-1.5")}>Próximamente</span>
+                Constancia de inscripción y Cuentas tributarias.
+              </p>
+            </div>
+          </fieldset>
+          <fieldset className="min-w-0 border-0 p-0">
+            <legend className="mb-2 text-sm font-semibold">Tipo de comprobantes</legend>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {KIND_OPTIONS.map((option) => (
+                <label
+                  key={option.value}
+                  className="flex cursor-pointer items-start gap-3 rounded-[10px] border border-border-strong bg-card px-3 py-2.5 has-[:checked]:border-primary has-[:checked]:bg-accent has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring"
+                >
+                  <input
+                    type="radio"
+                    name="tipo"
+                    value={option.value}
+                    checked={kind === option.value}
+                    onChange={() => setKind(option.value)}
+                    className={cn(checkboxClass, "mt-0.5")}
+                  />
+                  <span className="font-semibold">{option.title}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </section>
+
+        <section
+          aria-labelledby="t-per"
+          className="rounded-[10px] border border-border bg-card p-4"
+        >
+          <h2 id="t-per" className="sr-only">
+            Período
+          </h2>
+          <fieldset className="min-w-0 border-0 p-0">
+            <legend className="mb-2 text-sm font-semibold">Período</legend>
+            <div className="mb-3 flex flex-wrap gap-2">
+              {presets.map((preset) => (
+                <Button
+                  key={preset.id}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-pressed={preset.from === from && preset.to === to}
+                  className={PRESSED}
+                  onClick={() => {
+                    setFrom(preset.from);
+                    setTo(preset.to);
+                  }}
+                >
+                  {preset.label}
+                </Button>
+              ))}
+            </div>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="from" className="text-sm font-semibold">
+                  Desde
+                </label>
+                <Input
+                  id="from"
+                  type="date"
+                  value={from}
+                  onChange={(e) => setFrom(e.target.value)}
+                  aria-invalid={periodInvalid}
+                  aria-describedby="per-info per-err"
+                  className="tabular-nums"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="to" className="text-sm font-semibold">
+                  Hasta
+                </label>
+                <Input
+                  id="to"
+                  type="date"
+                  value={to}
+                  onChange={(e) => setTo(e.target.value)}
+                  aria-invalid={periodInvalid}
+                  aria-describedby="per-info per-err"
+                  className="tabular-nums"
+                />
+              </div>
+            </div>
+            <p id="per-info" className="mt-2.5 text-[13px] text-muted-foreground">
+              {issues !== null && issues.length === 0 && days !== null
+                ? `${plural(days, "día", "días")} · ${isoToDisplay(from)} al ${isoToDisplay(to)}. `
+                : ""}
+              Máximo 365 días, hasta ayer ({isoToDisplay(yesterdayOf(today))}).
+            </p>
+            <div id="per-err" role="alert" className="mt-1.5">
+              {periodInvalid ? (
+                <p className="flex items-start gap-1.5 text-[13px] font-medium text-destructive">
+                  <CircleAlert className="mt-0.5 size-4 flex-none" aria-hidden="true" />
+                  <span>{issues[0]}</span>
+                </p>
+              ) : null}
+            </div>
+          </fieldset>
+        </section>
+      </div>
+
+      <section aria-labelledby="t-cl" className="mt-6 rounded-[10px] border border-border bg-card">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3.5">
+          <h2 id="t-cl" className="text-lg font-semibold">
+            Clientes
+          </h2>
+          <span className="text-[13px] text-muted-foreground">
+            {plural(counts.clients, "cliente elegido", "clientes elegidos")} de {runnable.length}{" "}
+            disponibles
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5 border-b border-border px-4 py-3">
+          <div className="relative min-w-[220px] flex-1">
+            <label htmlFor="q" className="sr-only">
+              Buscar cliente
+            </label>
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              id="q"
+              type="search"
+              placeholder="Buscar por nombre o CUIT"
+              autoComplete="off"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+          <fieldset className="flex min-w-0 flex-wrap gap-2 border-0 p-0">
+            <legend className="sr-only">Filtro</legend>
+            {(
+              [
+                ["all", "Todos"],
+                ["relations", "Con relaciones"],
+                ["off", "No disponibles"],
+              ] as const
+            ).map(([value, label]) => (
+              <Button
+                key={value}
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-pressed={filter === value}
+                className={PRESSED}
+                onClick={() => setFilter(value)}
+              >
+                {label} <span className="tabular-nums">{filterCounts[value]}</span>
+              </Button>
+            ))}
+          </fieldset>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={runnable.length === 0}
+            onClick={() => setSelection((current) => selectAllRunnable(current, clients))}
+          >
+            Elegir los {runnable.length} activos con clave
+          </Button>
+        </div>
+
+        {clients.length === 0 ? (
+          <div className="px-5 py-10 text-center text-muted-foreground">
+            <b className="mb-1 block text-foreground">Todavía no cargaste clientes</b>
+            Cargá el primero para poder incluirlo en una gestión.{" "}
+            <Link href="/clientes/nuevo" className={INLINE_LINK}>
+              Nuevo cliente
+            </Link>
+          </div>
+        ) : visible.length === 0 ? (
+          <output className="block px-5 py-8 text-center text-muted-foreground">
+            <b className="mb-1 block text-foreground">No hay clientes que coincidan</b>
+            Probá con otra parte del nombre o cambiá el filtro.
+          </output>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse">
+              <caption className="sr-only">Clientes disponibles para la gestión</caption>
+              <thead>
+                <tr className="bg-secondary text-left text-xs tracking-wider text-muted-foreground uppercase">
+                  <th scope="col" className="w-11 border-b border-border py-2.5 pr-0 pl-3.5">
+                    <input
+                      ref={allBox}
+                      type="checkbox"
+                      className={checkboxClass}
+                      aria-label="Seleccionar todos los clientes activos con clave"
+                      checked={runnable.length > 0 && counts.clients === runnable.length}
+                      onChange={(e) =>
+                        setSelection(e.target.checked ? selectAllRunnable({}, clients) : {})
+                      }
+                    />
+                  </th>
+                  <th scope="col" className="border-b border-border px-3.5 py-2.5 font-semibold">
+                    Cliente
+                  </th>
+                  <th scope="col" className="border-b border-border px-3.5 py-2.5 font-semibold">
+                    Clave fiscal
+                  </th>
+                  <th scope="col" className="border-b border-border px-3.5 py-2.5 font-semibold">
+                    Personas
+                  </th>
+                  <th scope="col" className="w-[52px] border-b border-border px-3.5 py-2.5">
+                    <span className="sr-only">Ver personas</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map((client) => (
+                  <ClientRows
+                    key={client.id}
+                    client={client}
+                    selected={selection[client.id]}
+                    open={expanded[client.id]}
+                    onToggleClient={(on) => {
+                      setSelection((current) => setClientSelected(current, client, on));
+                      if (on) setExpanded((current) => ({ ...current, [client.id]: true }));
+                    }}
+                    onTogglePerson={(cuit, on) =>
+                      setSelection((current) => setPersonSelected(current, client, cuit, on))
+                    }
+                    onToggleOpen={(open) =>
+                      setExpanded((current) => ({ ...current, [client.id]: open }))
+                    }
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section
+        aria-label="Resumen de la gestión"
+        className="sticky bottom-0 z-10 mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border bg-background py-3.5"
+      >
+        <span>
+          <b className="font-semibold tabular-nums">{counts.clients}</b>{" "}
+          {counts.clients === 1 ? "cliente" : "clientes"}
+        </span>
+        <span>
+          <b className="font-semibold tabular-nums">{counts.persons}</b>{" "}
+          {counts.persons === 1 ? "persona" : "personas"} ={" "}
+          {plural(counts.persons, "trabajo", "trabajos")}
+        </span>
+        <span>{kindsLabel(kinds)}</span>
+        {issues !== null && issues.length === 0 ? (
+          <span className="tabular-nums">
+            {isoToDisplay(from)} al {isoToDisplay(to)}
+          </span>
+        ) : null}
+        {estimateText ? <span>Tarda {estimateText}</span> : null}
+        {blocker ? (
+          <span className="flex items-center gap-1.5 text-sm font-medium text-destructive">
+            <CircleAlert className="size-4" aria-hidden="true" />
+            {blocker}
+          </span>
+        ) : null}
+        <span className="flex-1" />
+        <Button type="button" size="lg" disabled={!canLaunch} onClick={() => setConfirmOpen(true)}>
+          <Play aria-hidden="true" />
+          Lanzar gestión
+        </Button>
+      </section>
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent className="w-[560px]">
+          <AlertDialogIcon className="bg-accent text-primary">
+            <ShieldCheck aria-hidden="true" />
+          </AlertDialogIcon>
+          <AlertDialogTitle>¿Lanzar la gestión?</AlertDialogTitle>
+          <AlertDialogDescription asChild>
+            <div className="flex flex-col gap-3.5">
+              <p>
+                Vamos a <b>entrar a ARCA con la clave fiscal de cada cliente</b> elegido para
+                descargar sus comprobantes.
+              </p>
+              <ul className="rounded-lg border border-border bg-secondary px-3.5 py-1">
+                {[
+                  ["Operación", operation?.label ?? ""],
+                  ["Tipo", kindsLabel(kinds)],
+                  [
+                    "Período",
+                    days === null
+                      ? "—"
+                      : `${isoToDisplay(from)} al ${isoToDisplay(to)} (${plural(days, "día", "días")})`,
+                  ],
+                  ["Clientes", String(counts.clients)],
+                  ["Personas", String(counts.persons)],
+                  ["Trabajos", `${counts.persons} (uno por persona)`],
+                  ["Duración estimada", estimateText ?? "—"],
+                ].map(([label, value]) => (
+                  <li
+                    key={label}
+                    className="flex justify-between gap-4 border-b border-border py-2 text-sm last:border-b-0"
+                  >
+                    <span className="text-muted-foreground">{label}</span>
+                    <b className="text-right font-semibold text-foreground">{value}</b>
+                  </li>
+                ))}
+              </ul>
+              <ul className="list-disc space-y-1 pl-5 text-sm">
+                <li>
+                  <b>Entramos de a un cliente por vez,</b> con una pausa de 45 a 120 segundos entre
+                  ingresos para no saturar a ARCA.
+                </li>
+                <li>Las claves se usan solo para entrar y nunca se muestran.</li>
+                <li>
+                  Podés cerrar esta pantalla: la gestión sigue en segundo plano y la ves en
+                  Gestiones.
+                </li>
+              </ul>
+            </div>
+          </AlertDialogDescription>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={pending}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={pending}
+              onClick={(event) => {
+                // Keep the dialog open until the action answers.
+                event.preventDefault();
+                launch();
+              }}
+            >
+              <Play aria-hidden="true" />
+              {pending ? "Lanzando…" : "Lanzar gestión"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={launched !== null} onOpenChange={(open) => !open && setLaunched(null)}>
+        <AlertDialogContent className="w-[560px]">
+          <AlertDialogIcon className="bg-status-success-bg text-status-success">
+            <CircleCheckIcon className="size-5" />
+          </AlertDialogIcon>
+          <AlertDialogTitle>Gestión lanzada</AlertDialogTitle>
+          <AlertDialogDescription asChild>
+            <div className="flex flex-col gap-3.5">
+              <p>
+                Esto no es instantáneo: va a tardar <b>{launched?.estimate}</b>. Podés cerrar esta
+                pantalla y volver cuando quieras.
+              </p>
+              <ul className="rounded-[10px] border border-border bg-card">
+                {launched?.preview.map((job) => (
+                  <li
+                    key={job.id}
+                    className="flex flex-wrap items-center gap-3 border-b border-border px-3.5 py-2.5 last:border-b-0"
+                  >
+                    <span className="min-w-[180px] flex-1">
+                      <b className="block text-foreground">{job.name}</b>
+                      <small className="block text-[13px] text-muted-foreground">
+                        <span className="font-mono tabular-nums">{job.cuit}</span>
+                        {job.via ? ` · representado por ${job.via}` : ""}
+                      </small>
+                    </span>
+                    <Badge variant="queued">
+                      <Clock aria-hidden="true" />
+                      En cola
+                    </Badge>
+                  </li>
+                ))}
+                {launched && launched.jobs > launched.preview.length ? (
+                  <li className="px-3.5 py-2.5 text-[13px]">
+                    y {launched.jobs - launched.preview.length} más en cola
+                  </li>
+                ) : null}
+              </ul>
+            </div>
+          </AlertDialogDescription>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cerrar</AlertDialogCancel>
+            {launched ? (
+              <Link href={`/gestiones/${launched.runId}`} className={buttonVariants({})}>
+                Ver la gestión
+              </Link>
+            ) : null}
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}
+
+function KeyBadge({ client }: { client: FormClient }) {
+  if (!client.active) return <span className={PILL}>Inactivo</span>;
+  if (!client.hasCredential) {
+    return (
+      <Badge variant="queued">
+        <Clock aria-hidden="true" />
+        Sin clave
+      </Badge>
+    );
+  }
+  if (client.credentialStatus === "rejected") {
+    return (
+      <Badge variant="failed">
+        <CircleX aria-hidden="true" />
+        Clave rechazada
+      </Badge>
+    );
+  }
+  if (client.credentialStatus === "saved") {
+    return (
+      <Badge variant="success">
+        <CircleCheckIcon aria-hidden="true" />
+        Clave aceptada
+      </Badge>
+    );
+  }
+  return (
+    <Badge variant="queued">
+      <Clock aria-hidden="true" />
+      {CREDENTIAL_STATUS_LABELS.untested}
+    </Badge>
+  );
+}
+
+function personsSummary(client: FormClient, selected: string[] | undefined, neverRead: boolean) {
+  if (selected === undefined) {
+    if (client.persons.length > 1) {
+      return plural(client.persons.length - 1, "persona representada", "personas representadas");
+    }
+    return neverRead ? "Relaciones sin sincronizar" : "Solo su persona";
+  }
+  return client.persons.length === 1
+    ? "Solo su persona"
+    : `${selected.length} de ${client.persons.length} personas`;
+}
+
+function ClientRows({
+  client,
+  selected,
+  open: openState,
+  onToggleClient,
+  onTogglePerson,
+  onToggleOpen,
+}: {
+  client: FormClient;
+  selected: string[] | undefined;
+  open: boolean | undefined;
+  onToggleClient: (on: boolean) => void;
+  onTogglePerson: (cuit: string, on: boolean) => void;
+  onToggleOpen: (open: boolean) => void;
+}) {
+  const reason = blockReason(client);
+  const off = reason !== null;
+  const on = selected !== undefined;
+  const neverRead = client.hasRelations && client.relationsSyncedAt === null;
+  const canExpand = !off && (client.persons.length > 1 || neverRead);
+  const open = on && openState !== false && canExpand;
+  const idBase = `c-${client.id}`;
+  const readOn = client.relationsSyncedAt ? formatDate(new Date(client.relationsSyncedAt)) : null;
+
+  return (
+    <>
+      <tr
+        className={cn("border-b border-border align-top", on && "bg-accent", off && "bg-secondary")}
+      >
+        <td className="w-11 py-2.5 pr-0 pl-3.5">
+          <input
+            id={idBase}
+            type="checkbox"
+            className={checkboxClass}
+            checked={on}
+            disabled={off}
+            aria-labelledby={`${idBase}-n`}
+            aria-describedby={off ? `${idBase}-w` : undefined}
+            onChange={(e) => onToggleClient(e.target.checked)}
+          />
+        </td>
+        <td className="px-3.5 py-2.5">
+          <span
+            id={`${idBase}-n`}
+            className={cn("block font-semibold", off && "font-medium text-muted-foreground")}
+          >
+            {client.name}
+          </span>
+          <span className="font-mono text-sm tabular-nums">{formatCuit(client.cuit)}</span>
+          {reason ? (
+            <p
+              id={`${idBase}-w`}
+              className="mt-1 flex items-start gap-1.5 text-[13px] font-medium text-destructive"
+            >
+              {reason === "inactive" ? (
+                <Lock className="mt-0.5 size-[15px] flex-none" aria-hidden="true" />
+              ) : (
+                <CircleX className="mt-0.5 size-[15px] flex-none" aria-hidden="true" />
+              )}
+              <span>{BLOCK_MESSAGES[reason]}</span>
+            </p>
+          ) : null}
+        </td>
+        <td className="px-3.5 py-2.5">
+          <KeyBadge client={client} />
+        </td>
+        <td className="px-3.5 py-2.5">
+          <div className="flex flex-col gap-0.5">
+            <span>{off ? "—" : personsSummary(client, selected, neverRead)}</span>
+            {!off && neverRead ? (
+              <small className="text-[13px] text-muted-foreground">
+                Relaciones sin sincronizar
+              </small>
+            ) : null}
+            {!off && readOn ? (
+              <small className="text-[13px] text-muted-foreground">Leídas el {readOn}</small>
+            ) : null}
+          </div>
+        </td>
+        <td className="w-[52px] px-3.5 py-2.5 text-right">
+          {canExpand ? (
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={`sub-${client.id}`}
+              aria-label={`Personas de ${client.name}`}
+              onClick={() => onToggleOpen(!open)}
+              className="inline-grid size-[34px] place-items-center rounded-md border border-border-strong bg-card text-muted-foreground hover:bg-secondary hover:text-foreground"
+            >
+              <ChevronRightIcon
+                className={cn(
+                  "size-4 transition-transform motion-reduce:transition-none",
+                  open && "rotate-90",
+                )}
+              />
+            </button>
+          ) : null}
+        </td>
+      </tr>
+      {open ? (
+        <tr id={`sub-${client.id}`} className="border-b border-border bg-card">
+          <td colSpan={5} className="p-0">
+            <div className="ml-[58px] border-l-2 border-primary">
+              {client.persons.length > 1 ? (
+                <ul aria-label={`Personas de ${client.name}`}>
+                  {client.persons.map((person, index) => (
+                    <PersonRow
+                      key={person.cuit}
+                      clientId={client.id}
+                      person={person}
+                      first={index === 0}
+                      checked={selected?.includes(person.cuit) ?? false}
+                      onChange={(value) => onTogglePerson(person.cuit, value)}
+                    />
+                  ))}
+                </ul>
+              ) : null}
+              {neverRead ? (
+                <p className="m-3.5 flex items-start gap-1.5 rounded-md bg-accent px-2.5 py-2 text-[13px]">
+                  <Info className="mt-0.5 size-4 flex-none" aria-hidden="true" />
+                  <span>
+                    Marcaste que representa a otras personas, pero todavía no leímos sus relaciones
+                    de ARCA. Por ahora solo podés elegir su persona.{" "}
+                    <Link href={`/clientes/${client.id}`} className={INLINE_LINK}>
+                      Sincronizalas desde su ficha
+                    </Link>
+                    .
+                  </span>
+                </p>
+              ) : readOn ? (
+                <p className="mx-3.5 mt-2 mb-3 text-[13px] text-muted-foreground">
+                  Relaciones leídas de ARCA el {readOn}. Si cambiaron, actualizalas desde su{" "}
+                  <Link href={`/clientes/${client.id}`} className={INLINE_LINK}>
+                    ficha
+                  </Link>
+                  .
+                </p>
+              ) : null}
+            </div>
+          </td>
+        </tr>
+      ) : null}
+    </>
+  );
+}
+
+function PersonRow({
+  clientId,
+  person,
+  first,
+  checked,
+  onChange,
+}: {
+  clientId: string;
+  person: FormPerson;
+  first: boolean;
+  checked: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  const id = `p-${clientId}-${person.cuit}`;
+  const off = !person.hasService;
+  return (
+    <li
+      className={cn(
+        "grid grid-cols-[18px_1fr] items-start gap-x-3 gap-y-1 px-3.5 py-2.5",
+        !first && "border-t border-border",
+      )}
+    >
+      <input
+        id={id}
+        type="checkbox"
+        className={checkboxClass}
+        checked={checked}
+        disabled={off}
+        aria-describedby={off ? `${id}-w` : undefined}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      <label
+        htmlFor={id}
+        className={cn(
+          "flex flex-wrap items-center gap-x-2.5 gap-y-1",
+          off ? "cursor-not-allowed text-muted-foreground" : "cursor-pointer",
+        )}
+      >
+        <span className={cn("font-semibold", off && "font-medium")}>{person.name}</span>
+        <span className="font-mono text-sm tabular-nums">{formatCuit(person.cuit)}</span>
+        <span className={PILL}>{person.own ? "Propia" : "Representada"}</span>
+      </label>
+      {off ? (
+        <p
+          id={`${id}-w`}
+          className="col-start-2 flex items-start gap-1.5 text-[13px] text-muted-foreground"
+        >
+          <Lock className="mt-0.5 size-[15px] flex-none" aria-hidden="true" />
+          No tiene el servicio “{MIS_COMPROBANTES_SERVICE}” delegado en ARCA, por eso no se puede
+          elegir.
+        </p>
+      ) : null}
+    </li>
+  );
+}
