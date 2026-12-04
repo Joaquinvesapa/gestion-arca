@@ -1,4 +1,8 @@
 // Pure helpers for the gestiones list and detail. No imports from @gestion-arca/arca.
+import type { FormClient, FormPerson } from "./gestion-form.ts";
+
+/** Id of the constancia operation (same string as CONSTANCIA_INSCRIPCION_OPERATION in @gestion-arca/arca). */
+export const CONSTANCIA_OPERATION_ID = "constancia-inscripcion";
 
 export type JobStatus = "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED";
 export type JobStep = "WAITING" | "LOGIN" | "OPERATION" | null;
@@ -70,6 +74,13 @@ export const OVERALL_LABELS: Record<OverallState, string> = {
   failed: "Falló",
 };
 
+/** Label of a job's phase; the constancia prints a PDF where Mis Comprobantes downloads. */
+export function phaseLabel(phase: Phase, operation?: string): string {
+  return phase === "down" && operation === CONSTANCIA_OPERATION_ID
+    ? "Generando PDF"
+    : PHASE_LABELS[phase];
+}
+
 export function countByPhase(phases: readonly Phase[]): Record<Phase | "all", number> {
   const counts: Record<Phase | "all", number> = {
     all: phases.length,
@@ -114,8 +125,18 @@ export function isRetryableFailure(error: string | null, errorCode: string | nul
   return error !== null && LEGACY_RETRYABLE_MESSAGES.some((pattern) => pattern.test(error));
 }
 
-/** Where the accountant fixes a failure that retrying cannot fix. */
-export function failureAdvice(error: string | null): "clave" | "relations" | null {
+/**
+ * Where the accountant fixes a failure that retrying cannot fix. A code that names the cause
+ * ("the person lacks the service") decides first; otherwise the message does.
+ */
+export function failureAdvice(
+  error: string | null,
+  errorCode: string | null = null,
+): "clave" | "relations" | null {
+  if (errorCode === "SERVICE_NOT_ENABLED" || errorCode === "PERSON_NOT_AVAILABLE") {
+    return "relations";
+  }
+  if (errorCode === "INVALID_CREDENTIALS") return "clave";
   if (error === null) return null;
   if (error.startsWith("ARCA rechazó el CUIT o la clave")) return "clave";
   if (error.startsWith("ARCA no lista a esta persona")) return "relations";
@@ -129,7 +150,12 @@ export function kindsLabel(kinds: readonly string[]): string {
 }
 
 /** What a job in progress is doing, for the row's detail line; null when there is nothing to add. */
-export function jobMessage(phase: Phase, retrying: boolean, error: string | null): string | null {
+export function jobMessage(
+  phase: Phase,
+  retrying: boolean,
+  error: string | null,
+  operation?: string,
+): string | null {
   switch (phase) {
     case "queue":
       return "En cola. Entra a ARCA cuando le toque su turno.";
@@ -140,7 +166,9 @@ export function jobMessage(phase: Phase, retrying: boolean, error: string | null
     case "login":
       return "Entrando a ARCA con la clave guardada.";
     case "down":
-      return "Descargando los comprobantes del período.";
+      return operation === CONSTANCIA_OPERATION_ID
+        ? "Imprimiendo la constancia de ARCA. Si es monotributista, sigue con la de Opción."
+        : "Descargando los comprobantes del período.";
     case "done":
       return null;
     case "fail":
@@ -152,4 +180,119 @@ export function jobMessage(phase: Phase, retrying: boolean, error: string | null
 export function isoToDisplay(iso: string): string {
   const [year, month, day] = iso.split("-");
   return year && month && day ? `${day}/${month}/${year}` : "—";
+}
+
+// ---------------------------------------------------------------------------------------
+// Constancia de inscripción (design/constancia-inscripcion)
+// ---------------------------------------------------------------------------------------
+
+/** "Vence pronto": this many days or fewer before the vigencia ends (S7). */
+export const CONSTANCIA_SOON_DAYS = 7;
+
+export type ConstanciaStatus = "never" | "expired" | "soon" | "ok";
+
+export interface PersonConstancia {
+  status: ConstanciaStatus;
+  /** ISO date the latest constancia is valid until; null when there is none. */
+  validUntil: string | null;
+  /** Days from today to validUntil (negative once expired); null when there is none. */
+  daysLeft: number | null;
+}
+
+const dayNumber = (iso: string): number => Math.round(Date.parse(`${iso}T00:00:00Z`) / 86_400_000);
+
+/**
+ * Status of a person's latest Inscripción from its `validUntil` and today's date in Buenos
+ * Aires (both ISO). Valid through the whole validUntil day; "soon" from 7 days before it.
+ */
+export function constanciaStatus(validUntil: string | null, today: string): PersonConstancia {
+  if (validUntil === null) return { status: "never", validUntil: null, daysLeft: null };
+  const daysLeft = dayNumber(validUntil) - dayNumber(today);
+  const status: ConstanciaStatus =
+    daysLeft < 0 ? "expired" : daysLeft <= CONSTANCIA_SOON_DAYS ? "soon" : "ok";
+  return { status, validUntil, daysLeft };
+}
+
+/**
+ * Informative notice when the client's marking differs from what ARCA showed. Only the
+ * client's own person can be marked (`ivaCondition`); represented persons never warn.
+ */
+export function constanciaMismatch(input: {
+  own: boolean;
+  marked: boolean;
+  arca: boolean;
+}): "unmarked" | "marked" | null {
+  if (!input.own || input.marked === input.arca) return null;
+  return input.arca ? "unmarked" : "marked";
+}
+
+export const CONSTANCIA_STATUS_LABELS: Record<ConstanciaStatus, string> = {
+  never: "Nunca descargada",
+  expired: "Vencida",
+  soon: "Vence pronto",
+  ok: "Vigente",
+};
+
+/** A person of "Nueva gestión" with what the constancia launcher needs, computed on the server. */
+export interface LauncherPersonExtras {
+  /** Holds the "Sistema registral" service (the own person always does). */
+  registral: boolean;
+  /** Shows the "Monotributista" pill. */
+  monotributista: boolean;
+  /** Why: the client's marking or a previous constancia. */
+  monotributistaWhy: "marked" | "constancia" | null;
+  constancia: PersonConstancia;
+}
+
+export type LauncherPerson = FormPerson & LauncherPersonExtras;
+
+/** A client of "Nueva gestión": every person carries the constancia data next to `hasService`. */
+export type LauncherClient = Omit<FormClient, "persons"> & { persons: LauncherPerson[] };
+
+const SEVERITY: Record<ConstanciaStatus, number> = { never: 4, expired: 3, soon: 2, ok: 1 };
+
+/** The worst of several persons' constancias (a client's status is its worst person); null when none. */
+export function worstConstancia(list: readonly PersonConstancia[]): PersonConstancia | null {
+  let worst: PersonConstancia | null = null;
+  for (const item of list) {
+    if (!worst || SEVERITY[item.status] > SEVERITY[worst.status]) worst = item;
+  }
+  return worst;
+}
+
+/** The small line under the status badge: when it expires, or expired. */
+export function constanciaNote(constancia: PersonConstancia): string {
+  const { status, validUntil, daysLeft } = constancia;
+  if (validUntil === null || daysLeft === null) return "";
+  const date = isoToDisplay(validUntil);
+  switch (status) {
+    case "never":
+      return "";
+    case "expired":
+      return `Venció el ${date}`;
+    case "soon":
+      return `Vigente hasta el ${date} (${daysLeft === 0 ? "hoy" : `${daysLeft} ${daysLeft === 1 ? "día" : "días"}`})`;
+    case "ok":
+      return `Hasta el ${date}`;
+  }
+}
+
+/**
+ * Provisional estimate for the constancia (design/constancia-inscripcion/01): 45-120 s between
+ * clients plus 20-60 s per person, doubled at most for the second PDF of a monotributista.
+ */
+export function estimateConstanciaSeconds(input: {
+  clients: number;
+  persons: number;
+}): { low: number; high: number } | null {
+  if (input.clients < 1) return null;
+  return {
+    low: (input.clients - 1) * 45 + input.persons * 20,
+    high: (input.clients - 1) * 120 + input.persons * 60 * 2,
+  };
+}
+
+/** Title shown for an operation: the constancia reads "Constancia de inscripción" in the UI. */
+export function operationTitle(id: string, label: string): string {
+  return id === CONSTANCIA_OPERATION_ID ? "Constancia de inscripción" : label;
 }

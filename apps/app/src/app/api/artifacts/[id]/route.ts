@@ -12,7 +12,7 @@ import { getSessionUser } from "@/lib/session";
 
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 /** The stored type is only trusted when it is one of the files the operations produce. */
-const ALLOWED_TYPES = new Set(["text/csv", XLSX_MIME]);
+const ALLOWED_TYPES = new Set(["text/csv", XLSX_MIME, "application/pdf"]);
 
 /**
  * Downloads one artifact of the session user's gestiones. Another accountant's artifact, an

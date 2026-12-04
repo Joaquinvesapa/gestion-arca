@@ -6,7 +6,12 @@ import Link from "next/link";
 import { GestionLive } from "@/components/gestion-live";
 import { OverallBadge, ProgressBar, progressTone } from "@/components/gestion-status";
 import { formatDateTime } from "@/lib/client-labels";
-import { isoToDisplay, kindsLabel } from "@/lib/gestion-states";
+import {
+  CONSTANCIA_OPERATION_ID,
+  isoToDisplay,
+  kindsLabel,
+  operationTitle,
+} from "@/lib/gestion-states";
 import { listGestiones } from "@/lib/gestiones";
 import { requireUser } from "@/lib/session";
 
@@ -89,16 +94,22 @@ export default async function GestionesPage() {
                       href={`/gestiones/${g.id}`}
                       className="font-semibold text-primary hover:underline"
                     >
-                      {g.operationLabel}
+                      {operationTitle(g.operationId, g.operationLabel)}
                     </Link>
                   </td>
                   <td className="px-5 py-3.5 whitespace-nowrap tabular-nums">
                     {formatDateTime(g.createdAt)}
                   </td>
                   <td className="px-5 py-3.5 whitespace-nowrap tabular-nums">
-                    {isoToDisplay(g.dateFrom)} – {isoToDisplay(g.dateTo)}
+                    {g.dateFrom
+                      ? `${isoToDisplay(g.dateFrom)} – ${isoToDisplay(g.dateTo)}`
+                      : "Sin período"}
                   </td>
-                  <td className="px-5 py-3.5">{kindsLabel(g.kinds)}</td>
+                  <td className="px-5 py-3.5">
+                    {g.operationId === CONSTANCIA_OPERATION_ID
+                      ? "PDF de ARCA"
+                      : kindsLabel(g.kinds)}
+                  </td>
                   <td className="px-5 py-3.5">
                     <div className="flex min-w-[120px] flex-col gap-1.5">
                       <ProgressBar

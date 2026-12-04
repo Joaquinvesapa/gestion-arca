@@ -1,5 +1,7 @@
 import "server-only";
 import {
+  buenosAiresToday,
+  CONSTANCIA_INSCRIPCION_OPERATION,
   getOperation,
   MIS_COMPROBANTES_KINDS,
   MIS_COMPROBANTES_OPERATION,
@@ -19,6 +21,8 @@ import {
 } from "./gestion-form.ts";
 import { isPublicOperation, publicOperationIds } from "./gestion-operations.ts";
 import {
+  constanciaMismatch,
+  constanciaStatus,
   ENQUEUE_FAILED_CODE,
   ENQUEUE_FAILED_MESSAGE,
   failureAdvice,
@@ -26,6 +30,7 @@ import {
   jobPhase,
   overallState,
   runProgress,
+  type LauncherClient,
   type OverallState,
   type Phase,
   type RunProgress,
@@ -43,6 +48,10 @@ const UNKNOWN_OPERATION = "Esa operación no está disponible.";
 const NO_CLIENTS = "Elegí al menos un cliente.";
 const CLIENT_NOT_FOUND = "No encontramos alguno de los clientes elegidos.";
 const BAD_PERSON = "Alguna de las personas elegidas no se puede usar para Mis Comprobantes.";
+const BAD_PERSON_CONSTANCIA =
+  "Alguna de las personas elegidas no se puede usar para la Constancia de inscripción.";
+/** ARCA's name for the service the constancia needs (compared ignoring case and spacing). */
+export const REGISTRAL_SERVICE = "Sistema registral";
 const RUN_NOT_FOUND = "No encontramos esa gestión.";
 const NOTHING_TO_RETRY = "No hay trabajos para reintentar.";
 const MAX_JOBS = 300;
@@ -60,6 +69,17 @@ const launchSchema = z.object({
     .array(z.object({ clientId: z.string().min(1), cuits: z.array(z.string()) }))
     .max(MAX_JOBS),
 });
+
+const constanciaLaunchSchema = z
+  .object({
+    operation: z.literal(CONSTANCIA_INSCRIPCION_OPERATION),
+    targets: z
+      .array(z.object({ clientId: z.string().min(1), cuits: z.array(z.string()) }))
+      .max(MAX_JOBS),
+  })
+  .passthrough();
+
+type LaunchTarget = { clientId: string; cuits: string[] };
 
 type Db = Prisma.TransactionClient;
 
@@ -90,6 +110,7 @@ const clientSelect = {
   cuit: true,
   active: true,
   hasRelations: true,
+  ivaCondition: true,
   relationsSyncedAt: true,
   credential: { select: { id: true, lastLoginOk: true } },
   representees: { select: { cuit: true, name: true, services: true } },
@@ -111,14 +132,86 @@ function toFormClient(row: ClientRow): FormClient {
   };
 }
 
-/** The accountant's clients with the persons each one can act on, for "Nueva gestión". */
-export async function listGestionClients(userId: string): Promise<FormClient[]> {
+function normalizeService(value: string): string {
+  return value.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+/** True when `services` (as ARCA wrote them) include `wanted`, ignoring case and spacing. */
+export function holdsService(services: readonly string[], wanted: string): boolean {
+  return services.some((service) => normalizeService(service) === normalizeService(wanted));
+}
+
+/**
+ * The persons the constancia can run on: the client's own (always, like Mis Comprobantes) and,
+ * with the relations check on, the represented ones holding "Sistema registral".
+ */
+function constanciaCuits(row: ClientRow): Set<string> {
+  const cuits = new Set([row.cuit]);
+  if (row.hasRelations) {
+    for (const r of row.representees) {
+      if (holdsService(r.services, REGISTRAL_SERVICE)) cuits.add(r.cuit);
+    }
+  }
+  return cuits;
+}
+
+/** The latest Inscripción per person and the latest constancia of any kind (for the pill). */
+async function loadCertificateFacts(clientIds: string[]) {
+  const key = (clientId: string, cuit: string) => `${clientId}:${cuit}`;
+  const latest = (kind?: "INSCRIPCION") =>
+    prisma.registrationCertificate.findMany({
+      where: { clientId: { in: clientIds }, ...(kind ? { kind } : {}) },
+      distinct: ["clientId", "targetCuit"],
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      select: { clientId: true, targetCuit: true, validUntil: true, monotributista: true },
+    });
+  const [inscripcion, any] = await Promise.all([latest("INSCRIPCION"), latest()]);
+  return {
+    validUntil: new Map(
+      inscripcion.map((c) => [
+        key(c.clientId, c.targetCuit),
+        c.validUntil?.toISOString().slice(0, 10) ?? null,
+      ]),
+    ),
+    monotributista: new Map(any.map((c) => [key(c.clientId, c.targetCuit), c.monotributista])),
+    key,
+  };
+}
+
+/**
+ * The accountant's clients with the persons each one can act on, for "Nueva gestión", with
+ * what the constancia needs: who holds "Sistema registral", the "Monotributista" pill and the
+ * latest constancia's vigencia (relative to `today`, a Buenos Aires ISO date).
+ */
+export async function listGestionClients(
+  userId: string,
+  today: string = buenosAiresToday(),
+): Promise<LauncherClient[]> {
   const rows = await prisma.client.findMany({
     where: { userId },
     orderBy: [{ name: "asc" }, { id: "asc" }],
     select: clientSelect,
   });
-  return rows.map(toFormClient);
+  const facts = await loadCertificateFacts(rows.map((row) => row.id));
+  return rows.map((row): LauncherClient => {
+    const form = toFormClient(row);
+    const registral = constanciaCuits(row);
+    return {
+      ...form,
+      persons: form.persons.map((person) => {
+        const k = facts.key(row.id, person.cuit);
+        const fromConstancia = facts.monotributista.get(k) === true;
+        const marked = person.own && row.ivaCondition === "MONOTRIBUTISTA";
+        return {
+          ...person,
+          registral: registral.has(person.cuit),
+          monotributista: marked || fromConstancia,
+          monotributistaWhy: marked ? "marked" : fromConstancia ? "constancia" : null,
+          constancia: constanciaStatus(facts.validUntil.get(k) ?? null, today),
+        };
+      }),
+    };
+  });
 }
 
 /**
@@ -132,6 +225,11 @@ export async function launchGestion(
   raw: unknown,
   enqueue: EnqueueOperationJob,
 ): Promise<LaunchResult> {
+  const head = z.object({ operation: z.string() }).passthrough().safeParse(raw);
+  if (head.success && head.data.operation === CONSTANCIA_INSCRIPCION_OPERATION) {
+    return launchConstancia(userId, raw, enqueue);
+  }
+
   const parsed = launchSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: BAD_INPUT };
   const input = parsed.data;
@@ -146,6 +244,61 @@ export async function launchGestion(
   });
   if (!params.success) return { ok: false, error: params.error.issues[0]?.message ?? BAD_INPUT };
 
+  return createRun(
+    userId,
+    input.operation,
+    params.data as Prisma.InputJsonValue,
+    input.targets,
+    (row) =>
+      new Set(
+        toFormClient(row)
+          .persons.filter((person) => person.hasService)
+          .map((person) => person.cuit),
+      ),
+    BAD_PERSON,
+    enqueue,
+  );
+}
+
+/** The constancia takes no params: anything beyond the operation and the targets is rejected. */
+async function launchConstancia(
+  userId: string,
+  raw: unknown,
+  enqueue: EnqueueOperationJob,
+): Promise<LaunchResult> {
+  const parsed = constanciaLaunchSchema.safeParse(raw);
+  if (!parsed.success || !isPublicOperation(CONSTANCIA_INSCRIPCION_OPERATION)) {
+    return { ok: false, error: BAD_INPUT };
+  }
+  const { operation, targets, ...rest } = parsed.data;
+  const params = getOperation(operation).paramsSchema.safeParse(rest);
+  if (!params.success) return { ok: false, error: BAD_INPUT };
+  return createRun(
+    userId,
+    operation,
+    params.data as Prisma.InputJsonValue,
+    targets,
+    constanciaCuits,
+    BAD_PERSON_CONSTANCIA,
+    enqueue,
+  );
+}
+
+/**
+ * Shared by every operation: validates the targets (ownership, persons, clients that can
+ * run) and only then writes the run and its jobs and enqueues them. `allowedCuits` says
+ * which persons of a client the operation can act on.
+ */
+async function createRun(
+  userId: string,
+  operation: string,
+  params: Prisma.InputJsonValue,
+  targetList: readonly LaunchTarget[],
+  allowedCuits: (row: ClientRow) => Set<string>,
+  badPerson: string,
+  enqueue: EnqueueOperationJob,
+): Promise<LaunchResult> {
+  const input = { targets: targetList };
   if (input.targets.length === 0) return { ok: false, error: NO_CLIENTS };
   const clientIds = input.targets.map((t) => t.clientId);
   if (new Set(clientIds).size !== clientIds.length) return { ok: false, error: BAD_INPUT };
@@ -171,17 +324,15 @@ export async function launchGestion(
     const client = toFormClient(row);
     const reason = blockReason(client);
     if (reason) return { ok: false, error: `${client.name}: ${BLOCK_MESSAGES[reason]}` };
-    const allowed = new Set(
-      client.persons.filter((person) => person.hasService).map((person) => person.cuit),
-    );
-    if (!target.cuits.every((cuit) => allowed.has(cuit))) return { ok: false, error: BAD_PERSON };
+    const allowed = allowedCuits(row);
+    if (!target.cuits.every((cuit) => allowed.has(cuit))) return { ok: false, error: badPerson };
   }
 
   const created = await prisma.operationRun.create({
     data: {
       userId,
-      operationType: input.operation,
-      params: params.data as Prisma.InputJsonValue,
+      operationType: operation,
+      params,
       jobs: {
         create: input.targets.flatMap((target) =>
           target.cuits.map((cuit) => ({ clientId: target.clientId, targetCuit: cuit })),
@@ -354,6 +505,7 @@ function operationLabel(id: string): string {
 
 export interface GestionListItem {
   id: string;
+  operationId: string;
   operationLabel: string;
   createdAt: Date;
   dateFrom: string;
@@ -382,6 +534,7 @@ export async function listGestiones(userId: string): Promise<GestionListItem[]> 
     const params = readParams(run.params);
     return {
       id: run.id,
+      operationId: run.operationType,
       operationLabel: operationLabel(run.operationType),
       createdAt: run.createdAt,
       dateFrom: params.dateFrom,
@@ -404,6 +557,18 @@ export interface GestionKindView {
   warning: "EXPORT_FORMAT_CHANGED" | null;
 }
 
+/** One PDF of a constancia job: the card of design/constancia-inscripcion/02. */
+export interface GestionDocumentView {
+  kind: "inscripcion" | "opcion-monotributo";
+  title: string;
+  state: "done" | "doing" | "wait";
+  /** Download id; null until the PDF exists. */
+  artifactId: string | null;
+  /** ISO date; null when ARCA's page did not show it. */
+  validUntil: string | null;
+  verifier: string | null;
+}
+
 export interface GestionJobView {
   id: string;
   clientId: string;
@@ -421,10 +586,17 @@ export interface GestionJobView {
   retryable: boolean;
   advice: "clave" | "relations" | null;
   kinds: GestionKindView[];
+  /** Constancia runs only (empty otherwise): Inscripción first, then Opción - Monotributo. */
+  documents: GestionDocumentView[];
+  /** ARCA showed this person as monotributista in a finished constancia job. */
+  monotributista: boolean;
+  /** Informative mismatch between the client's marking and ARCA (S6); the job stays successful. */
+  notice: "unmarked" | "marked" | null;
 }
 
 export interface GestionDetail {
   id: string;
+  operationId: string;
   operationLabel: string;
   createdAt: Date;
   launchedBy: string;
@@ -440,6 +612,13 @@ export interface GestionDetail {
   files: number;
   retryableJobs: number;
 }
+
+const DOCUMENT_TITLES = {
+  inscripcion: "Inscripción",
+  "opcion-monotributo": "Opción - Monotributo",
+} as const;
+
+const constanciaResultSchema = z.object({ monotributista: z.boolean() });
 
 /** A gestión of the accountant, or null (also for another accountant's and internal runs). */
 export async function getGestion(userId: string, runId: string): Promise<GestionDetail | null> {
@@ -463,8 +642,17 @@ export async function getGestion(userId: string, runId: string): Promise<Gestion
           error: true,
           errorCode: true,
           result: true,
-          client: { select: { name: true, cuit: true } },
+          client: { select: { name: true, cuit: true, ivaCondition: true } },
           artifacts: { select: { id: true, kind: true } },
+          registrationCertificates: {
+            select: {
+              artifactId: true,
+              kind: true,
+              validUntil: true,
+              verifier: true,
+              monotributista: true,
+            },
+          },
         },
       },
     },
@@ -477,14 +665,55 @@ export async function getGestion(userId: string, runId: string): Promise<Gestion
   });
   const nameOf = new Map(representees.map((r) => [`${r.clientId}:${r.cuit}`, r.name]));
 
+  const isConstancia = run.operationType === CONSTANCIA_INSCRIPCION_OPERATION;
   const params = readParams(run.params);
   let files = 0;
   const jobs = run.jobs.map((job): GestionJobView => {
     const phase = jobPhase(job);
     const own = job.targetCuit === job.client.cuit;
     const counts = resultSchema.safeParse(job.result);
+    let documents: GestionDocumentView[] = [];
+    let monotributista = false;
+    let notice: GestionJobView["notice"] = null;
+    if (isConstancia && phase === "done") {
+      const certs = [...job.registrationCertificates].sort(
+        (a, b) => Number(a.kind !== "INSCRIPCION") - Number(b.kind !== "INSCRIPCION"),
+      );
+      documents = certs.map((cert) => ({
+        kind: cert.kind === "INSCRIPCION" ? "inscripcion" : "opcion-monotributo",
+        title:
+          cert.kind === "INSCRIPCION"
+            ? DOCUMENT_TITLES.inscripcion
+            : DOCUMENT_TITLES["opcion-monotributo"],
+        state: "done",
+        artifactId: cert.artifactId,
+        validUntil: cert.validUntil?.toISOString().slice(0, 10) ?? null,
+        verifier: cert.verifier,
+      }));
+      files += documents.length;
+      const stored = constanciaResultSchema.safeParse(job.result);
+      monotributista = stored.success
+        ? stored.data.monotributista
+        : certs.some((cert) => cert.monotributista);
+      notice = constanciaMismatch({
+        own,
+        marked: job.client.ivaCondition === "MONOTRIBUTISTA",
+        arca: monotributista,
+      });
+    } else if (isConstancia && phase !== "fail") {
+      documents = [
+        {
+          kind: "inscripcion",
+          title: DOCUMENT_TITLES.inscripcion,
+          state: phase === "down" ? "doing" : "wait",
+          artifactId: null,
+          validUntil: null,
+          verifier: null,
+        },
+      ];
+    }
     const kinds: GestionKindView[] =
-      phase === "fail"
+      phase === "fail" || isConstancia
         ? []
         : params.kinds.map((kind) => {
             const artifactOf = (suffix: "csv" | "xlsx") =>
@@ -528,13 +757,17 @@ export async function getGestion(userId: string, runId: string): Promise<Gestion
       error: failed ? (job.error ?? "El trabajo no se pudo completar") : null,
       retrying: job.status === "QUEUED" && job.attempts > 0,
       retryable: failed && isRetryableFailure(job.error, job.errorCode),
-      advice: failed ? failureAdvice(job.error) : null,
+      advice: failed ? failureAdvice(job.error, isConstancia ? job.errorCode : null) : null,
       kinds,
+      documents,
+      monotributista,
+      notice,
     };
   });
   const phases = jobs.map((job) => job.phase);
   return {
     id: run.id,
+    operationId: run.operationType,
     operationLabel: operationLabel(run.operationType),
     createdAt: run.createdAt,
     launchedBy: run.user.name,

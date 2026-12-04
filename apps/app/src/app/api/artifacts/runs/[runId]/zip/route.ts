@@ -1,8 +1,10 @@
 import {
   artifactStorageDir,
   attachmentDisposition,
+  getOwnedRunOperation,
   listRunArtifacts,
   resolvableArtifacts,
+  runZipName,
   zipArtifactStream,
 } from "@/lib/artifacts";
 import { getSessionUser } from "@/lib/session";
@@ -15,6 +17,8 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/artifacts/r
 
   const files = await listRunArtifacts(user.id, runId);
   if (!files || files.length === 0) return new Response(null, { status: 404 });
+  const operationType = await getOwnedRunOperation(user.id, runId);
+  if (!operationType) return new Response(null, { status: 404 });
 
   // Checked before streaming: an empty ZIP would look like a successful download.
   const storageDir = artifactStorageDir();
@@ -24,7 +28,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/artifacts/r
   return new Response(zipArtifactStream(storageDir, available), {
     headers: {
       "Content-Type": "application/zip",
-      "Content-Disposition": attachmentDisposition(`mis-comprobantes_${runId.slice(-8)}.zip`),
+      "Content-Disposition": attachmentDisposition(runZipName(operationType, runId)),
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
     },
