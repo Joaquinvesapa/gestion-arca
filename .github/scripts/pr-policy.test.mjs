@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { evaluatePullRequest, findClosingIssueNumbers } from "./pr-policy.mjs";
+import {
+  evaluatePullRequest,
+  findClosingIssueNumbers,
+  findReferencedIssueNumbers,
+} from "./pr-policy.mjs";
 
 const REPO = "Joaquinvesapa/gestion-arca";
 
@@ -26,6 +30,7 @@ function pr(overrides = {}) {
     headRepo: REPO,
     repo: REPO,
     getIssue,
+    stack: null,
     ...overrides,
   });
 }
@@ -151,5 +156,88 @@ describe("evaluatePullRequest", () => {
     const result = await pr({ baseRef: "main", headRef: "feat/x", body: "" });
     assert.equal(result.ok, false);
     assert.equal(result.errors.length, 2);
+  });
+});
+
+describe("findReferencedIssueNumbers", () => {
+  it("accepts Refs and Ref, with optional colon, case-insensitive, deduplicated", () => {
+    assert.deepEqual(findReferencedIssueNumbers("Refs #1, ref #2\nREFS: #3 Refs #3"), [1, 2, 3]);
+  });
+
+  it("ignores code, comments, line breaks, other repositories and keywords inside words", () => {
+    for (const body of [
+      "`Refs #7`",
+      "```\nRefs #7\n```",
+      "<!-- Refs #7 -->",
+      "Refs\n\n#7",
+      "Refs other/repo#7",
+      "Prefs #7",
+      "Closes #7",
+    ]) {
+      assert.deepEqual(findReferencedIssueNumbers(body), [], body);
+    }
+  });
+
+  it("handles an empty or missing body", () => {
+    assert.deepEqual(findReferencedIssueNumbers(null), []);
+  });
+});
+
+describe("evaluatePullRequest in a stack", () => {
+  const middle = { position: 1, size: 3 };
+  const closingError =
+    "Este PR es la capa 1 de 3 de un stack: no cierres el issue acá, se cerraría al mergear esta capa. Usá `Refs #<número>`; solo la capa de arriba lleva `Closes`.";
+  const missingError =
+    "Las capas intermedias de un stack referencian el issue de la feature con `Refs #<número>`.";
+
+  it("passes a layer below the top that refs an open issue", async () => {
+    assert.deepEqual(await pr({ stack: middle, body: "Refs #7" }), { ok: true, errors: [] });
+  });
+
+  it("fails a layer below the top that uses a closing keyword", async () => {
+    assert.deepEqual(await pr({ stack: middle, body: "Closes #7" }), {
+      ok: false,
+      errors: [closingError],
+    });
+  });
+
+  it("fails a layer below the top with a closing keyword even when it also refs", async () => {
+    assert.deepEqual(await pr({ stack: middle, body: "Refs #7\nCloses #7" }), {
+      ok: false,
+      errors: [closingError],
+    });
+  });
+
+  it("fails a layer below the top without Refs", async () => {
+    assert.deepEqual(await pr({ stack: middle, body: "Sin issue. Ver #7" }), {
+      ok: false,
+      errors: [missingError],
+    });
+  });
+
+  it("fails a layer below the top whose referenced issue is closed or missing", async () => {
+    assert.deepEqual(await pr({ stack: middle, body: "Refs #8\nRefs #404" }), {
+      ok: false,
+      errors: [
+        "#8 está cerrado: referenciá un issue abierto.",
+        "#404 no existe en este repositorio.",
+      ],
+    });
+  });
+
+  it("passes a layer below the top when at least one referenced issue is valid", async () => {
+    assert.deepEqual(await pr({ stack: middle, body: "Refs #8\nRefs #7" }), {
+      ok: true,
+      errors: [],
+    });
+  });
+
+  it("keeps the closing rule on the top layer", async () => {
+    const stack = { position: 3, size: 3 };
+    assert.deepEqual(await pr({ stack, body: "Closes #7" }), { ok: true, errors: [] });
+    assert.deepEqual(await pr({ stack, body: "Refs #7" }), {
+      ok: false,
+      errors: ["El PR tiene que cerrar un issue: agregá `Closes #<número>` en la descripción."],
+    });
   });
 });
