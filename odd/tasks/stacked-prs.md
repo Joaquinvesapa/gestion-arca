@@ -24,7 +24,7 @@ Test first, report, and only then decide whether to change CONTRIBUTING.md and A
 - T2 S3b Merge only the bottom layer, watch the automatic rebase, the reruns and the push run; then merge the remaining two together and watch the push run again. Inline.
 - T3 S3c Try auto-merge on the stack. Inline.
 - T4 S1-S2 Report the results to the user; update CONTRIBUTING.md and AGENTS.md only if the user adopts stacks. Done: results in L4, decisions in L5.
-- T5 S5 Stack-aware issue rule in `.github/scripts/pr-policy.mjs` (+ tests) and `.github/workflows/pr-policy.yml`. Worker. Risk: item 5 (merge guard in CI) -> independent verification.
+- T5 S5 Stack-aware issue rule in `.github/scripts/pr-policy.mjs` (+ tests) and `.github/workflows/pr-policy.yml`. Worker. Risk: item 5 (merge guard in CI) -> independent verification. Done: commit ead93c4
 - T6 S4, S6 Document the stack flow in CONTRIBUTING.md and AGENTS.md. Inline.
 - T7 S5-S6 Deliver T6 as a 2-layer stack once T5 is in `development` (pr-policy runs from the base branch) and check the new rule live.
 
