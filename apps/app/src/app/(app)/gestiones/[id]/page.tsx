@@ -1,5 +1,11 @@
 import { buttonVariants } from "@gestion-arca/ui/components/button";
-import { ArrowLeft, Clock, LoaderCircle, TriangleAlert } from "@gestion-arca/ui/components/icons";
+import {
+  ArrowLeft,
+  Clock,
+  Info,
+  LoaderCircle,
+  TriangleAlert,
+} from "@gestion-arca/ui/components/icons";
 import { cn } from "@gestion-arca/ui/lib/utils";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -37,6 +43,7 @@ import {
   type GestionJobView,
   type GestionKindView,
 } from "@/lib/gestiones";
+import { FILES_DELETED_LABEL, filesDeletedCallout } from "@/lib/retention-copy";
 import { requireUser } from "@/lib/session";
 
 const KIND_TITLES = { emitidos: "Emitidos", recibidos: "Recibidos" } as const;
@@ -212,46 +219,53 @@ export default async function GestionPage({ params, searchParams }: PageProps<"/
         ) : null}
       </section>
 
+      {detail.filesDeletedJobs > 0 ? (
+        <FilesDeletedCallout operationId={detail.operationId} />
+      ) : null}
+
       <div className="mt-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          {detail.files > 0 ? (
-            <a
-              href={`/api/artifacts/runs/${detail.id}/zip`}
-              download
-              className={buttonVariants({
-                variant: active > 0 ? "outline" : "default",
-                size: "lg",
-              })}
-            >
-              <ArchiveIcon aria-hidden="true" />
-              Descargar todo (ZIP)
-            </a>
-          ) : (
-            <button
-              type="button"
-              disabled
-              className={buttonVariants({ variant: "outline", size: "lg" })}
-            >
-              <ArchiveIcon aria-hidden="true" />
-              Descargar todo (ZIP)
-            </button>
-          )}
-          <p className="mt-1.5 text-[13px] text-muted-foreground">
-            {active > 0 ? "Por ahora incluye " : "Incluye "}
-            {constancia ? (
-              <>
-                <b>{detail.files} PDF</b> de los {done} trabajos listos. Cada constancia vale hasta
-                la fecha que dice su vigencia; te avisamos en la ficha del cliente antes de que
-                venza.
-              </>
+        {/* Nothing left to zip after the cleanup: no button, the callout says why. */}
+        {detail.files === 0 && detail.filesDeletedJobs > 0 ? null : (
+          <div>
+            {detail.files > 0 ? (
+              <a
+                href={`/api/artifacts/runs/${detail.id}/zip`}
+                download
+                className={buttonVariants({
+                  variant: active > 0 ? "outline" : "default",
+                  size: "lg",
+                })}
+              >
+                <ArchiveIcon aria-hidden="true" />
+                Descargar todo (ZIP)
+              </a>
             ) : (
-              <>
-                {detail.files} {detail.files === 1 ? "archivo" : "archivos"} de los {done} trabajos
-                listos: CSV de ARCA y Excel.
-              </>
+              <button
+                type="button"
+                disabled
+                className={buttonVariants({ variant: "outline", size: "lg" })}
+              >
+                <ArchiveIcon aria-hidden="true" />
+                Descargar todo (ZIP)
+              </button>
             )}
-          </p>
-        </div>
+            <p className="mt-1.5 text-[13px] text-muted-foreground">
+              {active > 0 ? "Por ahora incluye " : "Incluye "}
+              {constancia ? (
+                <>
+                  <b>{detail.files} PDF</b> de los {done} trabajos listos. Cada constancia vale
+                  hasta la fecha que dice su vigencia; te avisamos en la ficha del cliente antes de
+                  que venza.
+                </>
+              ) : (
+                <>
+                  {detail.files} {detail.files === 1 ? "archivo" : "archivos"} de los {done}{" "}
+                  trabajos listos: CSV de ARCA y Excel.
+                </>
+              )}
+            </p>
+          </div>
+        )}
         {failed > 0 && active === 0 ? (
           <div>
             <GestionRetry runId={detail.id} count={detail.retryableJobs} />
@@ -435,8 +449,32 @@ function JobNote({ job, operation }: { job: GestionJobView; operation: string })
   );
 }
 
+function FilesDeletedCallout({ operationId }: { operationId: string }) {
+  const callout = filesDeletedCallout(operationId);
+  return (
+    <div className="mt-4 flex gap-3 rounded-[10px] border border-border-strong bg-accent px-4 py-3.5">
+      <Info className="mt-0.5 size-5 flex-none text-primary" aria-hidden="true" />
+      <div>
+        <b className="block font-semibold">{callout.title}</b>
+        <span className="text-sm text-muted-foreground">
+          {callout.body}{" "}
+          <Link
+            href={callout.link.href}
+            className="font-semibold text-primary underline-offset-2 hover:underline"
+          >
+            {callout.link.label}
+          </Link>
+        </span>
+      </div>
+    </div>
+  );
+}
+
 function Results({ job, constancia }: { job: GestionJobView; constancia: boolean }) {
   if (job.phase === "fail") return <span className="text-muted-foreground">Sin archivos</span>;
+  if (job.filesDeleted) {
+    return <span className="text-muted-foreground">{FILES_DELETED_LABEL}</span>;
+  }
   if (constancia) {
     return (
       <div className="flex flex-col gap-2">
@@ -484,6 +522,8 @@ function DownloadLink({
 
 /** One PDF of a constancia job: title, vigencia, verificador and the download. */
 function DocumentCard({ job, doc }: { job: GestionJobView; doc: GestionDocumentView }) {
+  // A finished PDF without its artifact was removed by retention (S8): it disappears.
+  if (doc.state === "done" && doc.artifactId === null) return null;
   if (doc.state !== "done" || doc.artifactId === null) {
     return (
       <div className="grid grid-cols-[20px_minmax(0,1fr)] items-center gap-x-2.5 rounded-lg border border-dashed border-border bg-secondary px-2.5 py-2">

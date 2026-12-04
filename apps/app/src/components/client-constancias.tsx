@@ -30,6 +30,7 @@ import { toast } from "sonner";
 import { requestConstanciasAction } from "@/app/(app)/clientes/constancia-actions";
 // Types only: constancias.ts reads the database and must never reach the browser bundle.
 import type { ConstanciaPerson, ConstanciaState } from "@/lib/constancias";
+import { CONSTANCIA_RETENTION_HINT, EXPIRED_PDF_NOTE } from "@/lib/retention-copy";
 
 export interface ConstanciaPersonView extends ConstanciaPerson {
   /** Already formatted XX-XXXXXXXX-X. */
@@ -127,10 +128,40 @@ function Notice({ person, editHref }: { person: ConstanciaPersonView; editHref: 
   );
 }
 
+/** The latest constancia's PDF was deleted by the retention cleanup: vigencia and verificador stay. */
+function DeletedNote({ person }: { person: ConstanciaPersonView }) {
+  const doc = person.docs[0];
+  if (!doc) return null;
+  return (
+    <p className="flex items-start gap-1.5 text-[13px] text-muted-foreground">
+      <Info className="mt-0.5 size-4 flex-none" aria-hidden="true" />
+      <span>
+        {EXPIRED_PDF_NOTE}
+        {doc.validUntil ? (
+          <>
+            {" "}
+            Vigencia hasta el{" "}
+            <b className="text-foreground tabular-nums">{isoDay(doc.validUntil)}</b>
+          </>
+        ) : null}
+        {doc.verifier ? (
+          <>
+            {" "}
+            · Verificador <span className="font-mono tabular-nums">{doc.verifier}</span>
+          </>
+        ) : null}
+      </span>
+    </p>
+  );
+}
+
 function Docs({ person }: { person: ConstanciaPersonView }) {
+  const available = person.docs.filter(
+    (doc): doc is typeof doc & { artifactId: string } => doc.artifactId !== null,
+  );
   return (
     <ul className="flex flex-col gap-2" aria-label="Constancias descargadas">
-      {person.docs.map((doc) => (
+      {available.map((doc) => (
         <li
           key={doc.artifactId}
           className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-lg border border-border bg-card px-2.5 py-2"
@@ -319,7 +350,11 @@ export function ClientConstancias({
                         <span>Todavía no pedimos su constancia.</span>
                       )}
                     </p>
-                    {person.docs.length > 0 ? <Docs person={person} /> : null}
+                    {person.filesDeleted ? (
+                      <DeletedNote person={person} />
+                    ) : person.docs.length > 0 ? (
+                      <Docs person={person} />
+                    ) : null}
                     <Notice person={person} editHref={editHref} />
                   </>
                 ) : null}
@@ -352,8 +387,7 @@ export function ClientConstancias({
         “Sistema registral” delegado en ARCA.
       </p>
       <p className="mt-1 text-[13px] text-muted-foreground">
-        Acá ves la última constancia de cada persona. Las anteriores siguen en el detalle de la
-        gestión donde se descargaron.{" "}
+        {CONSTANCIA_RETENTION_HINT}{" "}
         <Link
           href="/gestiones"
           className="font-semibold text-primary underline-offset-2 hover:underline"

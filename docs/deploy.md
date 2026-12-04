@@ -139,7 +139,37 @@ not help if the VPS is lost.
 
 Files downloaded by bulk operations live in the `worker_storage` volume. The worker
 writes them; the app mounts the same volume read-only (`STORAGE_DIR=/data/storage`) to
-serve downloads (use an absolute path; a relative one is read relative to the worker's folder). If they need to be kept, back them up separately.
+serve downloads (use an absolute path; a relative one is read relative to the worker's folder).
+
+### Stored files: retention and cleanup
+
+**The `worker_storage` volume is not part of the database backups** (`backup.sh` dumps only
+Postgres). If the files must survive losing the VPS, back the volume up separately. Everything
+stored can be downloaded again from ARCA, which is why files are not kept forever.
+
+Each operation declares how long it keeps every kind of file it saves
+(`retention` in `packages/arca/src/operation.ts`, rules in `packages/arca/src/retention.ts`).
+The worker fixes the deletion date (`artifact.deleteAfter`) when it saves the file:
+
+| Files                                       | Kept until                                          |
+| ------------------------------------------- | --------------------------------------------------- |
+| Constancia de inscripción PDFs (both kinds) | 90 days after the vencimiento (end of the vigencia) |
+| Same, when ARCA showed no vigencia          | 120 days after it was saved                         |
+| Mis Comprobantes Excel and CSV              | 6 months (183 days) after it was downloaded         |
+
+A new operation or document type joins the cleanup by declaring its retention; saving a kind
+without one fails the job (there is no "keep forever"). Files saved before this existed got their
+date from the same rules when the `artifact_retention` migration ran.
+
+A worker task scheduled with pg-boss runs **every day at 03:00 (Buenos Aires time)**. In batches,
+for each artifact past its `deleteAfter` it deletes the file (a missing file is fine), then the
+row, and marks the job's `filesDeletedAt` once it has no file left. A stored path that resolves
+outside `STORAGE_DIR` is skipped and never touched. The log line is counts only:
+`cleanup: deleted=<n> skipped=<n> failed=<n>`; a non-zero `skipped` or `failed` needs a look.
+
+After the cleanup the gestión keeps its jobs and statuses and shows «Archivos eliminados» with no
+downloads (and no ZIP when nothing is left); a constancia keeps its vigencia and verificador in
+the client view, and the accountant can ask for a new one.
 
 ## 8. Operations
 

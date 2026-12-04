@@ -588,6 +588,8 @@ export interface GestionJobView {
   kinds: GestionKindView[];
   /** Constancia runs only (empty otherwise): Inscripción first, then Opción - Monotributo. */
   documents: GestionDocumentView[];
+  /** The retention cleanup deleted this job's files; the job and its status stay. */
+  filesDeleted: boolean;
   /** ARCA showed this person as monotributista in a finished constancia job. */
   monotributista: boolean;
   /** Informative mismatch between the client's marking and ARCA (S6); the job stays successful. */
@@ -610,6 +612,8 @@ export interface GestionDetail {
   state: OverallState;
   /** Files of the finished jobs: what "Descargar todo (ZIP)" holds. */
   files: number;
+  /** Jobs whose files the retention cleanup deleted. */
+  filesDeletedJobs: number;
   retryableJobs: number;
 }
 
@@ -642,6 +646,7 @@ export async function getGestion(userId: string, runId: string): Promise<Gestion
           error: true,
           errorCode: true,
           result: true,
+          filesDeletedAt: true,
           client: { select: { name: true, cuit: true, ivaCondition: true } },
           artifacts: { select: { id: true, kind: true } },
           registrationCertificates: {
@@ -690,7 +695,7 @@ export async function getGestion(userId: string, runId: string): Promise<Gestion
         validUntil: cert.validUntil?.toISOString().slice(0, 10) ?? null,
         verifier: cert.verifier,
       }));
-      files += documents.length;
+      files += documents.filter((doc) => doc.artifactId !== null).length;
       const stored = constanciaResultSchema.safeParse(job.result);
       monotributista = stored.success
         ? stored.data.monotributista
@@ -760,6 +765,7 @@ export async function getGestion(userId: string, runId: string): Promise<Gestion
       advice: failed ? failureAdvice(job.error, isConstancia ? job.errorCode : null) : null,
       kinds,
       documents,
+      filesDeleted: job.filesDeletedAt !== null,
       monotributista,
       notice,
     };
@@ -780,6 +786,7 @@ export async function getGestion(userId: string, runId: string): Promise<Gestion
     progress: runProgress(phases),
     state: overallState(phases),
     files,
+    filesDeletedJobs: jobs.filter((job) => job.filesDeleted).length,
     retryableJobs: jobs.filter((job) => job.retryable).length,
   };
 }

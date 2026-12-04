@@ -54,6 +54,28 @@ describe("constanciaState", () => {
 });
 
 describe("buildConstanciaPeople", () => {
+  it("keeps the vigencia and verificador when the PDF was deleted, and still lets them ask a new one", () => {
+    const person = own([cert({ validUntil: "2026-09-01", artifactId: null, fileName: null })]);
+    expect(person).toMatchObject({
+      state: "vencida",
+      filesDeleted: true,
+      needsRequest: true,
+      docs: [
+        {
+          kind: "INSCRIPCION",
+          artifactId: null,
+          validUntil: "2026-09-01",
+          verifier: "840216395027",
+        },
+      ],
+    });
+  });
+
+  it("is not filesDeleted while the PDF exists", () => {
+    expect(own([cert()]).filesDeleted).toBe(false);
+    expect(own([]).filesDeleted).toBe(false);
+  });
+
   it("lists the own person first, then represented ones; Nunca descargada without certificates", () => {
     const people = buildConstanciaPeople(client(), [], TODAY);
     expect(people.map((p) => [p.cuit, p.own, p.state])).toEqual([
