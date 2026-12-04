@@ -60,7 +60,9 @@ gh pr edit <pr> --title "<commit message>" --body "<Refs or Closes line + templa
    PR joins a stack. A push or an edit to the description runs it again. Until
    then a PR keeps its previous result: a bottom PR that passed with `Closes`
    before joining a stack still shows green, and merging it would close the
-   feature issue. Edit it to `Refs` and let the check run again.
+   feature issue. Edit it to `Refs` and let the check run again. Confirm that a
+   new `pr-policy` run started for every layer (`gh pr checks <pr>`): GitHub
+   sometimes skips the run for an edit; edit the description again if so.
 2. **Checks.** Each layer needs `pr-policy` and `ci` green, plus every layer
    below it. If `development` moved, use _Rebase stack_ on GitHub or
    `gh stack sync`, which rebases the layers and runs their checks again.
