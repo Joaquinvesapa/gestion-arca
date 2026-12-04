@@ -351,7 +351,7 @@ body{width:100%;max-width:1440px}
 <div class="demobar" role="group" aria-label="Estados de la propuesta (solo demo)">
   <span>Demo</span>
   <div class="grp" id="d-view" role="group" aria-label="Estado de la gestión">
-    <button data-v="partial" aria-pressed="true">Terminó con fallas</button><button data-v="running" aria-pressed="false">En curso</button><button data-v="ok" aria-pressed="false">Completada</button>
+    <button data-v="partial" aria-pressed="true">Terminó con fallas</button><button data-v="running" aria-pressed="false">En curso</button><button data-v="ok" aria-pressed="false">Completada</button><button data-v="gone" aria-pressed="false">Archivos eliminados</button>
   </div>
 </div>
 <div id="v-detail"></div>
@@ -451,6 +451,7 @@ function slug(k) { return k === INS ? "inscripcion" : "opcion-monotributo"; }
 function fname(j, d) { return "constancia-" + slug(d.k) + "_" + j.pcuit.replace(/-/g, "") + ".pdf"; }
 function results(j) {
   if (j.st === "fail") return '<span class="res-none">Sin archivos</span>';
+  if (G.gone) return '<span class="res-none">Archivos eliminados</span>';
   return '<div class="docs">' + j.docs.map(function (d) {
     if (d.s === "done") {
       return '<div class="doc">' + ic("pdf") + '<span class="dn">' + d.k + '</span><span class="da"><button type="button" class="btn btn-s btn-sm" data-dl="' + fname(j, d) + '" aria-label="Descargar PDF de ' + d.k + ", " + esc(j.person) + '">' + ic("download") + "PDF</button></span>" +
@@ -486,7 +487,8 @@ function paintDetail() {
     '<div class="overall"><div class="overall-top"><b class="num">' + done + " de " + total + " trabajos listos</b><span class='help'>" + (active > 0 ? "Quedan unos " + (waiting.length * 2 + 1) + " min aproximados" : fails > 0 ? fails + (fails === 1 ? " trabajo falló" : " trabajos fallaron") : "Terminó sin fallas") + '</span></div><div class="progress ' + bar + '" role="progressbar" aria-label="Avance de la gestión" aria-valuemin="0" aria-valuemax="' + total + '" aria-valuenow="' + done + '"><span style="width:' + pct + '%"></span></div></div>' +
     (active > 0 ? '<div class="callout" style="margin-top:16px"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg><div><b>Esto lleva su tiempo, y es a propósito</b><span>Entramos a ARCA de a un cliente por vez, con 45 a 120 segundos entre ingresos, para que no nos tome como un robot. Podés cerrar esta pantalla: la gestión sigue y los PDF quedan guardados.</span></div></div>' : "") +
     "</section>" +
-    '<div class="actions-bar"><div><button type="button" class="btn ' + (active > 0 ? "btn-s" : "btn-p") + '" data-dl="constancias-inscripcion_20261204.zip"' + (files ? "" : " disabled") + ">" + ic("archive") + "Descargar todo (ZIP)</button><p class='zip-help'>" + (active > 0 ? "Por ahora incluye " : "Incluye ") + "<b>" + files + " PDF</b> de los " + done + " trabajos listos. Cada constancia vale hasta la fecha que dice su vigencia; te avisamos en la ficha del cliente antes de que venza.</p></div>" +
+    (G.gone ? '<div class="callout" style="margin-top:16px"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg><div><b>Los PDF de esta gestión ya se eliminaron</b><span>Guardamos cada constancia hasta 90 días después de su vencimiento y después la borramos. Los trabajos y sus estados quedan acá. Si necesitás una constancia, pedila de nuevo desde la ficha del cliente. <a class="linklike" href="#ficha" data-nav="Fichas de clientes">Ir a Clientes</a></span></div></div>' : "") +
+    '<div class="actions-bar">' + (G.gone ? "" : '<div><button type="button" class="btn ' + (active > 0 ? "btn-s" : "btn-p") + '" data-dl="constancias-inscripcion_20261204.zip"' + (files ? "" : " disabled") + ">" + ic("archive") + "Descargar todo (ZIP)</button><p class='zip-help'>" + (active > 0 ? "Por ahora incluye " : "Incluye ") + "<b>" + files + " PDF</b> de los " + done + " trabajos listos. Cada constancia vale hasta la fecha que dice su vigencia; te avisamos en la ficha del cliente antes de que venza.</p></div>") +
     (fails > 0 && active === 0 ? '<div><button type="button" class="btn btn-s" id="retry"' + (retryable.length ? "" : " disabled") + ">" + ic("retry") + "Reintentar fallidos (" + retryable.length + ")</button><p class='zip-help' style='max-width:46ch'>" + (blocked > 0 ? blocked + (blocked === 1 ? " falló por algo que tenés que corregir primero" : " fallaron por algo que tenés que corregir primero") + " (clave o relaciones): no se reintentan hasta entonces." : "Solo se vuelven a correr los trabajos que fallaron.") + "</p></div>" : "") + "</div>";
   var labels = [["all", "Todos"], ["queue", "En cola"], ["turn", "Esperando turno"], ["login", "Ingresando a ARCA"], ["print", "Generando PDF"], ["done", "Listos"], ["fail", "Fallaron"], ["warn", "Con aviso"]];
   h += '<div class="filters" role="group" aria-label="Filtrar trabajos por estado">' + labels.filter(function (x) { return x[0] === "all" || c[x[0]] > 0 || FILTER === x[0]; }).map(function (x) { return '<button type="button" data-f="' + x[0] + '" aria-pressed="' + (FILTER === x[0]) + '">' + x[1] + ' <span class="n">' + c[x[0]] + "</span></button>"; }).join("") + "</div>";
@@ -528,7 +530,8 @@ document.addEventListener("click", function (e) {
 rdlg.addEventListener("close", function () { if (rdlg.returnValue === "ok") retryJobs(rdlg._idx); rdlg.returnValue = ""; });
 function show(v) {
   TICK.forEach(clearTimeout); TICK = []; FILTER = "all";
-  G = v === "running" ? mkRunning() : mkPartial(v === "ok");
+  G = v === "running" ? mkRunning() : mkPartial(v === "ok" || v === "gone");
+  if (v === "gone") { G.gone = true; G.at = "20/05/2026 · 09:40"; }
   paintDetail();
 }
 demoGroup("#d-view", show);

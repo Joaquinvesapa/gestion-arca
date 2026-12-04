@@ -21,6 +21,13 @@ Diagnosed on 2026-12-04 with a live read-only reconnaissance over Murias (monotr
   - The launcher shows the "Monotributista" pill from the marking or from the last constancia run.
 - S7 Expiry and history (L7): "Vence pronto" = 7 days or fewer before the vigencia ends ("7 días (propuesto)"); older constancias "Siguen en el detalle de su gestión" (the client view shows the latest per person); a single-person request from the client view "Crea una gestión normal (propuesto)".
 
+- S8 File retention (L17, L18): "Quiero que hagamos la 1 mas que nada, que quiero que entre con nuestra feature. y tenemos que tenerlo en cuenta tambien para documentos que necesitemos descargar mas adelante que tengan vencimientos tambien de manera que se sumen a la limpieza"
+  - Files with a vencimiento (constancias): deleted "90 días después del vencimiento (Recomendado)".
+  - Files without a vencimiento (Mis Comprobantes Excel and CSV): kept "6 meses (Recomendado)" from the download.
+  - When a file is deleted: "Desaparece de la gestión" (the file and its download disappear; the job and its status stay).
+  - Generic: every operation declares the retention of each artifact kind it saves (after its vencimiento, or after its creation), so future documents with vencimientos join the cleanup by declaring it; the deletion date is fixed when the file is saved and a scheduled worker task deletes what is due.
+  - Design (L18): "Sí, lo miro antes (Recomendado)" — artboards 02 and 03 show the result before implementing.
+
 ## Tasks
 
 - T1 [S2, S3, S5] (commit 3f34ec7: ~1.9k lines of self-contained HTML artboards that cannot be split; publish as its own PR) Design under `design/constancia-inscripcion/` (launcher with operation choice, gestión detail with PDFs and vigencia, client view with "vigente hasta"); user approval before any UI code. Route: worker (design). Status: approved (L7), S6 adjustments applied (L8).
@@ -30,6 +37,9 @@ Diagnosed on 2026-12-04 with a live read-only reconnaissance over Murias (monotr
 - T5 [S3, S5, S6] (commits 1c8d13d, 2298117) App gestión detail (artboard 02): PDFs with vigencia and verificador, mismatch warnings, ZIP. Route: with T4 or worker.
 - T6 [S3, S6, S7] (commit 2e169a8) App client view block (artboard 03): latest constancia per person, Vigente / Vence pronto (≤ 7 days) / Vencida / Nunca descargada, mismatch notice. Route: with T5 or worker.
 - T7 [S1–S7] Independent verification of risk items, live run with Murias and Sucesión, docs (PRD, README operations). Route: gentle-ai-verify + inline.
+
+- T8 [S8] ✅ Design: show in artboards 02 and 03 how a gestión and the client view look after files were deleted by retention. Route: worker (design); user approval.
+- T9 [S8] Retention: per-kind retention declared by operations, deletion date stored with each artifact when saved, scheduled worker cleanup (files + artifact rows), app without the deleted files; docs. Route: worker. Risk: item 1 (deletes stored files and rows) → independent verify.
 
 ## Log
 
@@ -49,3 +59,6 @@ Diagnosed on 2026-12-04 with a live read-only reconnaissance over Murias (monotr
 - L14 (live run, 2026-12-04): first live gestión from the app (Murias + Sucesión): job Murias printed Inscripción and Opción - Monotributo (selector, redirect and Opción layout work live; vigencia and verificador on both), Sucesión printed Inscripción; session reused for the second job. Each PDF is 1 page A4 from `page.pdf` with print media.
 - L15 (user, 2026-12-04, requirement change): "Necesito que hagamos un cambio, porque ahora lo que estamos haciendo es imprimir solo lo que es la constancia como se ve pero sin usar la funcionlidad de imprimir de la pagina, pero hay cosas que faltan en la constancia que armamos, asi que para asegurarnos de que vamos a tener ese formato exacto quiero que usemos el boton de imprimi pantalla ahi y descarguemos ese PDF que se arma, podemos?"
 - L16 (evidence, 2026-12-04, L15 change): reference PDFs saved by the user with IMPRIMIR PANTALLA (Chrome 157 "Guardar como PDF"): Letter, Chrome header (short date and time, page title) and footer (Sistema Registral URL `ResponsiveIndexInternetAction.do?idPersona=<CUIT>`, "1/1"), no background graphics. The button only calls `self.print()` (no ARCA-generated PDF; headless Chromium has no print dialog). Change: the operation clicks IMPRIMIR PANTALLA, captures the `print()` call and prints with the same engine and the dialog's settings (Letter, header/footer templates measured on the references). RED 2 tests (Letter page; no button → UNEXPECTED_PAGE, nothing saved), GREEN arca 123/123. Live runs on Murias: every word of both PDFs at the same position (±0.5pt) as the references except the time, hora and verificador, which change on each emission. PDF metadata Title is the constancia's title (the reference has the portal page title).
+- L17 (user, 2026-12-04, scope addition after the storage discussion: files live on disk in `STORAGE_DIR` / the `worker_storage` volume, nothing deletes them, everything stored can be downloaded again from ARCA): "Quiero que hagamos la 1 mas que nada, que quiero que entre con nuestra feature. y tenemos que tenerlo en cuenta tambien para documentos que necesitemos descargar mas adelante que tengan vencimientos tambien de manera que se sumen a la limpieza" (1 = retention policy that deletes old files and keeps their record marked as expired).
+- L18 (user, 2026-12-04, retention decisions): constancias = "90 días después del vencimiento (Recomendado)"; sin vencimiento = "6 meses (Recomendado)"; al borrar = "Desaparece de la gestión"; diseño = "Sí, lo miro antes (Recomendado)".
+- L19 (user, 2026-12-04): T8 design (02 «Archivos eliminados» demo state with run-level callout; 03 «Taller Rinaldi SRL» expired >90 days without PDF, vigencia and verificador kept) = "Aprobado".
