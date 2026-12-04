@@ -5,6 +5,7 @@ import {
   evaluatePullRequest,
   findClosingIssueNumbers,
   findReferencedIssueNumbers,
+  parseStack,
 } from "./pr-policy.mjs";
 
 const REPO = "Joaquinvesapa/gestion-arca";
@@ -208,6 +209,45 @@ describe("evaluatePullRequest in a stack", () => {
     });
   });
 
+  it("fails a layer below the top that closes by owner/repo or URL", async () => {
+    for (const body of [
+      `Refs #7\nCloses ${REPO}#7`,
+      `Refs #7\nfixes other/repo#7`,
+      `Refs #7\nCloses https://github.com/${REPO}/issues/7`,
+    ]) {
+      assert.deepEqual(
+        await pr({ stack: middle, body }),
+        { ok: false, errors: [closingError] },
+        body,
+      );
+    }
+  });
+
+  it("fails a layer below the top that hides a closing keyword behind code or comment markup", async () => {
+    for (const body of [
+      "Refs #7\n```x```\nCloses #7",
+      "Refs #7\ntexto <!-- sin cerrar\nCloses #7",
+      "Refs #7 \\`Closes #7\\`",
+    ]) {
+      assert.deepEqual(
+        await pr({ stack: middle, body }),
+        { ok: false, errors: [closingError] },
+        body,
+      );
+    }
+  });
+
+  it("keeps the pre-stack rule for the top layer and single-PR stacks", async () => {
+    for (const stack of [null, { position: 3, size: 3 }, { position: 1, size: 1 }]) {
+      assert.deepEqual(await pr({ stack, body: "Closes #7" }), { ok: true, errors: [] });
+      assert.deepEqual(
+        await pr({ stack, baseRef: "main", headRef: "development", body: "Closes #10" }),
+        { ok: true, errors: [] },
+      );
+      assert.equal((await pr({ stack, body: "Refs #7" })).ok, false);
+    }
+  });
+
   it("fails a layer below the top without Refs", async () => {
     assert.deepEqual(await pr({ stack: middle, body: "Sin issue. Ver #7" }), {
       ok: false,
@@ -239,5 +279,27 @@ describe("evaluatePullRequest in a stack", () => {
       ok: false,
       errors: ["El PR tiene que cerrar un issue: agregá `Closes #<número>` en la descripción."],
     });
+  });
+});
+
+describe("parseStack", () => {
+  it("reads position and size, and null when the PR is not in a stack", () => {
+    assert.deepEqual(parseStack({ stack: { number: 91, position: 1, size: 3 } }), {
+      position: 1,
+      size: 3,
+    });
+    assert.equal(parseStack({ number: 86 }), null);
+    assert.equal(parseStack({ stack: null }), null);
+  });
+
+  it("fails on a stack without a valid position and size", () => {
+    for (const stack of [
+      {},
+      { position: "1", size: 3 },
+      { position: 0, size: 3 },
+      { position: 4, size: 3 },
+    ]) {
+      assert.throws(() => parseStack({ stack }), /stack inválido/, JSON.stringify(stack));
+    }
   });
 });

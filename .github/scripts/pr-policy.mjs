@@ -17,6 +17,12 @@ const RELEASE_LABEL = "release";
 // Keyword and number on the same line, as GitHub requires to link the issue.
 const CLOSING_REFERENCE = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?[ \t]+#(\d+)\b/gi;
 const REFERENCE = /\bref(?:s)?:?[ \t]+#(\d+)\b/gi;
+// Any closing keyword followed by any issue reference GitHub could honor
+// (#N, owner/repo#N or an issue URL). Checked on the raw body, without
+// stripping code or comments: stricter than GitHub on purpose, because a layer
+// below the top of a stack must never close the feature issue.
+const ANY_CLOSING_REFERENCE =
+  /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?:#\d|[\w.-]+\/[\w.-]+#\d|https?:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/\d)/i;
 // Markdown that GitHub does not scan for references (unterminated runs to the end).
 const NOT_LINKED = [
   /<!--[\s\S]*?(?:-->|$)/g,
@@ -89,7 +95,7 @@ export async function evaluatePullRequest(pr) {
   const belowTop = pr.stack !== null && pr.stack.position < pr.stack.size;
   let numbers = findClosingIssueNumbers(pr.body);
   if (belowTop && pr.stack) {
-    if (numbers.length > 0) {
+    if (ANY_CLOSING_REFERENCE.test(pr.body ?? "")) {
       errors.push(
         `Este PR es la capa ${pr.stack.position} de ${pr.stack.size} de un stack: no cierres el issue acá, se cerraría al mergear esta capa. Usá \`Refs #<número>\`; solo la capa de arriba lleva \`Closes\`.`,
       );
@@ -163,8 +169,29 @@ async function readStack(repo, token, number) {
     },
   });
   if (!response.ok) throw new Error(`GitHub API ${response.status} al leer el stack de #${number}`);
-  const { stack } = await response.json();
-  return stack ? { position: stack.position, size: stack.size } : null;
+  return parseStack(await response.json());
+}
+
+/**
+ * The PR's place in its stack, from the REST pull request resource. The
+ * `stack` field is absent or null outside a stack; anything else that is not a
+ * valid position and size fails the check instead of falling back.
+ * @param {{ stack?: unknown }} pull
+ * @returns {{ position: number, size: number } | null}
+ */
+export function parseStack(pull) {
+  const stack = pull.stack;
+  if (stack === undefined || stack === null) return null;
+  const { position, size } = /** @type {{ position?: unknown, size?: unknown }} */ (stack);
+  if (
+    !Number.isInteger(position) ||
+    !Number.isInteger(size) ||
+    Number(position) < 1 ||
+    Number(position) > Number(size)
+  ) {
+    throw new Error(`La API devolvió un stack inválido: ${JSON.stringify(stack)}`);
+  }
+  return { position: Number(position), size: Number(size) };
 }
 
 /** @param {string} name */
