@@ -2,13 +2,13 @@ import { Badge } from "@gestion-arca/ui/components/badge";
 import { CircleX, Clock, LoaderCircle, TriangleAlert } from "@gestion-arca/ui/components/icons";
 
 import { CircleCheckIcon, HourglassIcon } from "@/components/gestion-icons";
-import { OVERALL_LABELS, PHASE_LABELS, type OverallState, type Phase } from "@/lib/gestion-states";
+import { OVERALL_LABELS, phaseLabel, type OverallState, type Phase } from "@/lib/gestion-states";
 
 const spin = "animate-spin motion-reduce:animate-none";
 
 /** State of one job: always icon + text, never color alone. */
-export function PhaseBadge({ phase }: { phase: Phase }) {
-  const label = PHASE_LABELS[phase];
+export function PhaseBadge({ phase, operation }: { phase: Phase; operation?: string }) {
+  const label = phaseLabel(phase, operation);
   switch (phase) {
     case "queue":
       return (

@@ -8,6 +8,7 @@ vi.mock("server-only", () => ({}));
 
 import {
   resolveArtifactPath,
+  runZipName,
   sanitizeZipName,
   storageDirFromEnv,
   uniqueZipNames,
@@ -107,5 +108,16 @@ describe("uniqueZipNames", () => {
       "a-3.csv",
       "b",
     ]);
+  });
+});
+
+describe("runZipName", () => {
+  it("names the ZIP after the operation, with the run's last 8 characters", () => {
+    expect(runZipName("mis-comprobantes", "0192-aaaa-bbbbccdd")).toBe(
+      "mis-comprobantes_bbbbccdd.zip",
+    );
+    expect(runZipName("constancia-inscripcion", "0192-aaaa-bbbbccdd")).toBe(
+      "constancia-inscripcion_bbbbccdd.zip",
+    );
   });
 });

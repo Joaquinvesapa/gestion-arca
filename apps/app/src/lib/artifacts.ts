@@ -93,6 +93,21 @@ export interface RunArtifactFile {
   path: string;
 }
 
+/** File name of "Descargar todo (ZIP)": the operation's name and the run's last 8 characters. */
+export function runZipName(operationType: string, runId: string): string {
+  const prefix = operationType === "constancia-inscripcion" ? operationType : "mis-comprobantes";
+  return `${prefix}_${runId.slice(-8)}.zip`;
+}
+
+/** The operation of a gestión of the accountant, or null when it is not theirs. */
+export async function getOwnedRunOperation(userId: string, runId: string): Promise<string | null> {
+  const run = await prisma.operationRun.findFirst({
+    where: { id: runId, userId, operationType: { in: publicOperationIds() } },
+    select: { operationType: true },
+  });
+  return run?.operationType ?? null;
+}
+
 /** The files of a run the accountant owns; null when the run is not theirs. */
 export async function listRunArtifacts(
   userId: string,

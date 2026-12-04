@@ -20,6 +20,7 @@ import {
   Lock,
   Search,
   ShieldCheck,
+  Users,
 } from "@gestion-arca/ui/components/icons";
 import { Input } from "@gestion-arca/ui/components/input";
 import { Play } from "@gestion-arca/ui/components/sidebar";
@@ -29,7 +30,8 @@ import * as React from "react";
 import { toast } from "sonner";
 
 import { checkGestionPeriodAction, launchGestionAction } from "@/app/(app)/gestiones/actions";
-import { ChevronRightIcon, CircleCheckIcon } from "@/components/gestion-icons";
+import { ConstanciaStatus, MonotributistaPill } from "@/components/constancia-status";
+import { ChevronRightIcon, CircleCheckIcon, FileIcon, SheetIcon } from "@/components/gestion-icons";
 import { formatDate } from "@/lib/client-labels";
 import { CREDENTIAL_STATUS_LABELS } from "@/lib/credential-status";
 import { formatCuit } from "@/lib/cuit";
@@ -44,20 +46,40 @@ import {
   setClientSelected,
   setPersonSelected,
   summarizeSelection,
-  type FormClient,
-  type FormPerson,
   type KindChoice,
   type Selection,
 } from "@/lib/gestion-form";
 import { inclusiveDays, periodPresets, yesterdayOf } from "@/lib/gestion-presets";
-import { isoToDisplay, kindsLabel } from "@/lib/gestion-states";
+import {
+  CONSTANCIA_OPERATION_ID,
+  estimateConstanciaSeconds,
+  isoToDisplay,
+  kindsLabel,
+  operationTitle,
+  worstConstancia,
+  type LauncherClient,
+  type LauncherPerson,
+} from "@/lib/gestion-states";
 
 export interface GestionOperation {
   id: string;
   label: string;
 }
 
-type ListFilter = "all" | "relations" | "off";
+type ListFilter = "all" | "need" | "relations" | "off";
+
+const REGISTRAL_SERVICE = "Sistema registral";
+
+const OPERATION_HINTS: Record<string, { hint: string; icon: typeof FileIcon }> = {
+  "mis-comprobantes": {
+    hint: "Emitidos y recibidos de un período, en CSV y Excel.",
+    icon: SheetIcon,
+  },
+  [CONSTANCIA_OPERATION_ID]: {
+    hint: "El PDF oficial de ARCA, con su vigencia y su verificador.",
+    icon: FileIcon,
+  },
+};
 
 const KIND_OPTIONS: { value: KindChoice; title: string; hint: string }[] = [
   { value: "emitidos", title: "Emitidos", hint: "Los que emitió el cliente" },
@@ -70,8 +92,18 @@ const PILL =
 const INLINE_LINK = "font-medium text-primary underline-offset-2 hover:underline";
 const PRESSED = "aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:font-semibold";
 
-function hasRelations(c: FormClient): boolean {
+function hasRelations(c: LauncherClient): boolean {
   return c.hasRelations || c.persons.length > 1;
+}
+
+/** A client's constancia is its worst person's (only the persons it can run on count). */
+function clientConstancia(c: LauncherClient) {
+  return worstConstancia(c.persons.filter((p) => p.registral).map((p) => p.constancia));
+}
+
+function needsConstancia(c: LauncherClient): boolean {
+  const worst = clientConstancia(c);
+  return worst !== null && worst.status !== "ok";
 }
 
 function plural(n: number, one: string, many: string): string {
@@ -86,17 +118,29 @@ const checkboxClass = "size-[18px] flex-none accent-primary";
 
 /** "Nueva gestión" (design/mis-comprobantes/02-tabla-de-clientes.html). */
 export function GestionLauncher({
-  clients,
+  clients: allClients,
   operations,
   today,
 }: {
-  clients: FormClient[];
+  clients: LauncherClient[];
   operations: GestionOperation[];
   today: string;
 }) {
   const presets = React.useMemo(() => periodPresets(today), [today]);
   const initial = presets[0]!;
   const [operationId, setOperationId] = React.useState(operations[0]?.id ?? "");
+  const isConstancia = operationId === CONSTANCIA_OPERATION_ID;
+  // The service each operation needs decides which persons can be chosen.
+  const clients = React.useMemo(
+    () =>
+      isConstancia
+        ? allClients.map((c) => ({
+            ...c,
+            persons: c.persons.map((p) => ({ ...p, hasService: p.registral })),
+          }))
+        : allClients,
+    [allClients, isConstancia],
+  );
   const [kind, setKind] = React.useState<KindChoice>("ambos");
   const [from, setFrom] = React.useState(initial.from);
   const [to, setTo] = React.useState(initial.to);
@@ -120,7 +164,7 @@ export function GestionLauncher({
 
   const periodId = `${from}|${to}`;
   React.useEffect(() => {
-    if (!from || !to) return;
+    if (isConstancia || !from || !to) return;
     let cancelled = false;
     void checkGestionPeriodAction({ dateFrom: from, dateTo: to }).then((result) => {
       if (!cancelled) {
@@ -130,11 +174,12 @@ export function GestionLauncher({
     return () => {
       cancelled = true;
     };
-  }, [from, to, periodId]);
+  }, [from, to, periodId, isConstancia]);
 
-  // null while the server has not answered for the current dates.
-  const issues: string[] | null =
-    !from || !to
+  // null while the server has not answered for the current dates. The constancia has no period.
+  const issues: string[] | null = isConstancia
+    ? []
+    : !from || !to
       ? ["Completá las dos fechas."]
       : verified.period === periodId
         ? verified.issues
@@ -146,8 +191,13 @@ export function GestionLauncher({
   const counts = summarizeSelection(selection);
   const kinds = kindsFor(kind);
   const estimateInput = { clients: counts.clients, persons: counts.persons, kinds: kinds.length };
-  const estimate = estimateSeconds(estimateInput);
-  const estimateText = estimate ? formatEstimate(estimate, estimateInput) : null;
+  const estimate = isConstancia
+    ? estimateConstanciaSeconds(estimateInput)
+    : estimateSeconds(estimateInput);
+  // kinds: 2 skips the "menos de 1 minuto" shortcut, which is for one download of one kind.
+  const estimateText = estimate
+    ? formatEstimate(estimate, isConstancia ? { ...estimateInput, kinds: 2 } : estimateInput)
+    : null;
   const blocker = issues?.[0] ?? (counts.clients === 0 ? "Elegí al menos un cliente." : null);
   const canLaunch = issues !== null && issues.length === 0 && counts.clients > 0 && !pending;
 
@@ -155,12 +205,14 @@ export function GestionLauncher({
     const q = query.trim().toLowerCase();
     const matches = !q || c.name.toLowerCase().includes(q) || c.cuit.includes(digits(q));
     if (!matches) return false;
+    if (filter === "need") return blockReason(c) === null && needsConstancia(c);
     if (filter === "relations") return hasRelations(c);
     if (filter === "off") return blockReason(c) !== null;
     return true;
   });
   const filterCounts: Record<ListFilter, number> = {
     all: clients.length,
+    need: clients.filter((c) => blockReason(c) === null && needsConstancia(c)).length,
     relations: clients.filter(hasRelations).length,
     off: clients.length - runnable.length,
   };
@@ -186,15 +238,36 @@ export function GestionLauncher({
     );
   }
 
+  function chooseOperation(id: string) {
+    setOperationId(id);
+    if (id !== CONSTANCIA_OPERATION_ID)
+      setFilter((current) => (current === "need" ? "all" : current));
+    // Persons that lack the new operation's service leave the selection.
+    setSelection((current) => {
+      const next: Selection = {};
+      for (const [clientId, cuits] of Object.entries(current)) {
+        const client = allClients.find((c) => c.id === clientId);
+        const kept = cuits.filter((cuit) => {
+          const person = client?.persons.find((p) => p.cuit === cuit);
+          return (
+            person !== undefined &&
+            (id === CONSTANCIA_OPERATION_ID ? person.registral : person.hasService)
+          );
+        });
+        if (kept.length > 0) next[clientId] = kept;
+      }
+      return next;
+    });
+  }
+
   function launch() {
     startTransition(async () => {
-      const result = await launchGestionAction({
-        operation: operationId,
-        kinds,
-        dateFrom: from,
-        dateTo: to,
-        targets: Object.entries(selection).map(([clientId, cuits]) => ({ clientId, cuits })),
-      });
+      const targets = Object.entries(selection).map(([clientId, cuits]) => ({ clientId, cuits }));
+      const result = await launchGestionAction(
+        isConstancia
+          ? { operation: operationId, targets }
+          : { operation: operationId, kinds, dateFrom: from, dateTo: to, targets },
+      );
       setConfirmOpen(false);
       if (!result.ok) {
         toast.error(result.error);
@@ -245,127 +318,147 @@ export function GestionLauncher({
           <h2 id="t-op" className="sr-only">
             Operación y tipo
           </h2>
-          <fieldset className="flex min-w-0 flex-col gap-1.5 border-0 p-0">
+          <fieldset className="flex min-w-0 flex-col gap-2.5 border-0 p-0">
             <legend className="mb-1.5 text-sm font-semibold">Operación</legend>
-            <div className="flex flex-wrap items-center gap-2">
-              {operations.map((o) => (
-                <button
-                  key={o.id}
-                  type="button"
-                  aria-pressed={o.id === operationId}
-                  onClick={() => setOperationId(o.id)}
-                  className={cn(
-                    "inline-flex min-h-10 items-center gap-2 rounded-md border px-3.5 py-2 text-sm",
-                    o.id === operationId
-                      ? "border-primary bg-accent font-semibold text-foreground"
-                      : "border-border-strong bg-card text-muted-foreground",
-                  )}
-                >
-                  {o.label}
-                </button>
-              ))}
-              <p className="w-full text-[13px] text-muted-foreground">
-                <span className={cn(PILL, "mr-1.5")}>Próximamente</span>
-                Constancia de inscripción y Cuentas tributarias.
-              </p>
-            </div>
-          </fieldset>
-          <fieldset className="min-w-0 border-0 p-0">
-            <legend className="mb-2 text-sm font-semibold">Tipo de comprobantes</legend>
-            <div className="grid gap-3 sm:grid-cols-3">
-              {KIND_OPTIONS.map((option) => (
+            {operations.map((o) => {
+              const meta = OPERATION_HINTS[o.id];
+              const Icon = meta?.icon;
+              return (
                 <label
-                  key={option.value}
-                  className="flex cursor-pointer items-start gap-3 rounded-[10px] border border-border-strong bg-card px-3 py-2.5 has-[:checked]:border-primary has-[:checked]:bg-accent has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring"
+                  key={o.id}
+                  className="flex cursor-pointer items-start gap-3 rounded-[10px] border border-border-strong bg-card px-3.5 py-3 has-[:checked]:border-primary has-[:checked]:bg-accent has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring"
                 >
                   <input
                     type="radio"
-                    name="tipo"
-                    value={option.value}
-                    checked={kind === option.value}
-                    onChange={() => setKind(option.value)}
+                    name="op"
+                    value={o.id}
+                    checked={o.id === operationId}
+                    onChange={() => chooseOperation(o.id)}
                     className={cn(checkboxClass, "mt-0.5")}
                   />
-                  <span className="font-semibold">{option.title}</span>
+                  <span>
+                    <b className="flex items-center gap-2 font-semibold">
+                      {Icon ? (
+                        <Icon className="size-[18px] text-primary" aria-hidden="true" />
+                      ) : null}
+                      {operationTitle(o.id, o.label)}
+                    </b>
+                    {meta ? (
+                      <span className="mt-0.5 block text-sm text-muted-foreground">
+                        {meta.hint}
+                      </span>
+                    ) : null}
+                  </span>
                 </label>
-              ))}
-            </div>
+              );
+            })}
+            <p className="text-[13px] text-muted-foreground">
+              <span className={cn(PILL, "mr-1.5")}>Próximamente</span>
+              Cuentas tributarias.
+            </p>
           </fieldset>
+          {isConstancia ? null : (
+            <fieldset className="min-w-0 border-0 p-0">
+              <legend className="mb-2 text-sm font-semibold">Tipo de comprobantes</legend>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {KIND_OPTIONS.map((option) => (
+                  <label
+                    key={option.value}
+                    className="flex cursor-pointer items-start gap-3 rounded-[10px] border border-border-strong bg-card px-3 py-2.5 has-[:checked]:border-primary has-[:checked]:bg-accent has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring"
+                  >
+                    <input
+                      type="radio"
+                      name="tipo"
+                      value={option.value}
+                      checked={kind === option.value}
+                      onChange={() => setKind(option.value)}
+                      className={cn(checkboxClass, "mt-0.5")}
+                    />
+                    <span className="font-semibold">{option.title}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
         </section>
 
-        <section
-          aria-labelledby="t-per"
-          className="rounded-[10px] border border-border bg-card p-4"
-        >
-          <h2 id="t-per" className="sr-only">
-            Período
-          </h2>
-          <fieldset className="min-w-0 border-0 p-0">
-            <legend className="mb-2 text-sm font-semibold">Período</legend>
-            <div className="mb-3 flex flex-wrap gap-2">
-              {presets.map((preset) => (
-                <Button
-                  key={preset.id}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-pressed={preset.from === from && preset.to === to}
-                  className={PRESSED}
-                  onClick={() => {
-                    setFrom(preset.from);
-                    setTo(preset.to);
-                  }}
-                >
-                  {preset.label}
-                </Button>
-              ))}
-            </div>
-            <div className="grid gap-5 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="from" className="text-sm font-semibold">
-                  Desde
-                </label>
-                <Input
-                  id="from"
-                  type="date"
-                  value={from}
-                  onChange={(e) => setFrom(e.target.value)}
-                  aria-invalid={periodInvalid}
-                  aria-describedby="per-info per-err"
-                  className="tabular-nums"
-                />
+        {isConstancia ? (
+          <ConstanciaExplanation />
+        ) : (
+          <section
+            aria-labelledby="t-per"
+            className="rounded-[10px] border border-border bg-card p-4"
+          >
+            <h2 id="t-per" className="sr-only">
+              Período
+            </h2>
+            <fieldset className="min-w-0 border-0 p-0">
+              <legend className="mb-2 text-sm font-semibold">Período</legend>
+              <div className="mb-3 flex flex-wrap gap-2">
+                {presets.map((preset) => (
+                  <Button
+                    key={preset.id}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-pressed={preset.from === from && preset.to === to}
+                    className={PRESSED}
+                    onClick={() => {
+                      setFrom(preset.from);
+                      setTo(preset.to);
+                    }}
+                  >
+                    {preset.label}
+                  </Button>
+                ))}
               </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="to" className="text-sm font-semibold">
-                  Hasta
-                </label>
-                <Input
-                  id="to"
-                  type="date"
-                  value={to}
-                  onChange={(e) => setTo(e.target.value)}
-                  aria-invalid={periodInvalid}
-                  aria-describedby="per-info per-err"
-                  className="tabular-nums"
-                />
+              <div className="grid gap-5 sm:grid-cols-2">
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="from" className="text-sm font-semibold">
+                    Desde
+                  </label>
+                  <Input
+                    id="from"
+                    type="date"
+                    value={from}
+                    onChange={(e) => setFrom(e.target.value)}
+                    aria-invalid={periodInvalid}
+                    aria-describedby="per-info per-err"
+                    className="tabular-nums"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="to" className="text-sm font-semibold">
+                    Hasta
+                  </label>
+                  <Input
+                    id="to"
+                    type="date"
+                    value={to}
+                    onChange={(e) => setTo(e.target.value)}
+                    aria-invalid={periodInvalid}
+                    aria-describedby="per-info per-err"
+                    className="tabular-nums"
+                  />
+                </div>
               </div>
-            </div>
-            <p id="per-info" className="mt-2.5 text-[13px] text-muted-foreground">
-              {issues !== null && issues.length === 0 && days !== null
-                ? `${plural(days, "día", "días")} · ${isoToDisplay(from)} al ${isoToDisplay(to)}. `
-                : ""}
-              Máximo 365 días, hasta ayer ({isoToDisplay(yesterdayOf(today))}).
-            </p>
-            <div id="per-err" role="alert" className="mt-1.5">
-              {periodInvalid ? (
-                <p className="flex items-start gap-1.5 text-[13px] font-medium text-destructive">
-                  <CircleAlert className="mt-0.5 size-4 flex-none" aria-hidden="true" />
-                  <span>{issues[0]}</span>
-                </p>
-              ) : null}
-            </div>
-          </fieldset>
-        </section>
+              <p id="per-info" className="mt-2.5 text-[13px] text-muted-foreground">
+                {issues !== null && issues.length === 0 && days !== null
+                  ? `${plural(days, "día", "días")} · ${isoToDisplay(from)} al ${isoToDisplay(to)}. `
+                  : ""}
+                Máximo 365 días, hasta ayer ({isoToDisplay(yesterdayOf(today))}).
+              </p>
+              <div id="per-err" role="alert" className="mt-1.5">
+                {periodInvalid ? (
+                  <p className="flex items-start gap-1.5 text-[13px] font-medium text-destructive">
+                    <CircleAlert className="mt-0.5 size-4 flex-none" aria-hidden="true" />
+                    <span>{issues[0]}</span>
+                  </p>
+                ) : null}
+              </div>
+            </fieldset>
+          </section>
+        )}
       </div>
 
       <section aria-labelledby="t-cl" className="mt-6 rounded-[10px] border border-border bg-card">
@@ -402,6 +495,7 @@ export function GestionLauncher({
             {(
               [
                 ["all", "Todos"],
+                ...(isConstancia ? ([["need", "Sin constancia vigente"]] as const) : []),
                 ["relations", "Con relaciones"],
                 ["off", "No disponibles"],
               ] as const
@@ -470,6 +564,11 @@ export function GestionLauncher({
                   <th scope="col" className="border-b border-border px-3.5 py-2.5 font-semibold">
                     Personas
                   </th>
+                  {isConstancia ? (
+                    <th scope="col" className="border-b border-border px-3.5 py-2.5 font-semibold">
+                      Constancia
+                    </th>
+                  ) : null}
                   <th scope="col" className="w-[52px] border-b border-border px-3.5 py-2.5">
                     <span className="sr-only">Ver personas</span>
                   </th>
@@ -480,6 +579,7 @@ export function GestionLauncher({
                   <ClientRows
                     key={client.id}
                     client={client}
+                    constancia={isConstancia}
                     selected={selection[client.id]}
                     open={expanded[client.id]}
                     onToggleClient={(on) => {
@@ -513,8 +613,8 @@ export function GestionLauncher({
           {counts.persons === 1 ? "persona" : "personas"} ={" "}
           {plural(counts.persons, "trabajo", "trabajos")}
         </span>
-        <span>{kindsLabel(kinds)}</span>
-        {issues !== null && issues.length === 0 ? (
+        <span>{isConstancia ? "Constancia de inscripción" : kindsLabel(kinds)}</span>
+        {!isConstancia && issues !== null && issues.length === 0 ? (
           <span className="tabular-nums">
             {isoToDisplay(from)} al {isoToDisplay(to)}
           </span>
@@ -542,19 +642,30 @@ export function GestionLauncher({
           <AlertDialogDescription asChild>
             <div className="flex flex-col gap-3.5">
               <p>
-                Vamos a <b>entrar a ARCA con la clave fiscal de cada cliente</b> elegido para
-                descargar sus comprobantes.
+                Vamos a <b>entrar a ARCA con la clave fiscal de cada cliente</b> elegido para{" "}
+                {isConstancia
+                  ? "imprimir sus constancias de inscripción."
+                  : "descargar sus comprobantes."}
               </p>
               <ul className="rounded-lg border border-border bg-secondary px-3.5 py-1">
                 {[
-                  ["Operación", operation?.label ?? ""],
-                  ["Tipo", kindsLabel(kinds)],
-                  [
-                    "Período",
-                    days === null
-                      ? "—"
-                      : `${isoToDisplay(from)} al ${isoToDisplay(to)} (${plural(days, "día", "días")})`,
-                  ],
+                  ["Operación", operation ? operationTitle(operation.id, operation.label) : ""],
+                  ...(isConstancia
+                    ? [
+                        [
+                          "Qué obtenés",
+                          "1 PDF por persona; 2 si ARCA confirma que es monotributista",
+                        ],
+                      ]
+                    : [
+                        ["Tipo", kindsLabel(kinds)],
+                        [
+                          "Período",
+                          days === null
+                            ? "—"
+                            : `${isoToDisplay(from)} al ${isoToDisplay(to)} (${plural(days, "día", "días")})`,
+                        ],
+                      ]),
                   ["Clientes", String(counts.clients)],
                   ["Personas", String(counts.persons)],
                   ["Trabajos", `${counts.persons} (uno por persona)`],
@@ -574,6 +685,13 @@ export function GestionLauncher({
                   <b>Entramos de a un cliente por vez,</b> con una pausa de 45 a 120 segundos entre
                   ingresos para no saturar a ARCA.
                 </li>
+                {isConstancia ? (
+                  <li>
+                    <b>ARCA valida si alguien es monotributista:</b> si lo confirma, bajamos dos PDF
+                    (Inscripción y Opción - Monotributo); si no, solo la de Inscripción. Si lo
+                    marcado no coincide con ARCA, te avisamos en la gestión.
+                  </li>
+                ) : null}
                 <li>Las claves se usan solo para entrar y nunca se muestran.</li>
                 <li>
                   Podés cerrar esta pantalla: la gestión sigue en segundo plano y la ves en
@@ -652,7 +770,7 @@ export function GestionLauncher({
   );
 }
 
-function KeyBadge({ client }: { client: FormClient }) {
+function KeyBadge({ client }: { client: LauncherClient }) {
   if (!client.active) return <span className={PILL}>Inactivo</span>;
   if (!client.hasCredential) {
     return (
@@ -686,7 +804,11 @@ function KeyBadge({ client }: { client: FormClient }) {
   );
 }
 
-function personsSummary(client: FormClient, selected: string[] | undefined, neverRead: boolean) {
+function personsSummary(
+  client: LauncherClient,
+  selected: string[] | undefined,
+  neverRead: boolean,
+) {
   if (selected === undefined) {
     if (client.persons.length > 1) {
       return plural(client.persons.length - 1, "persona representada", "personas representadas");
@@ -700,13 +822,15 @@ function personsSummary(client: FormClient, selected: string[] | undefined, neve
 
 function ClientRows({
   client,
+  constancia,
   selected,
   open: openState,
   onToggleClient,
   onTogglePerson,
   onToggleOpen,
 }: {
-  client: FormClient;
+  client: LauncherClient;
+  constancia: boolean;
   selected: string[] | undefined;
   open: boolean | undefined;
   onToggleClient: (on: boolean) => void;
@@ -721,6 +845,8 @@ function ClientRows({
   const open = on && openState !== false && canExpand;
   const idBase = `c-${client.id}`;
   const readOn = client.relationsSyncedAt ? formatDate(new Date(client.relationsSyncedAt)) : null;
+  const ownPerson = client.persons.find((p) => p.own);
+  const worst = constancia && !off ? clientConstancia(client) : null;
 
   return (
     <>
@@ -747,6 +873,11 @@ function ClientRows({
             {client.name}
           </span>
           <span className="font-mono text-sm tabular-nums">{formatCuit(client.cuit)}</span>
+          {constancia && ownPerson?.monotributista ? (
+            <span className="ml-2">
+              <MonotributistaPill why={ownPerson.monotributistaWhy} />
+            </span>
+          ) : null}
           {reason ? (
             <p
               id={`${idBase}-w`}
@@ -777,6 +908,22 @@ function ClientRows({
             ) : null}
           </div>
         </td>
+        {constancia ? (
+          <td className="px-3.5 py-2.5">
+            {worst ? (
+              <ConstanciaStatus
+                constancia={worst}
+                note={
+                  client.persons.filter((p) => p.registral).length > 1
+                    ? "La peor de sus personas"
+                    : undefined
+                }
+              />
+            ) : (
+              "—"
+            )}
+          </td>
+        ) : null}
         <td className="w-[52px] px-3.5 py-2.5 text-right">
           {canExpand ? (
             <button
@@ -799,7 +946,7 @@ function ClientRows({
       </tr>
       {open ? (
         <tr id={`sub-${client.id}`} className="border-b border-border bg-card">
-          <td colSpan={5} className="p-0">
+          <td colSpan={constancia ? 6 : 5} className="p-0">
             <div className="ml-[58px] border-l-2 border-primary">
               {client.persons.length > 1 ? (
                 <ul aria-label={`Personas de ${client.name}`}>
@@ -808,6 +955,7 @@ function ClientRows({
                       key={person.cuit}
                       clientId={client.id}
                       person={person}
+                      constancia={constancia}
                       first={index === 0}
                       checked={selected?.includes(person.cuit) ?? false}
                       onChange={(value) => onTogglePerson(person.cuit, value)}
@@ -847,12 +995,14 @@ function ClientRows({
 function PersonRow({
   clientId,
   person,
+  constancia,
   first,
   checked,
   onChange,
 }: {
   clientId: string;
-  person: FormPerson;
+  person: LauncherPerson;
+  constancia: boolean;
   first: boolean;
   checked: boolean;
   onChange: (value: boolean) => void;
@@ -862,7 +1012,8 @@ function PersonRow({
   return (
     <li
       className={cn(
-        "grid grid-cols-[18px_1fr] items-start gap-x-3 gap-y-1 px-3.5 py-2.5",
+        "grid items-start gap-x-3 gap-y-1 px-3.5 py-2.5",
+        constancia ? "grid-cols-[18px_1fr_auto]" : "grid-cols-[18px_1fr]",
         !first && "border-t border-border",
       )}
     >
@@ -885,17 +1036,103 @@ function PersonRow({
         <span className={cn("font-semibold", off && "font-medium")}>{person.name}</span>
         <span className="font-mono text-sm tabular-nums">{formatCuit(person.cuit)}</span>
         <span className={PILL}>{person.own ? "Propia" : "Representada"}</span>
+        {constancia ? <MonotributistaPill why={person.monotributistaWhy} /> : null}
       </label>
+      {constancia && !off ? <ConstanciaStatus constancia={person.constancia} /> : null}
       {off ? (
         <p
           id={`${id}-w`}
-          className="col-start-2 flex items-start gap-1.5 text-[13px] text-muted-foreground"
+          className="col-span-2 col-start-2 flex items-start gap-1.5 text-[13px] text-muted-foreground"
         >
           <Lock className="mt-0.5 size-[15px] flex-none" aria-hidden="true" />
-          No tiene el servicio “{MIS_COMPROBANTES_SERVICE}” delegado en ARCA, por eso no se puede
-          elegir.
+          No tiene el servicio “{constancia ? REGISTRAL_SERVICE : MIS_COMPROBANTES_SERVICE}”
+          delegado en ARCA, por eso no se puede elegir.
         </p>
       ) : null}
     </li>
+  );
+}
+
+const CONSTANCIA_NOTES: { Icon: typeof Info; text: string }[] = [
+  {
+    Icon: Clock,
+    text: "Sin período ni tipo: ARCA la emite con los datos de hoy. Te avisamos antes de que venza.",
+  },
+  {
+    Icon: Info,
+    text: "Solo se ofrecen las personas que tienen el servicio “Sistema registral” delegado en ARCA.",
+  },
+  {
+    Icon: Users,
+    text: "«Monotributista» sale de la marca en la ficha del cliente o de una constancia anterior; en las personas representadas, solo de una constancia anterior.",
+  },
+];
+
+/** What the constancia gets, instead of the tipo and period (design/constancia-inscripcion/01). */
+function ConstanciaExplanation() {
+  return (
+    <section
+      aria-labelledby="t-cons"
+      className="flex flex-col gap-4 rounded-[10px] border border-border bg-card p-4"
+    >
+      <h2 id="t-cons" className="sr-only">
+        Qué se descarga
+      </h2>
+      <ul className="flex flex-col gap-3.5">
+        <li className="grid grid-cols-[36px_minmax(0,1fr)] items-start gap-3">
+          <span className="grid size-9 place-items-center rounded-full bg-accent text-primary">
+            <FileIcon className="size-[18px]" aria-hidden="true" />
+          </span>
+          <div>
+            <b className="block font-semibold">Un PDF por persona: la Constancia de inscripción</b>
+            <span className="block text-sm text-muted-foreground">
+              El que ARCA imprime desde Sistema registral, sin cambios. Guardamos su vigencia y su
+              verificador.
+            </span>
+          </div>
+        </li>
+        <li className="grid grid-cols-[36px_minmax(0,1fr)] items-start gap-3">
+          <span className="grid size-9 place-items-center rounded-full bg-accent text-primary">
+            <Users className="size-[18px]" aria-hidden="true" />
+          </span>
+          <div>
+            <b className="block font-semibold">
+              Monotributistas: dos constancias, si ARCA lo confirma
+            </b>
+            <span className="block text-sm text-muted-foreground">
+              ARCA tiene la última palabra. Si el cliente está marcado como monotributista y ARCA lo
+              confirma al entrar, bajamos las dos; si no, solo la de Inscripción. Si no está marcado
+              pero ARCA lo muestra, bajamos las dos y te avisamos.
+            </span>
+            <span className="mt-1.5 flex flex-wrap gap-2">
+              {[
+                ["Inscripción", false],
+                ["Opción - Monotributo", true],
+              ].map(([label, dashed]) => (
+                <span
+                  key={String(label)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-md border border-border-strong bg-card py-0.5 pr-2.5 pl-2 text-[13px] font-semibold",
+                    dashed && "border-dashed",
+                  )}
+                >
+                  <FileIcon className="size-3.5 text-primary" aria-hidden="true" />
+                  {label}
+                </span>
+              ))}
+            </span>
+          </div>
+        </li>
+      </ul>
+      {CONSTANCIA_NOTES.map(({ Icon, text }) => (
+        <p
+          key={text}
+          className="flex items-start gap-1.5 rounded-md bg-accent px-2.5 py-2 text-[13px]"
+        >
+          <Icon className="mt-0.5 size-4 flex-none" aria-hidden="true" />
+          <span>{text}</span>
+        </p>
+      ))}
+    </section>
   );
 }

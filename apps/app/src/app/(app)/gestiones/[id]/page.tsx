@@ -1,11 +1,18 @@
 import { buttonVariants } from "@gestion-arca/ui/components/button";
-import { ArrowLeft, Clock, LoaderCircle } from "@gestion-arca/ui/components/icons";
+import { ArrowLeft, Clock, LoaderCircle, TriangleAlert } from "@gestion-arca/ui/components/icons";
 import { cn } from "@gestion-arca/ui/lib/utils";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Breadcrumb } from "@/components/breadcrumb";
-import { ArchiveIcon, ArrowRightIcon, FileIcon, SheetIcon } from "@/components/gestion-icons";
+import { MonotributistaPill } from "@/components/constancia-status";
+import {
+  ArchiveIcon,
+  ArrowRightIcon,
+  DownloadIcon,
+  FileIcon,
+  SheetIcon,
+} from "@/components/gestion-icons";
 import { GestionLive } from "@/components/gestion-live";
 import { GestionRetry } from "@/components/gestion-retry";
 import { OverallBadge, PhaseBadge, ProgressBar, progressTone } from "@/components/gestion-status";
@@ -13,15 +20,23 @@ import { formatDateTime } from "@/lib/client-labels";
 import { clientEditHref } from "@/lib/client-origin";
 import { estimateSeconds, formatEstimate } from "@/lib/gestion-form";
 import {
+  CONSTANCIA_OPERATION_ID,
   countByPhase,
+  estimateConstanciaSeconds,
   isoToDisplay,
   jobMessage,
   kindsLabel,
-  PHASE_LABELS,
+  operationTitle,
   PHASES,
+  phaseLabel,
   type Phase,
 } from "@/lib/gestion-states";
-import { getGestion, type GestionJobView, type GestionKindView } from "@/lib/gestiones";
+import {
+  getGestion,
+  type GestionDocumentView,
+  type GestionJobView,
+  type GestionKindView,
+} from "@/lib/gestiones";
 import { requireUser } from "@/lib/session";
 
 const KIND_TITLES = { emitidos: "Emitidos", recibidos: "Recibidos" } as const;
@@ -29,8 +44,11 @@ const TH = "border-b border-border px-5 py-3 font-semibold";
 const PILL =
   "inline-flex items-center rounded-full border border-border-strong bg-secondary px-2 py-px text-xs font-semibold whitespace-nowrap text-muted-foreground";
 
-function parseFilter(value: string | string[] | undefined): Phase | "all" {
+type Filter = Phase | "all" | "warn";
+
+function parseFilter(value: string | string[] | undefined, constancia: boolean): Filter {
   const first = Array.isArray(value) ? value[0] : value;
+  if (constancia && first === "aviso") return "warn";
   return PHASES.find((phase) => phase === first) ?? "all";
 }
 
@@ -40,11 +58,16 @@ export default async function GestionPage({ params, searchParams }: PageProps<"/
   const detail = await getGestion(user.id, id);
   if (!detail) notFound();
 
-  const filter = parseFilter((await searchParams).estado);
+  const constancia = detail.operationId === CONSTANCIA_OPERATION_ID;
+  const title = operationTitle(detail.operationId, detail.operationLabel);
+  const filter = parseFilter((await searchParams).estado, constancia);
   const phases = detail.jobs.map((job) => job.phase);
-  const counts = countByPhase(phases);
+  const counts = { ...countByPhase(phases), warn: detail.jobs.filter((j) => j.notice).length };
   const { total, done, failed, active } = detail.progress;
-  const rows = detail.jobs.filter((job) => filter === "all" || job.phase === filter);
+  const rows = detail.jobs.filter((job) =>
+    filter === "all" ? true : filter === "warn" ? job.notice !== null : job.phase === filter,
+  );
+  const monotributistas = detail.jobs.filter((job) => job.phase === "done" && job.monotributista);
   const [launchedDate = "", launchedTime = ""] = formatDateTime(detail.createdAt).split(" ");
   const blocked = failed - detail.retryableJobs;
 
@@ -54,7 +77,9 @@ export default async function GestionPage({ params, searchParams }: PageProps<"/
     persons: waiting.length,
     kinds: detail.kinds.length || 1,
   };
-  const remainingEstimate = estimateSeconds(remaining);
+  const remainingEstimate = constancia
+    ? estimateConstanciaSeconds(remaining)
+    : estimateSeconds(remaining);
 
   const help =
     active > 0
@@ -65,14 +90,15 @@ export default async function GestionPage({ params, searchParams }: PageProps<"/
         ? `${failed} ${failed === 1 ? "trabajo falló" : "trabajos fallaron"}`
         : "Terminó sin fallas";
 
-  const filterLabels: [Phase | "all", string][] = [
+  const filterLabels: [Filter, string][] = [
     ["all", "Todos"],
-    ["queue", PHASE_LABELS.queue],
-    ["turn", PHASE_LABELS.turn],
-    ["login", PHASE_LABELS.login],
-    ["down", PHASE_LABELS.down],
+    ["queue", phaseLabel("queue")],
+    ["turn", phaseLabel("turn")],
+    ["login", phaseLabel("login")],
+    ["down", phaseLabel("down", detail.operationId)],
     ["done", "Listos"],
     ["fail", "Fallaron"],
+    ...(constancia ? ([["warn", "Con aviso"]] as [Filter, string][]) : []),
   ];
 
   return (
@@ -81,12 +107,12 @@ export default async function GestionPage({ params, searchParams }: PageProps<"/
       <Breadcrumb
         items={[
           { label: "Gestiones", href: "/gestiones" },
-          { label: `${detail.operationLabel} · ${launchedDate}` },
+          { label: `${title} · ${launchedDate}` },
         ]}
       />
       <header className="flex items-end justify-between gap-6">
         <div>
-          <h1 className="text-3xl font-semibold">{detail.operationLabel}</h1>
+          <h1 className="text-3xl font-semibold">{title}</h1>
           <p className="mt-1.5 flex flex-wrap items-center gap-2.5 text-muted-foreground">
             <span>
               Lanzada el {launchedDate} a las {launchedTime} por {detail.launchedBy}
@@ -108,19 +134,45 @@ export default async function GestionPage({ params, searchParams }: PageProps<"/
           Resumen de la gestión
         </h2>
         <dl className="grid gap-x-7 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <dt className="text-[13px] font-semibold text-muted-foreground">Período</dt>
-            <dd className="mt-0.5 tabular-nums">
-              {isoToDisplay(detail.dateFrom)} – {isoToDisplay(detail.dateTo)}
-            </dd>
-            <dd className="text-[13px] text-muted-foreground">
-              {detail.days} días · ARCA tiene datos hasta ayer
-            </dd>
-          </div>
-          <div>
-            <dt className="text-[13px] font-semibold text-muted-foreground">Tipos</dt>
-            <dd className="mt-0.5">{kindsLabel(detail.kinds)}</dd>
-          </div>
+          {constancia ? (
+            <>
+              <div>
+                <dt className="text-[13px] font-semibold text-muted-foreground">Qué se descarga</dt>
+                <dd className="mt-0.5">Constancia de inscripción</dd>
+                <dd className="text-[13px] text-muted-foreground">
+                  PDF oficial de ARCA, sin período
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[13px] font-semibold text-muted-foreground">
+                  Monotributistas detectados
+                </dt>
+                <dd className="mt-0.5 tabular-nums">{monotributistas.length}</dd>
+                <dd className="text-[13px] text-muted-foreground">
+                  {monotributistas.length === 1
+                    ? "Con dos PDF: Inscripción y Opción"
+                    : "Con dos PDF cada uno"}
+                  {active > 0 ? " · se descubren al entrar a ARCA" : ""}
+                </dd>
+              </div>
+            </>
+          ) : (
+            <>
+              <div>
+                <dt className="text-[13px] font-semibold text-muted-foreground">Período</dt>
+                <dd className="mt-0.5 tabular-nums">
+                  {isoToDisplay(detail.dateFrom)} – {isoToDisplay(detail.dateTo)}
+                </dd>
+                <dd className="text-[13px] text-muted-foreground">
+                  {detail.days} días · ARCA tiene datos hasta ayer
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[13px] font-semibold text-muted-foreground">Tipos</dt>
+                <dd className="mt-0.5">{kindsLabel(detail.kinds)}</dd>
+              </div>
+            </>
+          )}
           <div>
             <dt className="text-[13px] font-semibold text-muted-foreground">Clientes</dt>
             <dd className="mt-0.5 tabular-nums">{detail.clients}</dd>
@@ -186,8 +238,18 @@ export default async function GestionPage({ params, searchParams }: PageProps<"/
           )}
           <p className="mt-1.5 text-[13px] text-muted-foreground">
             {active > 0 ? "Por ahora incluye " : "Incluye "}
-            {detail.files} {detail.files === 1 ? "archivo" : "archivos"} de los {done} trabajos
-            listos: CSV de ARCA y Excel.
+            {constancia ? (
+              <>
+                <b>{detail.files} PDF</b> de los {done} trabajos listos. Cada constancia vale hasta
+                la fecha que dice su vigencia; te avisamos en la ficha del cliente antes de que
+                venza.
+              </>
+            ) : (
+              <>
+                {detail.files} {detail.files === 1 ? "archivo" : "archivos"} de los {done} trabajos
+                listos: CSV de ARCA y Excel.
+              </>
+            )}
           </p>
         </div>
         {failed > 0 && active === 0 ? (
@@ -235,7 +297,7 @@ export default async function GestionPage({ params, searchParams }: PageProps<"/
               Estado
             </th>
             <th scope="col" className={TH}>
-              Comprobantes y archivos
+              {constancia ? "Constancias en PDF" : "Comprobantes y archivos"}
             </th>
           </tr>
         </thead>
@@ -243,11 +305,11 @@ export default async function GestionPage({ params, searchParams }: PageProps<"/
           {rows.map((job) => (
             <tr key={job.id} className="border-b border-border align-top last:border-b-0">
               <td className="px-5 py-3.5">
-                <Who job={job} />
+                <Who job={job} constancia={constancia} />
               </td>
               <td className="px-5 py-3.5">
-                <PhaseBadge phase={job.phase} />
-                <JobNote job={job} />
+                <PhaseBadge phase={job.phase} operation={detail.operationId} />
+                <JobNote job={job} operation={detail.operationId} />
                 {job.retryable ? (
                   <div className="mt-2">
                     <GestionRetry
@@ -259,26 +321,34 @@ export default async function GestionPage({ params, searchParams }: PageProps<"/
                 ) : null}
               </td>
               <td className="px-5 py-3.5">
-                <Results job={job} />
+                <Results job={job} constancia={constancia} />
               </td>
             </tr>
           ))}
         </tbody>
       </table>
       <p className="mt-3.5 text-[13px] text-muted-foreground">
-        Cada trabajo es un cliente y una persona. Los que comparten cliente comparten el ingreso a
-        ARCA. El CSV es el original de ARCA; el Excel lo generamos nosotros a partir de él.
+        {constancia
+          ? "Cada trabajo es un cliente y una persona. El PDF es la constancia que imprime ARCA, sin cambios. El verificador es el número que ARCA imprime en la constancia: sirve para comprobar que es auténtica. Los avisos son informativos: el trabajo se completó igual. ARCA decide quién es monotributista; si lo marcado no coincide, te lo avisamos."
+          : "Cada trabajo es un cliente y una persona. Los que comparten cliente comparten el ingreso a ARCA. El CSV es el original de ARCA; el Excel lo generamos nosotros a partir de él."}
       </p>
     </div>
   );
 }
 
-function Who({ job }: { job: GestionJobView }) {
+function Who({ job, constancia }: { job: GestionJobView; constancia: boolean }) {
+  const pill =
+    constancia && job.monotributista ? (
+      <span className="mt-1 block">
+        <MonotributistaPill why="constancia" />
+      </span>
+    ) : null;
   if (job.own) {
     return (
       <div>
         <b className="block font-semibold [overflow-wrap:anywhere]">{job.clientName}</b>
         <span className="font-mono text-[13px] text-muted-foreground tabular-nums">{job.cuit}</span>
+        {pill}
       </div>
     );
   }
@@ -291,43 +361,91 @@ function Who({ job }: { job: GestionJobView }) {
         <span className={PILL}>Representada</span>
       </span>
       <span className="font-mono text-[13px] text-muted-foreground tabular-nums">{job.cuit}</span>
+      {pill}
     </div>
   );
 }
 
-function JobNote({ job }: { job: GestionJobView }) {
-  const message = jobMessage(job.phase, job.retrying, job.error);
-  if (!message) return null;
-  const failed = job.phase === "fail";
+const NOTICES = {
+  unmarked: {
+    title: "No está marcado como monotributista",
+    body: "ARCA sí lo muestra como monotributista: bajamos las dos constancias. Actualizá su condición IVA en la ficha.",
+  },
+  marked: {
+    title: "Marcado como monotributista, pero ARCA no lo muestra como monotributista",
+    body: "Bajamos solo la de Inscripción. Revisá su condición IVA en la ficha.",
+  },
+} as const;
+
+/** Informative mismatch between the client's marking and ARCA (S6); the job stays successful. */
+function Notice({ job }: { job: GestionJobView }) {
+  if (!job.notice) return null;
+  const notice = NOTICES[job.notice];
   return (
-    <span
-      className={cn(
-        "mt-1.5 block max-w-[44ch] text-[13px]",
-        failed ? "text-foreground" : "text-muted-foreground",
-      )}
+    <div
+      role="note"
+      className="mt-2 flex max-w-[44ch] items-start gap-2 rounded-md border border-border-strong bg-accent px-2.5 py-2 text-[13px]"
     >
-      {message}
-      {failed && job.advice ? (
-        <>
-          {" "}
-          <Link
-            href={
-              job.advice === "clave"
-                ? clientEditHref(job.clientId, "ficha")
-                : `/clientes/${job.clientId}`
-            }
-            className="font-semibold text-primary underline-offset-2 hover:underline"
-          >
-            {job.advice === "clave" ? "Ir a la ficha" : "Ir a las relaciones"}
-          </Link>
-        </>
-      ) : null}
-    </span>
+      <TriangleAlert className="mt-0.5 size-4 flex-none text-primary" aria-hidden="true" />
+      <div>
+        <b className="block font-semibold">{notice.title}</b>
+        {notice.body}{" "}
+        <Link
+          href={clientEditHref(job.clientId, "ficha")}
+          className="font-semibold text-primary underline-offset-2 hover:underline"
+        >
+          Editar cliente
+        </Link>
+      </div>
+    </div>
   );
 }
 
-function Results({ job }: { job: GestionJobView }) {
+function JobNote({ job, operation }: { job: GestionJobView; operation: string }) {
+  const message = jobMessage(job.phase, job.retrying, job.error, operation);
+  if (!message) return <Notice job={job} />;
+  const failed = job.phase === "fail";
+  return (
+    <>
+      <span
+        className={cn(
+          "mt-1.5 block max-w-[44ch] text-[13px]",
+          failed ? "text-foreground" : "text-muted-foreground",
+        )}
+      >
+        {message}
+        {failed && job.advice ? (
+          <>
+            {" "}
+            <Link
+              href={
+                job.advice === "clave"
+                  ? clientEditHref(job.clientId, "ficha")
+                  : `/clientes/${job.clientId}`
+              }
+              className="font-semibold text-primary underline-offset-2 hover:underline"
+            >
+              {job.advice === "clave" ? "Ir a la ficha" : "Ir a las relaciones"}
+            </Link>
+          </>
+        ) : null}
+      </span>
+      <Notice job={job} />
+    </>
+  );
+}
+
+function Results({ job, constancia }: { job: GestionJobView; constancia: boolean }) {
   if (job.phase === "fail") return <span className="text-muted-foreground">Sin archivos</span>;
+  if (constancia) {
+    return (
+      <div className="flex flex-col gap-2">
+        {job.documents.map((doc) => (
+          <DocumentCard key={doc.kind} job={job} doc={doc} />
+        ))}
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-1.5">
       {job.kinds.map((kind) => (
@@ -361,6 +479,60 @@ function DownloadLink({
       {children}
       {label}
     </a>
+  );
+}
+
+/** One PDF of a constancia job: title, vigencia, verificador and the download. */
+function DocumentCard({ job, doc }: { job: GestionJobView; doc: GestionDocumentView }) {
+  if (doc.state !== "done" || doc.artifactId === null) {
+    return (
+      <div className="grid grid-cols-[20px_minmax(0,1fr)] items-center gap-x-2.5 rounded-lg border border-dashed border-border bg-secondary px-2.5 py-2">
+        <FileIcon className="size-4 self-start text-muted-foreground" aria-hidden="true" />
+        <span className="font-medium text-muted-foreground">{doc.title}</span>
+        <span className="col-start-2 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+          {doc.state === "doing" ? (
+            <>
+              <LoaderCircle
+                className="size-3.5 animate-spin motion-reduce:animate-none"
+                aria-hidden="true"
+              />
+              Generando el PDF…
+            </>
+          ) : (
+            "Pendiente"
+          )}
+        </span>
+      </div>
+    );
+  }
+  return (
+    <div className="grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-0.5 rounded-lg border border-border bg-card px-2.5 py-2">
+      <FileIcon className="size-4 self-start text-primary" aria-hidden="true" />
+      <span className="font-semibold">{doc.title}</span>
+      <span className="col-start-3 row-span-2 row-start-1 self-center">
+        <a
+          href={`/api/artifacts/${doc.artifactId}`}
+          download
+          aria-label={`Descargar PDF de ${doc.title}, ${job.personName}`}
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+        >
+          <DownloadIcon aria-hidden="true" />
+          PDF
+        </a>
+      </span>
+      <span className="col-start-2 flex flex-wrap gap-x-4 gap-y-0.5 text-[13px] text-muted-foreground">
+        <span>
+          Vigente hasta{" "}
+          <b className="font-semibold text-foreground tabular-nums">
+            {doc.validUntil ? isoToDisplay(doc.validUntil) : "—"}
+          </b>
+        </span>
+        <span>
+          Verificador{" "}
+          <span className="font-mono text-foreground tabular-nums">{doc.verifier ?? "—"}</span>
+        </span>
+      </span>
+    </div>
   );
 }
 
