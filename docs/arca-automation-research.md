@@ -55,6 +55,11 @@ Tags: **[V]** primary source read; **[S]** search summary only; **[U]** unverifi
 - Environments: testing `awshomo.arca.gob.ar`, production `aws.arca.gob.ar`. The testing
   certificate comes from WSASS and needs a natural person's clave.
 - The public constancia form exists but has a captcha **[V]**. It is not automated.
+- **Correction (2026-12-04):** `cuitRepresentada` is the certificate owner's (accountant's) own
+  CUIT and `idPersona` is any CUIT: the padrón is public, so no per-client delegation is needed.
+  Not used anyway: the web service returns no verificador, so the gestión "Constancia de
+  inscripción" prints ARCA's official constancia from Sistema Registral through the portal
+  (see [`odd/tasks/constancia-inscripcion.md`](../odd/tasks/constancia-inscripcion.md)).
 
 ### Mis Comprobantes: no web service
 

@@ -21,8 +21,8 @@ live in the linked docs; this file is the entry point.
 
 A system for accountants in Argentina. Each accountant registers their clients with the
 client's _clave fiscal_ (ARCA tax password) and runs **bulk operations**: headless automations
-inside ARCA (Argentina's tax agency) over many clients at once. The first operation is
-downloading "Mis Comprobantes". A public landing page, on a separate domain, attracts new
+inside ARCA (Argentina's tax agency) over many clients at once. The operations are
+downloading "Mis Comprobantes" and printing the "Constancia de inscripción". A public landing page, on a separate domain, attracts new
 accountants.
 
 **Goal:** an accountant runs one ARCA operation over many clients with a single action, with no

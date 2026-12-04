@@ -2,8 +2,8 @@
 
 A system for accountants: each accountant registers their clients with their
 ARCA _clave fiscal_ (ARCA tax password) and runs **bulk operations**, meaning
-headless automations inside ARCA across many clients at once. The first planned
-operation is downloading "Mis Comprobantes". It includes a public landing page,
+headless automations inside ARCA across many clients at once. The operations are
+downloading "Mis Comprobantes" and printing the "Constancia de inscripción". It includes a public landing page,
 on a separate domain, to attract accountants.
 
 > Provisional name. What to build and in what order: [`docs/PRD.md`](docs/PRD.md).
