@@ -18,6 +18,7 @@ import { prisma, type OperationJobStep, type Prisma } from "@gestion-arca/db";
 import type { Browser, BrowserContext } from "playwright";
 
 import { ensureArcaSession, newClientContext, recordJobFailure } from "./arca-session.ts";
+import { planCertificates } from "./certificates.ts";
 import { jobErrorCode } from "./job-error.ts";
 import { planRelationsFailure, planRelationsSync, SYNC_RELATIONS_OPERATION } from "./relations.ts";
 import { computeRunStatus, isRunFinished } from "./run-status.ts";
@@ -52,6 +53,55 @@ async function refreshRunStatus(runId: string): Promise<void> {
       status,
       finishedAt: isRunFinished(status) ? now : null,
     },
+  });
+}
+
+export interface JobSuccess {
+  job: { id: string; clientId: string; targetCuit: string };
+  operationType: string;
+  result: unknown;
+  saved: SavedArtifact[];
+}
+
+/**
+ * Stores a succeeded job in one transaction, so a read is never half-stored: the artifacts,
+ * what the operation's result adds (relations, registration certificates) and the job's success
+ * all commit together. A malformed result throws and rolls everything back.
+ */
+export async function commitJobSuccess(input: JobSuccess): Promise<void> {
+  const { job, operationType, result, saved } = input;
+  const relations =
+    operationType === SYNC_RELATIONS_OPERATION
+      ? planRelationsSync(job.clientId, result, new Date())
+      : undefined;
+  await prisma.$transaction(async (tx) => {
+    if (relations) {
+      for (const args of relations.upserts) await tx.clientRepresentee.upsert(args);
+      await tx.clientRepresentee.deleteMany({ where: relations.deleteWhere });
+      await tx.client.update({ where: { id: job.clientId }, data: relations.clientUpdate });
+    }
+    // One by one: the certificates link to the generated artifact ids.
+    const artifacts: Array<{ id: string; path: string }> = [];
+    for (const a of saved) {
+      const row = await tx.artifact.create({
+        data: { ...a, jobId: job.id },
+        select: { id: true, path: true },
+      });
+      artifacts.push(row);
+    }
+    const certificates = planCertificates({ operationType, result, job, artifacts });
+    if (certificates.length > 0)
+      await tx.registrationCertificate.createMany({ data: certificates });
+    await tx.operationJob.update({
+      where: { id: job.id },
+      data: {
+        status: "SUCCEEDED",
+        result: (result ?? null) as Prisma.InputJsonValue,
+        error: null,
+        errorCode: null,
+        finishedAt: new Date(),
+      },
+    });
   });
 }
 
@@ -149,31 +199,12 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
     };
     const result = await operation.run(operationContext, parsed.data);
 
-    // Same transaction as the job's success, so a read is never half-stored.
-    const relations =
-      run.operationType === SYNC_RELATIONS_OPERATION
-        ? planRelationsSync(client.id, result, new Date())
-        : undefined;
-    await prisma.$transaction([
-      ...(relations
-        ? [
-            ...relations.upserts.map((args) => prisma.clientRepresentee.upsert(args)),
-            prisma.clientRepresentee.deleteMany({ where: relations.deleteWhere }),
-            prisma.client.update({ where: { id: client.id }, data: relations.clientUpdate }),
-          ]
-        : []),
-      prisma.artifact.createMany({ data: saved.map((a) => ({ ...a, jobId: job.id })) }),
-      prisma.operationJob.update({
-        where: { id: job.id },
-        data: {
-          status: "SUCCEEDED",
-          result: (result ?? null) as Prisma.InputJsonValue,
-          error: null,
-          errorCode: null,
-          finishedAt: new Date(),
-        },
-      }),
-    ]);
+    await commitJobSuccess({
+      job: { id: job.id, clientId: client.id, targetCuit: job.targetCuit },
+      operationType: run.operationType,
+      result,
+      saved,
+    });
     if (tracing) {
       tracing = false;
       await stopJobTracing(context);

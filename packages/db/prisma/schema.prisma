@@ -129,6 +129,7 @@ model Client {
   credential ArcaCredential?
   jobs       OperationJob[]
   representees ClientRepresentee[]
+  registrationCertificates RegistrationCertificate[]
 
   @@unique([userId, cuit])
   @@index([userId])
@@ -255,6 +256,7 @@ model OperationJob {
   createdAt  DateTime           @default(now())
   updatedAt  DateTime           @updatedAt
   artifacts  Artifact[]
+  registrationCertificates RegistrationCertificate[]
 
   @@unique([runId, clientId, targetCuit])
   @@index([clientId])
@@ -273,7 +275,42 @@ model Artifact {
   mimeType  String
   sizeBytes Int
   createdAt DateTime     @default(now())
+  registrationCertificate RegistrationCertificate?
 
   @@index([jobId])
   @@map("artifact")
+}
+
+enum RegistrationCertificateKind {
+  INSCRIPCION
+  OPCION_MONOTRIBUTO
+}
+
+/// One "Constancia de inscripción" PDF printed from ARCA's Sistema Registral, with
+/// the vigencia and verificador read from the page. The latest per
+/// (clientId, targetCuit, kind) is the one the client view shows.
+model RegistrationCertificate {
+  id             String                      @id @default(uuid(7))
+  jobId          String
+  job            OperationJob                @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  clientId       String
+  client         Client                      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  /// 11-digit CUIT of the person the constancia is about (the client's own or a represented one).
+  targetCuit     String
+  kind           RegistrationCertificateKind
+  /// Vigencia of the constancia; null when the page did not show it.
+  validFrom      DateTime?                   @db.Date
+  validUntil     DateTime?                   @db.Date
+  verifier       String?
+  /// Time (HH:MM:SS) printed on the constancia, as written.
+  issuedAt       String?
+  artifactId     String                      @unique
+  artifact       Artifact                    @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+  /// Whether ARCA showed this person as monotributista in that job.
+  monotributista Boolean
+  createdAt      DateTime                    @default(now())
+
+  @@index([jobId])
+  @@index([clientId, targetCuit, kind, createdAt(sort: Desc)])
+  @@map("registrationCertificates")
 }
