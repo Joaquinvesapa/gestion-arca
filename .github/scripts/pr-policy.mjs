@@ -18,11 +18,12 @@ const RELEASE_LABEL = "release";
 const CLOSING_REFERENCE = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?[ \t]+#(\d+)\b/gi;
 const REFERENCE = /\bref(?:s)?:?[ \t]+#(\d+)\b/gi;
 // Any closing keyword followed by any issue reference GitHub could honor
-// (#N, owner/repo#N or an issue URL). Checked on the raw body, without
-// stripping code or comments: stricter than GitHub on purpose, because a layer
-// below the top of a stack must never close the feature issue.
+// (#N, GH-N, owner/repo#N or an issue URL), also with Markdown emphasis or a
+// link around it. Checked on the raw body, without stripping code or comments:
+// stricter than GitHub on purpose, because a layer below the top of a stack
+// must never close the feature issue.
 const ANY_CLOSING_REFERENCE =
-  /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?:#\d|[\w.-]+\/[\w.-]+#\d|https?:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/\d)/i;
+  /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)[*_]*:?[\s*_[]*(?:#\d|gh-\d|[\w.-]+\/[\w.-]+#\d|https?:\/\/(?:www\.)?github\.com\/[\w.-]+\/[\w.-]+\/issues\/\d)/i;
 // Markdown that GitHub does not scan for references (unterminated runs to the end).
 const NOT_LINKED = [
   /<!--[\s\S]*?(?:-->|$)/g,

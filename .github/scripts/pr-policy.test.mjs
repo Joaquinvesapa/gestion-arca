@@ -228,6 +228,12 @@ describe("evaluatePullRequest in a stack", () => {
       "Refs #7\n```x```\nCloses #7",
       "Refs #7\ntexto <!-- sin cerrar\nCloses #7",
       "Refs #7 \\`Closes #7\\`",
+      "Refs #7\nFixes GH-7",
+      "Refs #7\n**Closes** #7",
+      "Refs #7\nCloses **#7**",
+      "Refs #7\nCloses:#7",
+      `Refs #7\nCloses https://www.github.com/${REPO}/issues/7`,
+      `Refs #7\nCloses [#7](https://github.com/${REPO}/issues/7)`,
     ]) {
       assert.deepEqual(
         await pr({ stack: middle, body }),
