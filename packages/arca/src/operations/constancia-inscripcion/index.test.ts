@@ -2,6 +2,7 @@ import { chromium, type Browser, type BrowserContext } from "playwright";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { ArtifactInput, OperationContext } from "../../operation.ts";
+import { deleteAfterFor } from "../../retention.ts";
 import { OFFLINE_LAUNCH_OPTIONS } from "../../test/fake-arca.ts";
 import {
   installFakeSistemaRegistral,
@@ -116,6 +117,19 @@ describe("constancia-inscripcion run against a fake Sistema Registral", () => {
     // Read-only: no Sistema Registral page other than the constancia was opened.
     expect(fake.requested).not.toContain("ModificarDatosAction.do");
     expect(context.pages()).toEqual([page]);
+  });
+
+  it("saves each PDF with its vencimiento and a declared retention", async () => {
+    const { saved, run } = await execute({ persons, monotributistas: [OWN] }, OWN);
+    await run;
+
+    expect(saved).toHaveLength(2);
+    for (const file of saved) {
+      expect(file.expiresOn).toBe("2026-12-31");
+      expect(deleteAfterFor(constanciaInscripcion, file, new Date())).toEqual(
+        new Date("2027-03-31T00:00:00.000Z"),
+      );
+    }
   });
 
   it("prints Inscripción then Opción - Monotributo for a monotributista", async () => {

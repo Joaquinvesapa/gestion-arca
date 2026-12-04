@@ -415,6 +415,15 @@ export function createMisComprobantes(options: MisComprobantesOptions = {}) {
     description:
       "Descarga los comprobantes emitidos o recibidos de una persona en Mis Comprobantes para un período, en el CSV de ARCA y en Excel.",
     paramsSchema: misComprobantesParamsSchema,
+    // No vencimiento: 6 months (183 days) after the download (S8).
+    retention: Object.fromEntries(
+      MIS_COMPROBANTES_KINDS.flatMap((kind) =>
+        (["csv", "xlsx"] as const).map(
+          (format) =>
+            [`mis-comprobantes-${kind}-${format}`, { from: "created", days: 183 }] as const,
+        ),
+      ),
+    ),
     async run(context, params) {
       const targetCuit = digits(context.target.cuit);
       const popup = await openServicePopup(context);

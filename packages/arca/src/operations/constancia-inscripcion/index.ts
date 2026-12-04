@@ -268,6 +268,11 @@ export function createConstanciaInscripcion(options: ConstanciaInscripcionOption
     description:
       "Descarga la constancia de inscripción de ARCA en PDF, con su vigencia y verificador; a los monotributistas también la constancia de opción.",
     paramsSchema: constanciaInscripcionParamsSchema,
+    // 90 days after the vigencia ends (S8); with no vigencia read, 120 days after printing.
+    retention: {
+      [TIPOS.inscripcion.kind]: { from: "expiry", days: 90 },
+      [TIPOS["opcion-monotributo"].kind]: { from: "expiry", days: 90 },
+    },
     async run(context: OperationContext) {
       const targetCuit = digits(context.target.cuit);
       const { signal } = context;
@@ -316,6 +321,7 @@ export function createConstanciaInscripcion(options: ConstanciaInscripcionOption
             fileName: `${spec.filePrefix}_${targetCuit}_${date}.pdf`,
             mimeType: "application/pdf",
             data,
+            expiresOn: complete ? parsed.validUntil : null,
           });
           if (complete) {
             context.log(`printed: ${tipo}`);

@@ -1,6 +1,8 @@
 import type { Page } from "playwright";
 import type { z } from "zod";
 
+import type { RetentionPolicy } from "./retention.ts";
+
 /** Data the worker hands to an operation for one client. */
 export interface OperationContext {
   /** Playwright page already logged in to ARCA as this client. */
@@ -28,6 +30,11 @@ export interface ArtifactInput {
   fileName: string;
   mimeType: string;
   data: Uint8Array;
+  /**
+   * The file's vencimiento as `YYYY-MM-DD`, for kinds whose retention counts from it
+   * (`{ from: "expiry" }`). Omit it when the document showed none.
+   */
+  expiresOn?: string | null;
 }
 
 export interface SavedArtifact {
@@ -52,6 +59,11 @@ export interface ArcaOperation<TParams = unknown, TResult = unknown> {
   internal?: boolean;
   /** Validates OperationRun.params before any job is queued. */
   paramsSchema: z.ZodType<TParams>;
+  /**
+   * Retention of every artifact kind `run` saves (see `retention.ts`). Saving a kind that is
+   * not listed here is a programming error: the worker refuses it. `{}` when it saves no files.
+   */
+  retention: RetentionPolicy;
   run(context: OperationContext, params: TParams): Promise<TResult>;
 }
 

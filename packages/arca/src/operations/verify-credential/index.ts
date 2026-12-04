@@ -16,6 +16,7 @@ export const verifyCredential = defineOperation({
   description: "Ingresa a ARCA con la clave fiscal del cliente para confirmarla.",
   internal: true,
   paramsSchema: z.object({}).strict(),
+  retention: {},
   run: (context) => {
     context.log("clave fiscal verified");
     return Promise.resolve({ verified: true });

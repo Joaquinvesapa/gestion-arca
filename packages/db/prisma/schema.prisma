@@ -251,6 +251,9 @@ model OperationJob {
   /// ArcaErrorCode or app-side code of the last failure; null when not failed.
   errorCode  String?
   result     Json?
+  /// When the retention cleanup deleted this job's files. The job and its status stay;
+  /// null = nothing deleted yet.
+  filesDeletedAt DateTime?
   startedAt  DateTime?
   finishedAt DateTime?
   createdAt  DateTime           @default(now())
@@ -275,8 +278,12 @@ model Artifact {
   mimeType  String
   sizeBytes Int
   createdAt DateTime     @default(now())
+  /// When the worker's daily cleanup may delete the file and this row, fixed when it is saved
+  /// from the retention its operation declares. Null only on rows of an unknown kind.
+  deleteAfter DateTime?
   registrationCertificate RegistrationCertificate?
 
+  @@index([deleteAfter])
   @@index([jobId])
   @@map("artifact")
 }
@@ -304,8 +311,9 @@ model RegistrationCertificate {
   verifier       String?
   /// Time (HH:MM:SS) printed on the constancia, as written.
   issuedAt       String?
-  artifactId     String                      @unique
-  artifact       Artifact                    @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+  /// The stored PDF; null once the retention cleanup deleted it (vigencia and verificador stay).
+  artifactId     String?                     @unique
+  artifact       Artifact?                   @relation(fields: [artifactId], references: [id], onDelete: SetNull)
   /// Whether ARCA showed this person as monotributista in that job.
   monotributista Boolean
   createdAt      DateTime                    @default(now())
