@@ -71,7 +71,8 @@ export function printHeader(now: Date): string {
     dateStyle: "short",
     timeStyle: "short",
   }).format(now);
-  return `<div style="${PRINT_TEXT_STYLE}"><span style="flex: 1">${escapeHtml(stamp)}</span><span class="title" style="flex: 2; text-align: center"></span><span style="flex: 1"></span></div>`;
+  // Chrome centers the title in the space left after the date (measured: 30pt gap).
+  return `<div style="${PRINT_TEXT_STYLE}"><span style="flex: none; padding-right: 30.3pt">${escapeHtml(stamp)}</span><span class="title" style="flex: 1; text-align: center"></span></div>`;
 }
 
 /** Chrome's footer: the Sistema Registral page URL the accountant prints from, and the page count. */

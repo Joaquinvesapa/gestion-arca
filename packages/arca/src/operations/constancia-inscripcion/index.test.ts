@@ -11,6 +11,8 @@ import {
 import {
   constanciaInscripcion,
   createConstanciaInscripcion,
+  printFooter,
+  printHeader,
   CONSTANCIA_INSCRIPCION_OPERATION,
 } from "./index.ts";
 
@@ -214,5 +216,21 @@ describe("constancia-inscripcion printing (L15: the page's IMPRIMIR PANTALLA out
     const { saved, run } = await execute({ persons, withoutPrintButton: true }, SUCESION);
     await expect(run).rejects.toMatchObject({ code: "UNEXPECTED_PAGE" });
     expect(saved).toEqual([]);
+  });
+});
+
+describe("Chrome print header and footer (measured on IMPRIMIR PANTALLA PDFs)", () => {
+  it("stamps the Buenos Aires short date and time, then the page title", () => {
+    const header = printHeader(new Date("2026-12-04T13:13:00Z"));
+    expect(header).toContain(">12/4/26, 10:13 AM</span>");
+    expect(header).toContain('class="title"');
+  });
+
+  it("shows the Sistema Registral URL of the person and the page count", () => {
+    const footer = printFooter("27160336922");
+    expect(footer).toContain(
+      "https://seti.afip.gob.ar/padron-puc-consulta-internet/ResponsiveIndexInternetAction.do?idPersona=27160336922",
+    );
+    expect(footer).toContain('<span class="pageNumber"></span>/<span class="totalPages"></span>');
   });
 });
