@@ -22,6 +22,8 @@ export interface FakeSistemaRegralOptions {
   headerCuit?: string;
   /** CUIT printed on the constancia instead of the selected person's. */
   constanciaCuit?: string;
+  /** The constancia page lacks the IMPRIMIR PANTALLA button. */
+  withoutPrintButton?: boolean;
   /** Constancias that omit the vigencia and verificador lines. */
   withoutVerifier?: Array<"inscripcion" | "opcion-monotributo">;
 }
@@ -128,7 +130,7 @@ export async function installFakeSistemaRegistral(
       ? ""
       : `<p>Vigencia de la presente constancia:&nbsp; 01-12-2026 &nbsp;a&nbsp; 31-12-2026</p><table><tr><td>Hora</td><td>10:20:30</td><td>Verificador</td><td>${tipo === "inscripcion" ? "111111111111" : "222222222222"}</td></tr></table>`;
     return html(
-      `<h1>${title}</h1><p>CUIT: ${cuit}</p>${verifier}<a href="javascript:history.back()">VOLVER</a>`,
+      `<a href="javascript:history.back()">VOLVER</a>${options.withoutPrintButton ? "" : '<a href="javascript:self.print()">IMPRIMIR PANTALLA</a>'}<h1>${title}</h1><p>CUIT: ${cuit}</p>${verifier}`,
     );
   };
   const selector = () =>

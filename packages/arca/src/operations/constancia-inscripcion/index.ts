@@ -49,6 +49,37 @@ const CHOOSER_TEXT = "Elegí una persona para ingresar";
 const CONSTANCIA_TEXT = "CONSTANCIA DE INSCRIPCION";
 const SELECTOR = "select[name=tipoCertificado]";
 const SUBMIT = "input[type=submit][value=Consultar]";
+/** ARCA's IMPRIMIR PANTALLA: `<a href="javascript:self.print()">`. */
+const PRINT_BUTTON = 'a[href*="print()"]';
+const PRINT_FLAG = "__gestionArcaPrintRequested";
+
+/*
+ * Chrome's print dialog defaults, measured on PDFs the accountant saved with IMPRIMIR PANTALLA
+ * (Chrome 157, 2026-12-04): Letter, header and footer at 24pt from the side edges in 8pt
+ * LiberationSans, header "12/4/26, 10:13 AM" + document title, footer page URL + "1/1".
+ */
+const PRINT_MARGIN = { top: "0.4in", bottom: "0.4in", left: "0", right: "0" };
+const PRINT_TEXT_STYLE =
+  "font-family: 'Liberation Sans', Arial, sans-serif; font-size: 8pt; width: 100%; display: flex; padding: 0 24pt; box-sizing: border-box; white-space: nowrap;";
+const escapeHtml = (value: string): string =>
+  value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** Chrome's header: short date and time in Buenos Aires, then the page title, centered. */
+export function printHeader(now: Date): string {
+  const stamp = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Argentina/Buenos_Aires",
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(now);
+  // Chrome centers the title in the space left after the date (measured: 30pt gap).
+  return `<div style="${PRINT_TEXT_STYLE}"><span style="flex: none; padding-right: 30.3pt">${escapeHtml(stamp)}</span><span class="title" style="flex: 1; text-align: center"></span></div>`;
+}
+
+/** Chrome's footer: the Sistema Registral page URL the accountant prints from, and the page count. */
+export function printFooter(targetCuit: string): string {
+  const url = `https://seti.afip.gob.ar/padron-puc-consulta-internet/ResponsiveIndexInternetAction.do?idPersona=${targetCuit}`;
+  return `<div style="${PRINT_TEXT_STYLE}"><span style="flex: 1">${escapeHtml(url)}</span><span><span class="pageNumber"></span>/<span class="totalPages"></span></span></div>`;
+}
 
 const TIPOS: Record<
   ConstanciaTipo,
@@ -186,14 +217,48 @@ export function createConstanciaInscripcion(options: ConstanciaInscripcionOption
     return text;
   }
 
-  async function printPdf(popup: Page): Promise<Uint8Array> {
+  /**
+   * Prints the constancia the way the accountant does (L15): clicks ARCA's IMPRIMIR PANTALLA,
+   * which only calls `self.print()`. Headless Chromium has no print dialog, so the call is
+   * captured and the page is printed with the same engine and the dialog's defaults: Letter,
+   * no background graphics, and Chrome's header (date, title) and footer (URL, page count).
+   */
+  async function printPdf(popup: Page, targetCuit: string): Promise<Uint8Array> {
+    const button = popup.locator(PRINT_BUTTON).first();
+    if ((await button.count()) === 0) {
+      throw unexpected("ARCA no mostró el botón Imprimir pantalla de la constancia");
+    }
+    let requested = false;
     try {
-      await popup.emulateMedia({ media: "print" });
-      return await popup.pdf({ format: "A4", printBackground: true });
+      await popup.evaluate((flag) => {
+        Reflect.set(globalThis, flag, false);
+        Reflect.set(globalThis, "print", () => Reflect.set(globalThis, flag, true));
+      }, PRINT_FLAG);
+      await button.click({ timeout: timeoutMs });
+      // A javascript: link runs after the click resolves.
+      requested = await popup
+        .waitForFunction((flag) => Reflect.get(globalThis, flag) === true, PRINT_FLAG, {
+          timeout: timeoutMs,
+        })
+        .then(
+          () => true,
+          () => false,
+        );
     } catch {
       throw unexpected("No se pudo imprimir la constancia");
-    } finally {
-      await popup.emulateMedia({ media: "screen" }).catch(() => undefined);
+    }
+    if (!requested) throw unexpected("ARCA no imprimió la constancia");
+    try {
+      return await popup.pdf({
+        format: "Letter",
+        printBackground: false,
+        displayHeaderFooter: true,
+        headerTemplate: printHeader(new Date()),
+        footerTemplate: printFooter(targetCuit),
+        margin: PRINT_MARGIN,
+      });
+    } catch {
+      throw unexpected("No se pudo imprimir la constancia");
     }
   }
 
@@ -244,7 +309,7 @@ export function createConstanciaInscripcion(options: ConstanciaInscripcionOption
               "ARCA cambió el formato de la constancia: no se encontró la vigencia o el verificador",
             );
           }
-          const data = await printPdf(popup);
+          const data = await printPdf(popup, targetCuit);
           const spec = TIPOS[tipo];
           const file = await context.saveArtifact({
             kind: spec.kind,
