@@ -25,8 +25,8 @@ Test first, report, and only then decide whether to change CONTRIBUTING.md and A
 - T3 S3c Try auto-merge on the stack. Inline.
 - T4 S1-S2 Report the results to the user; update CONTRIBUTING.md and AGENTS.md only if the user adopts stacks. Done: results in L4, decisions in L5.
 - T5 S5 Stack-aware issue rule in `.github/scripts/pr-policy.mjs` (+ tests) and `.github/workflows/pr-policy.yml`. Worker. Risk: item 5 (merge guard in CI) -> independent verification. Done: PR #93 (squash c2362af; fixes from L6 in the same PR).
-- T6 S4, S6 Document the stack flow in CONTRIBUTING.md and AGENTS.md. Inline.
-- T7 S5-S6 Deliver T6 as a 2-layer stack once T5 is in `development` (pr-policy runs from the base branch) and check the new rule live.
+- T6 S4, S6 Document the stack flow in CONTRIBUTING.md and AGENTS.md. Inline. Done: stack #97 (PRs #95, #96, issue #94).
+- T7 S5-S6 Deliver T6 as a 2-layer stack once T5 is in `development` (pr-policy runs from the base branch) and check the new rule live. Done: evidence in L7.
 
 ## Log
 
@@ -42,3 +42,8 @@ Test first, report, and only then decide whether to change CONTRIBUTING.md and A
   - 5 full CI runs for 3 PRs (link and rebase re-run the upper layers), in parallel.
 - L5 User, 2026-12-04: "Sí, adoptarlos" and "Un issue por feature" (S4, S5).
 - L6 Independent verification of T5 (ead93c4): S5b and S5c met; S5a blocked: a layer below the top passed with `Closes owner/repo#N` or an issue URL (GitHub honors both), and with a closing keyword hidden after inline triple backticks, an unclosed inline `<!--` or escaped backticks. Also a malformed `stack` fell back to the old rule. Fixed: below the top, any closing keyword followed by `#N`, `owner/repo#N` or an issue URL fails, checked on the raw body; a `stack` without a valid integer position and size fails the check. Second pass: also reject `GH-N`, `www.github.com` URLs, Markdown emphasis or links around the keyword or reference, and `Closes:#N`. Advisory kept for T6: a PR that joins a stack keeps its previous `pr-policy` result until the check runs again.
+- L7 Live check of T5-T6, 2026-12-04, stack #97 (PRs #95, #96, issue #94), built with the documented flow (`gh stack init`, `gh stack submit --auto --open`, `gh pr edit`):
+  - `gh stack submit --auto` fills the PR template, so both layers start with `Closes #` and fail `pr-policy` until edited. `pr-policy` did run on the top layer (#96) at creation this time.
+  - After `gh pr edit`, #95 (`Refs #94`, layer 1 of 2) passed. The first edit of #96 did not start a `pr-policy` run; a second edit did, and it passed with `Closes #94`.
+  - Negative check: #95 edited to `Closes #94` failed with "Este PR es la capa 1 de 2 de un stack: no cierres el issue acá, se cerraría al mergear esta capa. Usá `Refs #<número>`; solo la capa de arriba lleva `Closes`." and was blocked; back to `Refs #94`, it passed again.
+  - `gh stack rebase` refuses to run with untracked files in the worktree (including a `node_modules` symlink).
