@@ -174,14 +174,19 @@ describe.skipIf(!enabled)("commitJobSuccess (database)", () => {
       data: { clientId, cuit: "20888888880", name: "Keep", services: [] },
     });
     const job = await newJob("sync-relations");
-    const result = {
+    const syncResult = {
       loginCuit: "20111111112",
       representees: [
         { cuit: "20888888880", name: null, services: ["Sistema Registral"] },
         { cuit: "20777777770", name: "New", services: [] },
       ],
     };
-    await runJob.commitJobSuccess({ job, operationType: "sync-relations", result, saved: [] });
+    await runJob.commitJobSuccess({
+      job,
+      operationType: "sync-relations",
+      result: syncResult,
+      saved: [],
+    });
     const reps = await db.prisma.clientRepresentee.findMany({
       where: { clientId },
       orderBy: { cuit: "asc" },
@@ -205,7 +210,7 @@ describe.skipIf(!enabled)("commitJobSuccess (database)", () => {
         result: { loginCuit: "x", representees: [{ cuit: "1" }] },
         saved: [pdf(`r/${job.id}/z`)],
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(/representees/);
     expect(await db.prisma.artifact.count({ where: { jobId: job.id } })).toBe(0);
     const stored = await db.prisma.operationJob.findUniqueOrThrow({ where: { id: job.id } });
     expect(stored.status).toBe("RUNNING");

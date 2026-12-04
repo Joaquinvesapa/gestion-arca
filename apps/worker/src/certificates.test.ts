@@ -49,7 +49,7 @@ describe("planCertificates", () => {
         job,
         artifacts,
       }),
-    ).toThrow();
+    ).toThrow("Constancia result for another CUIT than the job");
   });
 
   it("throws when a constancia result has no documents", () => {
@@ -60,7 +60,7 @@ describe("planCertificates", () => {
         job,
         artifacts,
       }),
-    ).toThrow();
+    ).toThrow(/>=1/);
   });
 
   it("maps each document to a row linked to its artifact", () => {
