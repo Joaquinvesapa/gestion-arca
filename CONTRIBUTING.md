@@ -26,6 +26,57 @@ the repo owner. Everything goes through a PR.
 6. **Merge.** Squash. The branch is deleted automatically and the issue closes
    automatically.
 
+## Stacked PRs
+
+A change too big for one reviewable PR (over about 400 changed lines) goes as a
+**stack**: GitHub's native stacked pull requests, where each PR targets the
+branch of the PR below it and the bottom one targets `development`. Every layer
+runs the required checks as if it targeted `development`, so a broken layer
+shows up while the stack is open, not after the layers below it merge.
+
+**One issue per feature.** Only the top PR closes it; the layers below
+reference it without closing it, or merging the bottom layer would close the
+issue and fail `pr-policy` on the rest.
+
+| Layer                | Description starts with |
+| -------------------- | ----------------------- |
+| Below the top        | `Refs #<issue>`         |
+| Top (or not a stack) | `Closes #<issue>`       |
+
+Happy path (each layer is a normal commit on its own branch):
+
+```bash
+gh extension install github/gh-stack           # once per machine
+gh stack init feat/<topic>-01                  # bottom layer, based on development
+# ...commit...
+gh stack add feat/<topic>-02                   # next layer on top
+# ...commit...
+gh stack submit --auto --open                  # push, open the PRs and create the stack
+gh pr edit <pr> --title "<commit message>" --body "<Refs or Closes line + template>"
+```
+
+1. **Set every PR's title and description after `gh stack submit`.** This is
+   also what runs `pr-policy` on the upper layers: GitHub does not run it when a
+   PR joins a stack. A push or an edit to the description runs it again. Until
+   then a PR keeps its previous result: a bottom PR that passed with `Closes`
+   before joining a stack still shows green, and merging it would close the
+   feature issue. Edit it to `Refs` and let the check run again. Confirm that a
+   new `pr-policy` run started for every layer (`gh pr checks <pr>`): GitHub
+   sometimes skips the run for an edit; edit the description again if so.
+2. **Checks.** Each layer needs `pr-policy` and `ci` green, plus every layer
+   below it. If `development` moved, use _Rebase stack_ on GitHub or
+   `gh stack sync`, which rebases the layers and runs their checks again.
+3. **Merge** from the bottom up with `gh stack merge <pr> --squash --yes`: it
+   merges that PR and every unmerged PR below it, one squash commit each. Merge
+   the whole stack at once (top PR) or part of it; the rest is rebased onto
+   `development` automatically. Auto-merge does not work on stacks (GitHub
+   rejects it), and `gh pr merge` fails on stacked PRs.
+
+After a merge, the push run on `development` reuses the receipt of the merged
+top PR (see [CI receipts](#ci-receipts)): there is one push run per merge, even
+when several layers merge together. Background, live test and decisions:
+[`odd/tasks/stacked-prs.md`](odd/tasks/stacked-prs.md).
+
 ## Releases
 
 1. Create an issue with the **Release** template (`release: vX.Y.Z`).
@@ -40,7 +91,10 @@ the repo owner. Everything goes through a PR.
 
 - **`pr-policy`** (`.github/workflows/pr-policy.yml`): the PR must close an open
   issue of this repo (`Closes`, `Fixes` or `Resolves #N`, on the same line;
-  references inside code or HTML comments do not count). Only `development` can
+  references inside code or HTML comments do not count). In a stack, a PR below
+  the top must instead reference an open issue with `Refs #N` and must not close
+  it; the check reads the stack from the GitHub API each time it runs (see
+  [Stacked PRs](#stacked-prs)). Only `development` can
   go into `main`, and the issue must have the `release` label. It runs on
   `pull_request_target`: the rules are taken from the target branch, so a PR
   cannot change the version of the check that evaluates it. If a PR adds another
