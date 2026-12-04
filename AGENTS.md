@@ -15,6 +15,7 @@ live in the linked docs; this file is the entry point.
 | DB tables       | Plural, English, camelCase: `clients`, `users`, `clientsLogins`.                                      |
 | UI work         | Follow the design system and design skills; propose a design and get it approved before implementing. |
 | Workflow        | Issue → branch → PR to `development`. Any change to this workflow updates this file in the same PR.   |
+| Chained PRs     | Native stacked PRs with `gh stack`: one issue per feature, `Refs` below the top, `Closes` on top.     |
 | Parallel agents | Never touch another agent's checkout: work in your own `git worktree`.                                |
 
 ## What this project is
@@ -176,6 +177,17 @@ Summary (full rules and required checks: [`CONTRIBUTING.md`](CONTRIBUTING.md)):
 3. Commit following [Commits](#commits).
 4. Open a PR to `development` with `Closes #<issue>`; the checks `pr-policy` and `ci` must pass.
 5. Squash merge. Releases go `development` → `main` with a merge commit and a `vX.Y.Z` tag.
+
+**Chained PRs are native stacks** (full steps: [`CONTRIBUTING.md`](CONTRIBUTING.md#stacked-prs)):
+
+- Build them with `gh stack init`, `gh stack add` and `gh stack submit --auto --open`; never
+  open a chain of PRs against each other's branches by hand (those layers get no checks).
+- One issue per feature: layers below the top start their description with `Refs #<issue>`,
+  only the top PR has `Closes #<issue>`.
+- After `gh stack submit`, set each PR's title and description with `gh pr edit`: that also
+  runs `pr-policy` on the upper layers, which GitHub does not run when a PR joins a stack.
+- Merge with `gh stack merge <pr> --squash --yes`. Auto-merge and `gh pr merge` do not work on
+  stacked PRs.
 
 No direct pushes, force pushes or branch deletion on `development` or `main`.
 
