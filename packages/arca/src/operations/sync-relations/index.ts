@@ -234,5 +234,6 @@ export const syncRelations = defineOperation({
   description: "Lee en ARCA las personas que representa el cliente y los servicios de cada una.",
   internal: true,
   paramsSchema: z.object({}).strict(),
+  retention: {},
   run: (context) => readRelations(context),
 });

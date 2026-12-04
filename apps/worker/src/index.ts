@@ -9,6 +9,7 @@ import {
 import { PgBoss } from "pg-boss";
 import { chromium, type Browser } from "playwright";
 
+import { startCleanup } from "./cleanup.ts";
 import { loadEnv } from "./env.ts";
 import { runJob } from "./run-job.ts";
 
@@ -71,6 +72,7 @@ await boss.work(
     }
   },
 );
+await startCleanup(boss, { storageDir: env.STORAGE_DIR, log });
 log(`ready: queue=${OPERATION_JOB_QUEUE} concurrency=${env.WORKER_CONCURRENCY}`);
 
 let stopping = false;

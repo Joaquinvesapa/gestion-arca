@@ -376,7 +376,7 @@ body{width:100%;max-width:1440px}
       <div id="sum" class="chips" style="margin-top:12px"></div>
       <ul class="people cpeople" id="cons-list" aria-label="Constancia de cada persona"></ul>
       <p class="help" style="margin-top:12px">Mostramos «Monotributista» cuando marcaste así al cliente o cuando ARCA nos entregó la constancia de Opción - Monotributo. Solo se pueden pedir las personas que tienen el servicio “Sistema registral” delegado en ARCA.</p>
-      <p class="help" id="hist-help">Acá ves la última constancia de cada persona. Las anteriores siguen en el detalle de la gestión donde se descargaron. <a class="linklike" href="#gestiones" data-nav="Gestiones">Ver gestiones</a></p>
+      <p class="help" id="hist-help">Guardamos los PDF hasta 90 días después de su vencimiento; después se eliminan, pero la vigencia queda registrada y podés pedir una nueva. Acá ves la última constancia de cada persona. Las anteriores siguen en el detalle de la gestión donde se descargaron. <a class="linklike" href="#gestiones" data-nav="Gestiones">Ver gestiones</a></p>
     </section>
   </div>
 </section>
@@ -432,6 +432,7 @@ var MIX = [
   { cuit: "20-24516873-4", name: "Marcelo Rinaldi", kind: "Propia", svc: true, mono: true, last: { on: "2026-12-02", to: "2027-01-01", docs: [[INS, "295048117336"], [OPC, "295048117428"]] } },
   { cuit: "30-71584930-2", name: "Fideicomiso Los Álamos", kind: "Fideicomiso", svc: true, mono: false, last: { on: "2026-11-08", to: "2026-12-07", docs: [[INS, "604815273909"]] } },
   { cuit: "30-70456123-9", name: "Rinaldi Hnos. SRL", kind: "Empresa", svc: true, mono: false, last: { on: "2026-10-20", to: "2026-11-18", docs: [[INS, "518204967731"]] } },
+  { cuit: "30-70012398-4", name: "Taller Rinaldi SRL", kind: "Empresa", svc: true, mono: false, last: { on: "2026-05-18", to: "2026-06-16", docs: [[INS, "402957183610"]], gone: true } },
   { cuit: "30-71002345-6", name: "Sucesión de Aurora Rinaldi", kind: "Sucesión", svc: true, mono: false, last: null },
   { cuit: "30-69874512-0", name: "Consorcio Av. Mitre 450", kind: "Otra", svc: false, mono: false, last: null }
 ];
@@ -460,6 +461,7 @@ function status(p) {
   return { k: "ok", b: "b-ok", i: "check", l: "Vigente", left: left };
 }
 function docsHTML(p, old) {
+  if (p.last.gone) return '<p class="p-note">' + ic("info") + "<span>El PDF ya se eliminó. Vigencia hasta el <b class=\"num\">" + fmtDate(p.last.to) + "</b> · Verificador <span class=\"mono num\">" + p.last.docs[0][1] + "</span></span></p>";
   return '<div class="docs">' + p.last.docs.map(function (d) {
     var f = "constancia-" + (d[0] === INS ? "inscripcion" : "opcion-monotributo") + "_" + p.cuit.replace(/-/g, "") + ".pdf";
     return '<div class="doc' + (old ? " old" : "") + '">' + ic("pdf") + '<span class="dn">' + d[0] + '</span><span class="da"><button type="button" class="btn btn-s btn-sm" data-dl="' + f + '" aria-label="Descargar PDF de ' + d[0] + ", " + esc(p.name) + '">' + ic("download") + "PDF</button></span>" +

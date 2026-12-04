@@ -178,4 +178,34 @@ describe.skipIf(!enabled)("artifact download routes (database)", () => {
     expect(res.status).toBe(404);
     expect(await res.text()).toBe("");
   });
+
+  it("downloads a Mis Comprobantes file before its deleteAfter and answers 404 once the cleanup removed it", async () => {
+    await mkdir(join(storage, runId, jobId), { recursive: true });
+    await writeFile(join(storage, runId, jobId, "kept.csv"), "a;b\n");
+    const kept = await db.prisma.artifact.create({
+      data: {
+        jobId,
+        kind: "mis-comprobantes-emitidos-csv",
+        path: `${runId}/${jobId}/kept.csv`,
+        fileName: "kept.csv",
+        mimeType: "text/csv",
+        sizeBytes: 4,
+        deleteAfter: new Date(Date.now() + 183 * 86_400_000),
+      },
+    });
+    const single = await import("../app/api/artifacts/[id]/route.ts");
+    const download = () =>
+      single.GET(new Request("http://x"), { params: Promise.resolve({ id: kept.id }) } as never);
+    session.user = { id: userA };
+
+    const before = await download();
+    expect(before.status).toBe(200);
+    expect(await before.text()).toBe("a;b\n");
+
+    // What the worker's cleanup does: the row goes (the file may already be gone).
+    await db.prisma.artifact.delete({ where: { id: kept.id } });
+    const after = await download();
+    expect(after.status).toBe(404);
+    expect(await after.text()).toBe("");
+  });
 });

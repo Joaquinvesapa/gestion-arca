@@ -156,6 +156,25 @@ describe.skipIf(!enabled)("client constancias (database)", () => {
     expect(view!.people[1]!.state).toBe("vigente");
   });
 
+  it("shows Vencida with filesDeleted for the person whose latest PDF was deleted", async () => {
+    const certificate = await addCertificate({ targetCuit: REP, validUntil: dayFromToday(-100) });
+    await db.prisma.artifact.delete({ where: { id: certificate.artifactId! } });
+
+    const view = await constancias.getClientConstancias(userA, clientId);
+
+    const person = view!.people.find((p) => p.cuit === REP)!;
+    expect(person).toMatchObject({ state: "vencida", filesDeleted: true, needsRequest: true });
+    expect(person.docs).toEqual([
+      expect.objectContaining({ artifactId: null, verifier: "840216395027" }),
+    ]);
+    // The certificate row itself survives the PDF.
+    expect(
+      await db.prisma.registrationCertificate.count({
+        where: { id: certificate.id, artifactId: null },
+      }),
+    ).toBe(1);
+  });
+
   it("returns nothing for another user's client or a missing one", async () => {
     expect(await constancias.getClientConstancias(userB, clientId)).toBeNull();
     expect(await constancias.getClientConstancias(userA, randomUUID())).toBeNull();

@@ -9,7 +9,6 @@ import {
   type LoginThrottle,
   OPERATION_JOB_MAX_ATTEMPTS,
   type OperationContext,
-  type SavedArtifact,
   startJobTracing,
   stopJobTracing,
 } from "@gestion-arca/arca";
@@ -22,7 +21,7 @@ import { planCertificates } from "./certificates.ts";
 import { jobErrorCode } from "./job-error.ts";
 import { planRelationsFailure, planRelationsSync, SYNC_RELATIONS_OPERATION } from "./relations.ts";
 import { computeRunStatus, isRunFinished } from "./run-status.ts";
-import { createArtifactSaver } from "./storage.ts";
+import { createArtifactSaver, withRetention, type StoredArtifact } from "./storage.ts";
 
 export interface RunJobDeps {
   /** Returns a connected browser, relaunching it if it crashed. */
@@ -60,7 +59,7 @@ export interface JobSuccess {
   job: { id: string; clientId: string; targetCuit: string };
   operationType: string;
   result: unknown;
-  saved: SavedArtifact[];
+  saved: StoredArtifact[];
 }
 
 /**
@@ -178,8 +177,11 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
     await startJobTracing(context);
     tracing = true;
 
-    const saved: SavedArtifact[] = [];
-    const saveInner = createArtifactSaver(deps.storageDir, run.id, job.id);
+    const saved: StoredArtifact[] = [];
+    const saveInner = withRetention(
+      operation,
+      createArtifactSaver(deps.storageDir, run.id, job.id),
+    );
     const operationContext: OperationContext = {
       page,
       client: {
@@ -190,8 +192,10 @@ export async function runJob(jobId: string, deps: RunJobDeps): Promise<void> {
       },
       target: { cuit: job.targetCuit },
       saveArtifact: async (input) => {
-        const artifact = await saveInner(input);
-        saved.push(artifact);
+        const stored = await saveInner(input);
+        saved.push(stored);
+        // The operation (and the job's result) never sees the deletion date.
+        const { deleteAfter: _deleteAfter, ...artifact } = stored;
         return artifact;
       },
       log: (message) => deps.log(`[job ${job.id}] ${message}`),

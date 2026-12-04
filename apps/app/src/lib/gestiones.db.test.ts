@@ -1110,6 +1110,104 @@ describe.skipIf(!enabled)("gestiones (database)", () => {
     });
   });
 
+  describe("files removed by the retention cleanup", () => {
+    async function succeededJob(clientId: string, operation: string, cuit = OWN) {
+      const runRow = await db.prisma.operationRun.create({
+        data: {
+          userId: userA,
+          operationType: operation,
+          params:
+            operation === "mis-comprobantes" ? { ...period, kinds: ["emitidos", "recibidos"] } : {},
+        },
+      });
+      return db.prisma.operationJob.create({
+        data: { runId: runRow.id, clientId, targetCuit: cuit, status: "SUCCEEDED" },
+      });
+    }
+
+    it("flags a Mis Comprobantes job whose files were deleted, with no downloads and no ZIP files", async () => {
+      const clientId = await newClient(userA, OWN, "Martín Gutiérrez");
+      const job = await succeededJob(clientId, "mis-comprobantes");
+      await db.prisma.operationJob.update({
+        where: { id: job.id },
+        data: {
+          filesDeletedAt: new Date(),
+          result: {
+            targetCuit: OWN,
+            parserVersion: "x",
+            kinds: { emitidos: { count: 42, csvFile: {}, xlsxFile: {} } },
+          },
+        },
+      });
+
+      const detail = await gestiones.getGestion(userA, job.runId);
+
+      expect(detail).toMatchObject({ files: 0, filesDeletedJobs: 1, state: "completed" });
+      expect(detail!.jobs[0]).toMatchObject({ phase: "done", filesDeleted: true });
+      expect(detail!.jobs[0]!.kinds.every((k) => k.csvId === null && k.xlsxId === null)).toBe(true);
+    });
+
+    it("keeps the status and vigencia of a constancia job whose PDFs were deleted", async () => {
+      const clientId = await newClient(userA, OWN, "Marcelo");
+      const job = await succeededJob(clientId, "constancia-inscripcion");
+      await db.prisma.operationJob.update({
+        where: { id: job.id },
+        data: {
+          filesDeletedAt: new Date(),
+          result: { targetCuit: OWN, monotributista: false, documents: [] },
+        },
+      });
+      await db.prisma.registrationCertificate.create({
+        data: {
+          jobId: job.id,
+          clientId,
+          targetCuit: OWN,
+          kind: "INSCRIPCION",
+          validUntil: new Date("2026-06-16T00:00:00Z"),
+          verifier: "402957183610",
+          artifactId: null,
+          monotributista: false,
+        },
+      });
+
+      const detail = await gestiones.getGestion(userA, job.runId);
+
+      expect(detail).toMatchObject({ files: 0, filesDeletedJobs: 1 });
+      expect(detail!.jobs[0]).toMatchObject({ phase: "done", filesDeleted: true });
+      expect(detail!.jobs[0]!.documents).toEqual([
+        {
+          kind: "inscripcion",
+          title: "Inscripción",
+          state: "done",
+          artifactId: null,
+          validUntil: "2026-06-16",
+          verifier: "402957183610",
+        },
+      ]);
+    });
+
+    it("does not flag jobs whose files are still there", async () => {
+      const clientId = await newClient(userA, OWN, "Cliente");
+      const job = await succeededJob(clientId, "mis-comprobantes");
+      await db.prisma.artifact.create({
+        data: {
+          jobId: job.id,
+          kind: "mis-comprobantes-emitidos-csv",
+          path: `${job.runId}/${job.id}/a.csv`,
+          fileName: "a.csv",
+          mimeType: "text/csv",
+          sizeBytes: 1,
+          deleteAfter: new Date(Date.now() + 86_400_000),
+        },
+      });
+
+      const detail = await gestiones.getGestion(userA, job.runId);
+
+      expect(detail).toMatchObject({ files: 1, filesDeletedJobs: 0 });
+      expect(detail!.jobs[0]!.filesDeleted).toBe(false);
+    });
+  });
+
   describe("retryFailedJobs", () => {
     async function failedRun(error: string, errorCode: string | null = null) {
       const a = await newClient(userA, OWN);

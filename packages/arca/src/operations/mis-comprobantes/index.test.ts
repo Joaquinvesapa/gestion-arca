@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { ArcaError } from "../../errors.ts";
 import type { ArtifactInput, OperationContext } from "../../operation.ts";
+import { deleteAfterFor } from "../../retention.ts";
 import { OFFLINE_LAUNCH_OPTIONS } from "../../test/fake-arca.ts";
 import { V1_HEADERS } from "./csv.ts";
 import {
@@ -95,6 +96,19 @@ describe("mis-comprobantes operation definition", () => {
 });
 
 describe("mis-comprobantes run against a fake ARCA", () => {
+  it("saves only artifact kinds with a declared retention, 183 days after the download", async () => {
+    const { saved, run } = await execute({ persons }, FIDEICOMISO);
+    await run;
+
+    expect(saved).toHaveLength(4);
+    const savedAt = new Date("2026-12-04T10:00:00.000Z");
+    for (const file of saved) {
+      expect(deleteAfterFor(misComprobantes, file, savedAt)).toEqual(
+        new Date("2027-06-05T10:00:00.000Z"),
+      );
+    }
+  });
+
   it("picks the person by CUIT, checks the header and downloads both kinds", async () => {
     const { fake, saved, run, page } = await execute({ persons }, FIDEICOMISO);
     const result = await run;

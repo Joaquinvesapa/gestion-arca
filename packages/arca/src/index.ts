@@ -8,6 +8,7 @@ export * from "./operations/verify-credential/index.ts";
 export * from "./pacing.ts";
 export * from "./queue.ts";
 export * from "./registry.ts";
+export * from "./retention.ts";
 export * from "./session/login.ts";
 export * from "./session/portal.ts";
 export * from "./session/probe.ts";

@@ -16,6 +16,9 @@ const pdf = (path: string) => ({
   sizeBytes: 10,
 });
 
+const DELETE_AFTER = new Date("2027-04-03T00:00:00.000Z");
+const storedPdf = (path: string) => ({ ...pdf(path), deleteAfter: DELETE_AFTER });
+
 describe.skipIf(!enabled)("commitJobSuccess (database)", () => {
   const tag = randomUUID().slice(0, 8);
   const userId = `rj-${tag}`;
@@ -74,20 +77,23 @@ describe.skipIf(!enabled)("commitJobSuccess (database)", () => {
       job,
       operationType: "constancia-inscripcion",
       result: result(a, b),
-      saved: [pdf(a), pdf(b)],
+      saved: [storedPdf(a), storedPdf(b)],
     });
     const rows = await db.prisma.registrationCertificate.findMany({
       where: { jobId: job.id },
       include: { artifact: true },
       orderBy: { kind: "asc" },
     });
-    expect(rows.map((r) => [r.kind, r.artifact.path, r.monotributista])).toEqual([
+    expect(rows.map((r) => [r.kind, r.artifact?.path, r.monotributista])).toEqual([
       ["INSCRIPCION", a, true],
       ["OPCION_MONOTRIBUTO", b, true],
     ]);
     expect(rows[0]!.validUntil?.toISOString()).toBe("2027-03-01T00:00:00.000Z");
     const stored = await db.prisma.operationJob.findUniqueOrThrow({ where: { id: job.id } });
     expect(stored.status).toBe("SUCCEEDED");
+    expect(stored.filesDeletedAt).toBeNull();
+    const artifacts = await db.prisma.artifact.findMany({ where: { jobId: job.id } });
+    expect(artifacts.map((artifact) => artifact.deleteAfter)).toEqual([DELETE_AFTER, DELETE_AFTER]);
   });
 
   it("leaves no artifacts, certificates or success when the result is invalid", async () => {
@@ -98,7 +104,7 @@ describe.skipIf(!enabled)("commitJobSuccess (database)", () => {
         job,
         operationType: "constancia-inscripcion",
         result: { ...result(a), monotributista: "yes" },
-        saved: [pdf(a)],
+        saved: [storedPdf(a)],
       }),
     ).rejects.toThrow(/./);
     expect(await db.prisma.artifact.count({ where: { jobId: job.id } })).toBe(0);
@@ -117,7 +123,7 @@ describe.skipIf(!enabled)("commitJobSuccess (database)", () => {
         job,
         operationType: "constancia-inscripcion",
         result: dup,
-        saved: [pdf(a)],
+        saved: [storedPdf(a)],
       }),
     ).rejects.toThrow(/./);
     expect(await db.prisma.artifact.count({ where: { jobId: job.id } })).toBe(0);
@@ -131,7 +137,7 @@ describe.skipIf(!enabled)("commitJobSuccess (database)", () => {
       job,
       operationType: "mis-comprobantes",
       result: { anything: true },
-      saved: [pdf(a)],
+      saved: [storedPdf(a)],
     });
     expect(await db.prisma.artifact.count({ where: { jobId: job.id } })).toBe(1);
     expect(await db.prisma.registrationCertificate.count({ where: { jobId: job.id } })).toBe(0);
@@ -143,7 +149,7 @@ describe.skipIf(!enabled)("commitJobSuccess (database)", () => {
     await runJob.commitJobSuccess({
       job,
       operationType: "constancia-inscripcion",
-      saved: [pdf(a)],
+      saved: [storedPdf(a)],
       result: {
         targetCuit: job.targetCuit,
         monotributista: false,
@@ -208,7 +214,7 @@ describe.skipIf(!enabled)("commitJobSuccess (database)", () => {
         job,
         operationType: "sync-relations",
         result: { loginCuit: "x", representees: [{ cuit: "1" }] },
-        saved: [pdf(`r/${job.id}/z`)],
+        saved: [storedPdf(`r/${job.id}/z`)],
       }),
     ).rejects.toThrow(/representees/);
     expect(await db.prisma.artifact.count({ where: { jobId: job.id } })).toBe(0);
@@ -216,19 +222,26 @@ describe.skipIf(!enabled)("commitJobSuccess (database)", () => {
     expect(stored.status).toBe("RUNNING");
   });
 
-  it("cascades certificates with their artifact and job", async () => {
+  it("keeps a certificate (artifactId null) when its artifact goes, and cascades with the job", async () => {
     const job = await newJob("constancia-inscripcion");
     const a = `r/${job.id}/c-${n++}.pdf`;
     const b = `r/${job.id}/c-${n++}.pdf`;
     await runJob.commitJobSuccess({
       job,
       operationType: "constancia-inscripcion",
-      saved: [pdf(a), pdf(b)],
+      saved: [storedPdf(a), storedPdf(b)],
       result: result(a, b),
     });
     const art = await db.prisma.artifact.findFirstOrThrow({ where: { path: b } });
     await db.prisma.artifact.delete({ where: { id: art.id } });
-    expect(await db.prisma.registrationCertificate.count({ where: { jobId: job.id } })).toBe(1);
+    const kept = await db.prisma.registrationCertificate.findMany({
+      where: { jobId: job.id },
+      orderBy: { kind: "asc" },
+    });
+    expect(kept.map((c) => [c.kind, c.artifactId === null])).toEqual([
+      ["INSCRIPCION", false],
+      ["OPCION_MONOTRIBUTO", true],
+    ]);
     await db.prisma.operationJob.delete({ where: { id: job.id } });
     expect(await db.prisma.registrationCertificate.count({ where: { jobId: job.id } })).toBe(0);
   });

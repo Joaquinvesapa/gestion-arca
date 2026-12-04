@@ -104,6 +104,11 @@ resolves it the same way, and with `STORAGE_DIR` unset it reads `apps/worker/sto
 `pnpm dev` works without extra setup. Use an absolute path when the two do not share a checkout. In
 production both share the `worker_storage` volume (see [`docs/deploy.md`](docs/deploy.md)).
 
+Files are not kept forever: each operation declares a retention per file kind (constancia PDFs 90
+days after their vencimiento, Mis Comprobantes Excel and CSV 6 months after the download) and a
+daily worker task deletes what is due. Details: _Stored files: retention and cleanup_ in
+[`docs/deploy.md`](docs/deploy.md).
+
 ## Scripts
 
 | Command                       | What it does                                 |

@@ -38,14 +38,16 @@ export interface CertificateRow {
   verifier: string | null;
   monotributista: boolean;
   createdAt: Date;
-  artifactId: string;
-  fileName: string;
+  /** Null once the retention cleanup deleted the PDF: the vigencia and verificador stay. */
+  artifactId: string | null;
+  fileName: string | null;
 }
 
 export interface ConstanciaDoc {
   kind: ConstanciaKind;
-  artifactId: string;
-  fileName: string;
+  /** Null when the PDF was deleted by the retention cleanup (no download). */
+  artifactId: string | null;
+  fileName: string | null;
   validUntil: string | null;
   verifier: string | null;
 }
@@ -63,6 +65,8 @@ export interface ConstanciaPerson {
   /** ISO instant the latest constancia was downloaded; null when never. */
   downloadedAt: string | null;
   docs: ConstanciaDoc[];
+  /** Every PDF of the latest constancia was deleted by the retention cleanup (S8). */
+  filesDeleted: boolean;
   /** The "Monotributista" pill. */
   monotributista: boolean;
   notice: ConstanciaNotice | null;
@@ -193,6 +197,7 @@ export function buildConstanciaPeople(
       daysLeft,
       downloadedAt: inscripcion ? inscripcion.createdAt.toISOString() : null,
       docs,
+      filesDeleted: docs.length > 0 && docs.every((doc) => doc.artifactId === null),
       monotributista: person.own ? marked || arcaMonotributista : arcaMonotributista,
       notice,
       needsRequest: state !== "vigente" && state !== "sin-servicio",
@@ -245,8 +250,8 @@ export async function getClientConstancias(
     verifier: row.verifier,
     monotributista: row.monotributista,
     createdAt: row.createdAt,
-    artifactId: row.artifact.id,
-    fileName: row.artifact.fileName,
+    artifactId: row.artifact?.id ?? null,
+    fileName: row.artifact?.fileName ?? null,
   }));
   return {
     id: client.id,
