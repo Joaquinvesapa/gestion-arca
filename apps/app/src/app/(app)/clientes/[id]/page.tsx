@@ -5,15 +5,18 @@ import { notFound } from "next/navigation";
 
 import { Breadcrumb } from "@/components/breadcrumb";
 import { ClientActiveToggle } from "@/components/client-active-toggle";
+import { ClientConstancias } from "@/components/client-constancias";
 import { ClientRelations } from "@/components/client-relations";
 import { ActivePill } from "@/components/client-status";
 import { CredentialCheck } from "@/components/credential-check";
 import { formatDate, ivaLabel } from "@/lib/client-labels";
 import { clientEditHref } from "@/lib/client-origin";
 import { getClient } from "@/lib/clients";
+import { getClientConstancias } from "@/lib/constancias";
 import { credentialCheckView } from "@/lib/credential-check";
 import { getActiveCredentialCheck } from "@/lib/credential-checks";
 import { formatCuit } from "@/lib/cuit";
+import { BLOCK_MESSAGES, blockReason } from "@/lib/gestion-form";
 import { otherPeople, relationsErrorMessage, relationsView } from "@/lib/relations-state";
 import { getClientRelations } from "@/lib/relations-sync";
 import { requireUser } from "@/lib/session";
@@ -39,6 +42,13 @@ export default async function ClientPage({ params }: PageProps<"/clientes/[id]">
     others: people.length,
     credentialRejected: client.credential?.status === "rejected",
     activeSync: relations.activeSync,
+  });
+
+  const constancias = await getClientConstancias(user.id, client.id);
+  const reason = blockReason({
+    active: client.active,
+    hasCredential: client.credential !== null,
+    credentialStatus: client.credential?.status ?? "untested",
   });
 
   return (
@@ -131,6 +141,19 @@ export default async function ClientPage({ params }: PageProps<"/clientes/[id]">
           people={people.map((person) => ({ ...person, cuit: formatCuit(person.cuit) }))}
           editHref={clientEditHref(client.id, "ficha")}
         />
+
+        {constancias ? (
+          <ClientConstancias
+            clientId={client.id}
+            clientName={client.name}
+            people={constancias.people.map((person) => ({
+              ...person,
+              cuitLabel: formatCuit(person.cuit),
+            }))}
+            blocked={reason ? BLOCK_MESSAGES[reason] : null}
+            editHref={clientEditHref(client.id, "ficha")}
+          />
+        ) : null}
 
         <section aria-labelledby="s-gestiones" className="border-t border-border pt-5">
           <h2 id="s-gestiones" className="mb-4 text-xl font-semibold">

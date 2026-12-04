@@ -54,6 +54,7 @@ clients, this work is repetitive, slow, and error-prone.
 - FR-10: The system must show the status of each client within a bulk operation (queued, running, completed, failed).
 - FR-11: The system must let the accountant download the files a bulk operation produced.
 - FR-12: The system must offer the operation "Descargar Mis Comprobantes" (Download Mis Comprobantes) as the first operation.
+- FR-15 (addendum, [`odd/tasks/constancia-inscripcion.md`](../odd/tasks/constancia-inscripcion.md)): The system must offer the operation "Constancia de inscripción": ARCA's official constancia (with vigencia and verificador) printed to PDF from Sistema Registral for each chosen person; monotributistas also get the "Opción - Monotributo" constancia.
 
 **Landing page**
 
@@ -84,6 +85,7 @@ clients, this work is repetitive, slow, and error-prone.
 - AC-10 (FR-10, NFR-04): Given a client whose key was rejected by ARCA, when its job finishes, then it ends as "failed" with a message that does not include the key, and the rest of the bulk operation continues.
 - AC-11 (FR-11): Given a completed job with files, when the accountant downloads them, then they receive the file. A different accountant gets an access error.
 - AC-12 (FR-12): Given a client with a valid key and a period, when "Descargar Mis Comprobantes" runs, then the bulk operation makes that period's receipts available.
+- AC-15 (FR-15): Given a client whose person holds the "Sistema registral" service, when "Constancia de inscripción" runs, then the gestión stores one PDF per constancia with its vigencia and verificador, and the client view shows until when it is valid ("Vence pronto" 7 days or fewer before it ends).
 - AC-13 (FR-13, FR-14): Given a visitor on the landing page, when they click "Ingresar" (Log in), then they reach the app's login on its own domain.
 
 ## Out of Scope
@@ -91,7 +93,7 @@ clients, this work is repetitive, slow, and error-prone.
 - Accounting firms with multiple users or organizations. For now it is one accountant per account.
 - Operating in ARCA with the accountant's own key and delegated relationships. For now each client's clave fiscal is used.
 - Billing and subscriptions (payments, plans, invoicing for the service).
-- ARCA operations other than "Descargar Mis Comprobantes". They are added one at a time, each with its own PRD or addendum.
+- ARCA operations other than "Descargar Mis Comprobantes" and "Constancia de inscripción" (FR-15). They are added one at a time, each with its own PRD or addendum.
 - Brand (logo) and final product name. The palette and typography are already defined in [`docs/design-system.md`](design-system.md).
 - Password recovery by email and email verification.
 - Mobile app.
