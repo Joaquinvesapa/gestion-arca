@@ -197,3 +197,22 @@ describe("constancia-inscripcion run against a fake Sistema Registral", () => {
     expect(result.documents).toHaveLength(1);
   });
 });
+
+describe("constancia-inscripcion printing (L15: the page's IMPRIMIR PANTALLA output)", () => {
+  const mediaBox = (data: Uint8Array) =>
+    /\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/.exec(Buffer.from(data).toString("latin1"));
+
+  it("prints through IMPRIMIR PANTALLA on a Letter page, like Chrome's print dialog", async () => {
+    const { saved, run } = await execute({ persons }, SUCESION);
+    await run;
+    expect(saved).toHaveLength(1);
+    const box = mediaBox(saved[0]!.data);
+    expect(box?.slice(1).map(Number)).toEqual([612, 792]);
+  });
+
+  it("fails with UNEXPECTED_PAGE and saves nothing without the IMPRIMIR PANTALLA button", async () => {
+    const { saved, run } = await execute({ persons, withoutPrintButton: true }, SUCESION);
+    await expect(run).rejects.toMatchObject({ code: "UNEXPECTED_PAGE" });
+    expect(saved).toEqual([]);
+  });
+});
