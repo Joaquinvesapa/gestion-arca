@@ -1,13 +1,14 @@
-import { buenosAiresToday, publicOperations } from "@gestion-arca/arca";
+import { redirect } from "next/navigation";
 
-import { GestionLauncher } from "@/components/gestion-launcher";
-import { listGestionClients } from "@/lib/gestiones";
+import { publicOperationIds } from "@/lib/gestion-operations";
+import { resolveNuevaGestionRedirect } from "@/lib/gestiones-history";
 import { requireUser } from "@/lib/session";
 
-export default async function NewGestionPage() {
-  const user = await requireUser();
-  const clients = await listGestionClients(user.id);
-  const operations = publicOperations().map(({ id, label }) => ({ id, label }));
-
-  return <GestionLauncher clients={clients} operations={operations} today={buenosAiresToday()} />;
+/** Legacy route kept as a redirect to the new /servicios catalog or specific service page. */
+export default async function LegacyNewGestionPage({
+  searchParams,
+}: PageProps<"/gestiones/nueva">) {
+  await requireUser();
+  const { operacion } = await searchParams;
+  redirect(resolveNuevaGestionRedirect(operacion, publicOperationIds()));
 }

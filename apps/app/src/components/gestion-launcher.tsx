@@ -16,7 +16,9 @@ import {
   CircleAlert,
   CircleX,
   Clock,
+  History,
   Info,
+  LayoutGrid,
   Lock,
   Search,
   ShieldCheck,
@@ -30,6 +32,7 @@ import * as React from "react";
 import { toast } from "sonner";
 
 import { checkGestionPeriodAction, launchGestionAction } from "@/app/(app)/gestiones/actions";
+import { Breadcrumb } from "@/components/breadcrumb";
 import { ConstanciaStatus, MonotributistaPill } from "@/components/constancia-status";
 import { ChevronRightIcon, CircleCheckIcon, FileIcon, SheetIcon } from "@/components/gestion-icons";
 import { formatDate } from "@/lib/client-labels";
@@ -55,31 +58,21 @@ import {
   estimateConstanciaSeconds,
   isoToDisplay,
   kindsLabel,
-  operationTitle,
   worstConstancia,
   type LauncherClient,
   type LauncherPerson,
 } from "@/lib/gestion-states";
+import { serviceDisplayTitle, serviceMetaFor } from "@/lib/services-catalog";
 
 export interface GestionOperation {
   id: string;
   label: string;
+  description: string;
 }
 
 type ListFilter = "all" | "need" | "relations" | "off";
 
 const REGISTRAL_SERVICE = "Sistema registral";
-
-const OPERATION_HINTS: Record<string, { hint: string; icon: typeof FileIcon }> = {
-  "mis-comprobantes": {
-    hint: "Emitidos y recibidos de un período, en CSV y Excel.",
-    icon: SheetIcon,
-  },
-  [CONSTANCIA_OPERATION_ID]: {
-    hint: "El PDF oficial de ARCA, con su vigencia y su verificador.",
-    icon: FileIcon,
-  },
-};
 
 const KIND_OPTIONS: { value: KindChoice; title: string; hint: string }[] = [
   { value: "emitidos", title: "Emitidos", hint: "Los que emitió el cliente" },
@@ -116,19 +109,21 @@ function digits(value: string): string {
 
 const checkboxClass = "size-[18px] flex-none accent-primary";
 
-/** "Nueva gestión" (design/mis-comprobantes/02-tabla-de-clientes.html). */
+/** Dedicated service configuration and launcher (/servicios/[slug]). */
 export function GestionLauncher({
   clients: allClients,
-  operations,
+  operation,
   today,
 }: {
   clients: LauncherClient[];
-  operations: GestionOperation[];
+  operation: GestionOperation;
   today: string;
 }) {
   const presets = React.useMemo(() => periodPresets(today), [today]);
   const initial = presets[0]!;
-  const [operationId, setOperationId] = React.useState(operations[0]?.id ?? "");
+  const operationId = operation.id;
+  const displayTitle = serviceDisplayTitle(operation.id, operation.label);
+  const serviceMeta = serviceMetaFor(operation.id);
   const isConstancia = operationId === CONSTANCIA_OPERATION_ID;
   // The service each operation needs decides which persons can be chosen.
   const clients = React.useMemo(
@@ -238,28 +233,6 @@ export function GestionLauncher({
     );
   }
 
-  function chooseOperation(id: string) {
-    setOperationId(id);
-    if (id !== CONSTANCIA_OPERATION_ID)
-      setFilter((current) => (current === "need" ? "all" : current));
-    // Persons that lack the new operation's service leave the selection.
-    setSelection((current) => {
-      const next: Selection = {};
-      for (const [clientId, cuits] of Object.entries(current)) {
-        const client = allClients.find((c) => c.id === clientId);
-        const kept = cuits.filter((cuit) => {
-          const person = client?.persons.find((p) => p.cuit === cuit);
-          return (
-            person !== undefined &&
-            (id === CONSTANCIA_OPERATION_ID ? person.registral : person.hasService)
-          );
-        });
-        if (kept.length > 0) next[clientId] = kept;
-      }
-      return next;
-    });
-  }
-
   function launch() {
     startTransition(async () => {
       const targets = Object.entries(selection).map(([clientId, cuits]) => ({ clientId, cuits }));
@@ -288,85 +261,59 @@ export function GestionLauncher({
     });
   }
 
-  const operation = operations.find((o) => o.id === operationId);
-
   return (
-    <div className="mx-auto flex max-w-[1180px] flex-col">
-      <nav aria-label="Ruta" className="mb-2.5 text-sm text-muted-foreground">
-        <ol className="flex items-center gap-x-1.5">
-          <li>
-            <Link href="/gestiones" className="underline-offset-2 hover:underline">
-              Gestiones
-            </Link>
-          </li>
-          <li aria-hidden="true">/</li>
-          <li aria-current="page">Nueva gestión</li>
-        </ol>
-      </nav>
-      <header>
-        <h1 className="text-3xl font-semibold">Nueva gestión</h1>
-        <p className="mt-1.5 text-muted-foreground">
-          Configurá la operación, marcá los clientes y lanzá. Todo en una sola pantalla.
-        </p>
+    <div className="mx-auto flex max-w-[1140px] flex-col">
+      <Breadcrumb items={[{ label: "Servicios", href: "/servicios" }, { label: displayTitle }]} />
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex items-start gap-3.5">
+          <span className="mt-0.5 grid size-11 flex-none place-items-center rounded-lg bg-accent text-primary">
+            {serviceMeta.icon === "sheet" ? (
+              <SheetIcon className="size-5" aria-hidden="true" />
+            ) : serviceMeta.icon === "file" ? (
+              <FileIcon className="size-5" aria-hidden="true" />
+            ) : (
+              <LayoutGrid className="size-5" aria-hidden="true" />
+            )}
+          </span>
+          <div>
+            <h1 className="text-[30px] leading-tight font-semibold">{displayTitle}</h1>
+            <p className="mt-1 max-w-[64ch] text-muted-foreground">{operation.description}</p>
+          </div>
+        </div>
+        <Link
+          href={`/gestiones?servicio=${operation.id}`}
+          className={buttonVariants({ variant: "outline" })}
+        >
+          <History aria-hidden="true" />
+          Historial de este servicio
+        </Link>
       </header>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[5fr_6fr]">
-        <section
-          aria-labelledby="t-op"
-          className="flex flex-col gap-4 rounded-[10px] border border-border bg-card p-4"
-        >
-          <h2 id="t-op" className="sr-only">
-            Operación y tipo
-          </h2>
-          <fieldset className="flex min-w-0 flex-col gap-2.5 border-0 p-0">
-            <legend className="mb-1.5 text-sm font-semibold">Operación</legend>
-            {operations.map((o) => {
-              const meta = OPERATION_HINTS[o.id];
-              const Icon = meta?.icon;
-              return (
-                <label
-                  key={o.id}
-                  className="flex cursor-pointer items-start gap-3 rounded-[10px] border border-border-strong bg-card px-3.5 py-3 has-[:checked]:border-primary has-[:checked]:bg-accent has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring"
-                >
-                  <input
-                    type="radio"
-                    name="op"
-                    value={o.id}
-                    checked={o.id === operationId}
-                    onChange={() => chooseOperation(o.id)}
-                    className={cn(checkboxClass, "mt-0.5")}
-                  />
-                  <span>
-                    <b className="flex items-center gap-2 font-semibold">
-                      {Icon ? (
-                        <Icon className="size-[18px] text-primary" aria-hidden="true" />
-                      ) : null}
-                      {operationTitle(o.id, o.label)}
-                    </b>
-                    {meta ? (
-                      <span className="mt-0.5 block text-sm text-muted-foreground">
-                        {meta.hint}
-                      </span>
-                    ) : null}
-                  </span>
-                </label>
-              );
-            })}
-            <p className="text-[13px] text-muted-foreground">
-              <span className={cn(PILL, "mr-1.5")}>Próximamente</span>
-              Cuentas tributarias.
-            </p>
-          </fieldset>
-          {isConstancia ? null : (
+      {isConstancia ? (
+        <div className="mt-6">
+          <ConstanciaExplanation />
+        </div>
+      ) : (
+        <div className="mt-6 grid gap-6 lg:grid-cols-[5fr_6fr]">
+          <section
+            aria-labelledby="t-op"
+            className="flex flex-col gap-4 rounded-[10px] border border-border bg-background p-4"
+          >
+            <h2 id="t-op" className="sr-only">
+              Tipo de comprobantes
+            </h2>
             <fieldset className="min-w-0 border-0 p-0">
               <legend className="mb-2 text-sm font-semibold">Tipo de comprobantes</legend>
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid gap-3">
                 {KIND_OPTIONS.map((option) => (
                   <label
                     key={option.value}
-                    className="flex cursor-pointer items-start gap-3 rounded-[10px] border border-border-strong bg-card px-3 py-2.5 has-[:checked]:border-primary has-[:checked]:bg-accent has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring"
+                    htmlFor={`kind-${option.value}`}
+                    aria-label={`${option.title}: ${option.hint}`}
+                    className="flex cursor-pointer items-start gap-3 rounded-[10px] border border-border-strong bg-card px-3.5 py-2.5 has-[:checked]:border-primary has-[:checked]:bg-accent has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring"
                   >
                     <input
+                      id={`kind-${option.value}`}
                       type="radio"
                       name="tipo"
                       value={option.value}
@@ -374,20 +321,19 @@ export function GestionLauncher({
                       onChange={() => setKind(option.value)}
                       className={cn(checkboxClass, "mt-0.5")}
                     />
-                    <span className="font-semibold">{option.title}</span>
+                    <span className="flex flex-col">
+                      <span className="font-semibold">{option.title}</span>
+                      <span className="text-[13px] text-muted-foreground">{option.hint}</span>
+                    </span>
                   </label>
                 ))}
               </div>
             </fieldset>
-          )}
-        </section>
+          </section>
 
-        {isConstancia ? (
-          <ConstanciaExplanation />
-        ) : (
           <section
             aria-labelledby="t-per"
-            className="rounded-[10px] border border-border bg-card p-4"
+            className="rounded-[10px] border border-border bg-background p-4"
           >
             <h2 id="t-per" className="sr-only">
               Período
@@ -458,8 +404,8 @@ export function GestionLauncher({
               </div>
             </fieldset>
           </section>
-        )}
-      </div>
+        </div>
+      )}
 
       <section aria-labelledby="t-cl" className="mt-6 rounded-[10px] border border-border bg-card">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3.5">
@@ -602,7 +548,7 @@ export function GestionLauncher({
 
       <section
         aria-label="Resumen de la gestión"
-        className="sticky bottom-0 z-10 mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border bg-card py-3.5"
+        className="sticky -bottom-8 z-10 mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border bg-card py-3.5"
       >
         <span>
           <b className="font-semibold tabular-nums">{counts.clients}</b>{" "}
@@ -627,9 +573,12 @@ export function GestionLauncher({
           </span>
         ) : null}
         <span className="flex-1" />
+        <Link href="/servicios" className={buttonVariants({ variant: "ghost" })}>
+          Volver a Servicios
+        </Link>
         <Button type="button" size="lg" disabled={!canLaunch} onClick={() => setConfirmOpen(true)}>
           <Play aria-hidden="true" />
-          Lanzar gestión
+          Lanzar {displayTitle}
         </Button>
       </section>
 
@@ -638,7 +587,7 @@ export function GestionLauncher({
           <AlertDialogIcon className="bg-accent text-primary">
             <ShieldCheck aria-hidden="true" />
           </AlertDialogIcon>
-          <AlertDialogTitle>¿Lanzar la gestión?</AlertDialogTitle>
+          <AlertDialogTitle>¿Lanzar {displayTitle}?</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="flex flex-col gap-3.5">
               <p>
@@ -649,7 +598,7 @@ export function GestionLauncher({
               </p>
               <ul className="rounded-lg border border-border bg-secondary px-3.5 py-1">
                 {[
-                  ["Operación", operation ? operationTitle(operation.id, operation.label) : ""],
+                  ["Servicio", displayTitle],
                   ...(isConstancia
                     ? [
                         [
