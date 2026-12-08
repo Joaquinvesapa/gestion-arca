@@ -1,7 +1,7 @@
 # Design system — gestion-arca
 
 > **Status:** synced from `packages/ui/src/styles/globals.css`, `apps/app/src/app/layout.tsx`, and `packages/ui/src/components/*`.
-> Chosen direction: `design/design-system-directions/07-lavanda-y-violeta.html`; shell layout: `design/layout-centrado/02-marco-unico.html`.
+> Chosen direction: `design/design-system-directions/07-lavanda-y-violeta.html`; shell layout: `design/layout-centrado/02-marco-unico.html`; shell surfaces: `design/sidebar-transparente/03-navegacion-sobre-el-fondo.html` (`--sidebar`, `--sidebar-accent`, `--sidebar-hover` and `--sidebar-border` are not used by the shell since then).
 > Human reference: `docs/design-system.md`. Preview: `design/system.html`.
 > Source of truth in code: `packages/ui/src/styles/globals.css`.
 
@@ -164,7 +164,8 @@ Numbers in tables and counters use tabular figures (`tabular-nums`). Scale: disp
 
 | Selector / property  | Value                    | Usage                                                          | Source                                  |
 | -------------------- | ------------------------ | -------------------------------------------------------------- | --------------------------------------- |
-| `.sh-outer` padding  | `16px 12px`              | Outer breathing room around the centered frame (`≥1024px`)     | `packages/ui/src/styles/globals.css`    |
+| `.sh-outer` padding  | `0 12px`                 | Side breathing room only; frame is flush top/bottom (`≥1024px`) | `packages/ui/src/styles/globals.css`    |
+| `.sh-top` / `.sh-main` margin | `8px 8px 0 0` / `0 8px 8px 0` | Content sheet inset from the frame edges (`0` on `<1024px`) | `packages/ui/src/styles/globals.css` |
 | `.sh-frame` maxWidth | `calc(50vw + 640px)`     | Centered shell width (1360px at 1440px, 1600px at 1920px)      | `packages/ui/src/styles/globals.css`    |
 | `.sh-frame` columns  | `248px minmax(0, 1fr)`   | Fixed desktop sidebar column + scrollable main column          | `packages/ui/src/styles/globals.css`    |
 | `.sh-frame` rows     | `64px minmax(0, 1fr)`    | Top bar / brand cell row + navigation / content row            | `packages/ui/src/styles/globals.css`    |
@@ -183,14 +184,14 @@ Numbers in tables and counters use tabular figures (`tabular-nums`). Scale: disp
 | `--radius-md` | `calc(var(--radius) - 2px)` | Compact controls (4px)          | `packages/ui/src/styles/globals.css` |
 | `--radius-lg` | `var(--radius)`             | Buttons and inputs (6px)        | `packages/ui/src/styles/globals.css` |
 | `--radius-xl` | `calc(var(--radius) + 4px)` | Cards and sidebar items (≈10px) | `packages/ui/src/styles/globals.css` |
-| `.sh-frame`   | `calc(var(--radius) + 6px)` | Outer centered frame (≈12px)    | `packages/ui/src/styles/globals.css` |
+| `.sh-top` + `.sh-main` | `calc(var(--radius) + 6px)` | Content sheet (top corners on the top bar, bottom corners on main; `0` on `<1024px`) | `packages/ui/src/styles/globals.css` |
 
 ## Shadows
 
 | Surface / selector          | Value                                                               | Usage                                                        | Source                                        |
 | --------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------- |
 | Frame, cards and controls   | `none`                                                              | Convention: flat surfaces separated by thin `--border` lines | `packages/ui/src/styles/globals.css`          |
-| `.sb-dot` cutout ring       | `0 0 0 2px var(--sidebar)` (or `var(--sidebar-accent)` when active) | Separates live indicator dot from icon                       | `packages/ui/src/styles/globals.css`          |
+| `.sb-dot` cutout ring       | `0 0 0 2px var(--background)` (or `var(--card)` when active)        | Separates live indicator dot from icon                       | `packages/ui/src/styles/globals.css`          |
 | `AlertDialogContent`        | `shadow-lg`                                                         | Modal elevation over `bg-scrim` backdrop                     | `packages/ui/src/components/alert-dialog.tsx` |
 
 ## Motion
@@ -213,4 +214,4 @@ Numbers in tables and counters use tabular figures (`tabular-nums`). Scale: disp
 - **AlertDialog** (`packages/ui/src/components/alert-dialog.tsx`): `--scrim` overlay, `440px` `--card` dialog, `rounded-xl`, optional circular `AlertDialogIcon` (`bg-status-failed-bg text-status-failed`), `h2` serif title.
 - **Toaster** (`packages/ui/src/components/sonner.tsx`): Sonner styled with the same tokens.
 - **Icons** (`packages/ui/src/components/icons.tsx`): Lucide with `stroke-width: 1.5` (`.lucide` base rule). Status badges use `stroke-width: 2` on `14px` icons.
-- **Sidebar** (`packages/ui/src/components/sidebar.tsx`): 248px column always open on desktop inside a single centered frame (`max-width: calc(50vw + 640px)`: side space is half of viewport − 1280px); below 1024px it is a left drawer opened from a "Menú" button.
+- **Sidebar** (`packages/ui/src/components/sidebar.tsx`): 248px column always open on desktop inside a single centered frame (`max-width: calc(50vw + 640px)`: side space is half of viewport − 1280px). Brand and navigation sit on `--background` with no box; top bar and main form one `--card` sheet with a `--border` and rounded corners, 8px from the frame edges. Hover `--accent`; active item `--card` with an inset 1px `--border` and the `--sidebar-primary` mark. Below 1024px it is a left drawer on `--background` opened from a "Menú" button. Reference: `design/sidebar-transparente/03-navegacion-sobre-el-fondo.html`.
