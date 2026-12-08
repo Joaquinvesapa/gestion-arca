@@ -602,7 +602,7 @@ export function GestionLauncher({
 
       <section
         aria-label="Resumen de la gestión"
-        className="sticky bottom-0 z-10 mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border bg-background py-3.5"
+        className="sticky bottom-0 z-10 mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border bg-card py-3.5"
       >
         <span>
           <b className="font-semibold tabular-nums">{counts.clients}</b>{" "}

@@ -643,7 +643,7 @@ export function ClientForm(props: ClientFormProps) {
         ) : null}
 
         {/* <main> has pb-8: sticky offsets stop at its padding edge, so -bottom-8/-mb-8 make the bar flush with the scroll area. */}
-        <div className="sticky -bottom-8 z-10 mt-6 -mb-8 flex items-center gap-3 border-t border-border bg-background py-3.5">
+        <div className="sticky -bottom-8 z-10 mt-6 -mb-8 flex items-center gap-3 border-t border-border bg-card py-3.5">
           <span
             aria-live="polite"
             className={cn(
