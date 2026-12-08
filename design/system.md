@@ -1,7 +1,7 @@
 # Design system — gestion-arca
 
 > **Status:** synced from `packages/ui/src/styles/globals.css`, `apps/app/src/app/layout.tsx`, and `packages/ui/src/components/*`.
-> Chosen direction: `design/design-system-directions/07-lavanda-y-violeta.html`; shell layout: `design/layout-centrado/02-marco-unico.html`; shell surfaces: `design/sidebar-transparente/03-navegacion-sobre-el-fondo.html` (`--sidebar`, `--sidebar-accent`, `--sidebar-hover` and `--sidebar-border` are not used by the shell since then).
+> Chosen direction: `design/design-system-directions/07-lavanda-y-violeta.html`; shell layout: `design/layout-centrado/02-marco-unico.html`; shell surfaces: `design/sidebar-transparente/03-navegacion-sobre-el-fondo.html` (the shell navigation sits on `--background`, so there is no sidebar background token).
 > Human reference: `docs/design-system.md`. Preview: `design/system.html`.
 > Source of truth in code: `packages/ui/src/styles/globals.css`.
 
@@ -56,15 +56,11 @@ Light values live in `:root`, dark values in `.dark`. Every color token is mappe
 
 | Token                          | Value       | Usage                               | Source                               |
 | ------------------------------ | ----------- | ----------------------------------- | ------------------------------------ |
-| `--sidebar`                    | `#e5d9f2`   | Sidebar background                  | `packages/ui/src/styles/globals.css` |
 | `--sidebar-foreground`         | `#241f4a`   | Sidebar text                        | `packages/ui/src/styles/globals.css` |
 | `--sidebar-muted-foreground`   | `#534b73`   | Sidebar secondary text and labels   | `packages/ui/src/styles/globals.css` |
 | `--sidebar-primary`            | `#4f4bd0`   | Active mark, logo and badge fill    | `packages/ui/src/styles/globals.css` |
 | `--sidebar-primary-foreground` | `#e5d9f2`   | Text on `--sidebar-primary`         | `packages/ui/src/styles/globals.css` |
-| `--sidebar-accent`             | `#cdc1ff`   | Active item background              | `packages/ui/src/styles/globals.css` |
 | `--sidebar-accent-foreground`  | `#241f4a`   | Active item text                    | `packages/ui/src/styles/globals.css` |
-| `--sidebar-hover`              | `#dacdf0`   | Item hover                          | `packages/ui/src/styles/globals.css` |
-| `--sidebar-border`             | `#241f4a1f` | Sidebar borders (with transparency) | `packages/ui/src/styles/globals.css` |
 | `--sidebar-ring`               | `#4f4bd0`   | Focus inside the sidebar            | `packages/ui/src/styles/globals.css` |
 
 ## Colors — light · Charts
@@ -126,15 +122,11 @@ Light values live in `:root`, dark values in `.dark`. Every color token is mappe
 
 | Token                          | Value       | Usage                               | Source                               |
 | ------------------------------ | ----------- | ----------------------------------- | ------------------------------------ |
-| `--sidebar`                    | `#100e22`   | Sidebar background                  | `packages/ui/src/styles/globals.css` |
 | `--sidebar-foreground`         | `#f5efff`   | Sidebar text                        | `packages/ui/src/styles/globals.css` |
 | `--sidebar-muted-foreground`   | `#a59dc9`   | Sidebar secondary text and labels   | `packages/ui/src/styles/globals.css` |
 | `--sidebar-primary`            | `#a594f9`   | Active mark, logo and badge fill    | `packages/ui/src/styles/globals.css` |
 | `--sidebar-primary-foreground` | `#100e22`   | Text on `--sidebar-primary`         | `packages/ui/src/styles/globals.css` |
-| `--sidebar-accent`             | `#2c2756`   | Active item background              | `packages/ui/src/styles/globals.css` |
 | `--sidebar-accent-foreground`  | `#f5efff`   | Active item text                    | `packages/ui/src/styles/globals.css` |
-| `--sidebar-hover`              | `#1e1b38`   | Item hover                          | `packages/ui/src/styles/globals.css` |
-| `--sidebar-border`             | `#f5efff1a` | Sidebar borders (with transparency) | `packages/ui/src/styles/globals.css` |
 | `--sidebar-ring`               | `#cdc1ff`   | Focus inside the sidebar            | `packages/ui/src/styles/globals.css` |
 
 ## Colors — dark · Charts

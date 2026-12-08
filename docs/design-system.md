@@ -33,7 +33,7 @@ Source (coolors): `#e5d9f2` `#f5efff` `#cdc1ff` `#a594f9` `#7371fc`.
 
 Light values live in `:root` and dark values in `.dark`. Every token is mapped in `@theme inline`, so it exists as a Tailwind utility (`bg-status-success`, `text-sidebar-muted-foreground`).
 
-Tokens added on top of shadcn: `--destructive-foreground`, `--sidebar-muted-foreground`, `--sidebar-hover`, `--primary-hover`, `--border-strong`, `--scrim` and the eight `--status-*` tokens.
+Tokens added on top of shadcn: `--destructive-foreground`, `--sidebar-muted-foreground`, `--primary-hover`, `--border-strong`, `--scrim` and the eight `--status-*` tokens.
 
 #### Surfaces and text
 
@@ -82,20 +82,16 @@ Tokens added on top of shadcn: `--destructive-foreground`, `--sidebar-muted-fore
 
 #### Sidebar colors
 
-Since the shell moved the navigation onto the page background (`design/sidebar-transparente/03-navegacion-sobre-el-fondo.html`), `--sidebar`, `--sidebar-accent`, `--sidebar-hover` and `--sidebar-border` are not used by the shell. They stay defined for now.
+The shell navigation sits on `--background` (see the Sidebar section), so there is no sidebar background token.
 
-| Token                          | Light       | Dark        | Usage                                         |
-| ------------------------------ | ----------- | ----------- | --------------------------------------------- |
-| `--sidebar`                    | `#e5d9f2`   | `#100e22`   | Sidebar background                            |
-| `--sidebar-foreground`         | `#241f4a`   | `#f5efff`   | Sidebar text                                  |
-| `--sidebar-muted-foreground`   | `#534b73`   | `#a59dc9`   | Sidebar secondary text and labels (new token) |
-| `--sidebar-primary`            | `#4f4bd0`   | `#a594f9`   | Active mark, logo and badge background        |
-| `--sidebar-primary-foreground` | `#e5d9f2`   | `#100e22`   | Text on `--sidebar-primary`                   |
-| `--sidebar-accent`             | `#cdc1ff`   | `#2c2756`   | Active item                                   |
-| `--sidebar-accent-foreground`  | `#241f4a`   | `#f5efff`   | Active item text                              |
-| `--sidebar-hover`              | `#dacdf0`   | `#1e1b38`   | Item hover (new token)                        |
-| `--sidebar-border`             | `#241f4a1f` | `#f5efff1a` | Sidebar borders (with transparency)           |
-| `--sidebar-ring`               | `#4f4bd0`   | `#cdc1ff`   | Focus inside the sidebar                      |
+| Token                          | Light     | Dark      | Usage                                         |
+| ------------------------------ | --------- | --------- | --------------------------------------------- |
+| `--sidebar-foreground`         | `#241f4a` | `#f5efff` | Sidebar text                                  |
+| `--sidebar-muted-foreground`   | `#534b73` | `#a59dc9` | Sidebar secondary text and labels (new token) |
+| `--sidebar-primary`            | `#4f4bd0` | `#a594f9` | Active mark, logo and badge background        |
+| `--sidebar-primary-foreground` | `#e5d9f2` | `#100e22` | Text on `--sidebar-primary`                   |
+| `--sidebar-accent-foreground`  | `#241f4a` | `#f5efff` | Active item text                              |
+| `--sidebar-ring`               | `#4f4bd0` | `#cdc1ff` | Focus inside the sidebar                      |
 
 #### Charts
 
