@@ -182,7 +182,7 @@ Sonner works with the same tokens; it needs no custom styles.
 
 ## Sidebar
 
-Component in `packages/ui`, used by the app shell. Only **Panel** (Dashboard) navigates; Clientes, Gestiones, Archivos and Configuración (Clients, Operations, Files and Settings) appear disabled with "Próximamente" (coming soon).
+Component in `packages/ui`, used by the app shell. **Panel** (Dashboard), **Clientes** (Clients), **Servicios** (Services catalog), **Gestiones** (Run history, with a live running-count pill when runs are active), and **Mi perfil** (Profile) navigate; **Archivos** and **Configuración** (Files and Settings) appear disabled with "Próximamente" (coming soon).
 
 Layout: one centered frame (`max-width: calc(50vw + 640px)`, so the empty space on each side is half of `(viewport − 1280px)`, e.g. 160px at 1920px and 40px at 1440px; 1px `--border`, radius `calc(var(--radius) + 6px)`, 16px top/bottom and at least 12px side outer margin, full viewport height). Grid of `248px | 1fr` by `64px | 1fr`: brand (top left, on `--sidebar`), top bar (top right), navigation (bottom left) and `<main id="contenido">` (bottom right). Only `main` scrolls. Reference: `design/layout-centrado/02-marco-unico.html`.
 
