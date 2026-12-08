@@ -183,12 +183,14 @@
 
 /*
  * App shell (components/sidebar.tsx): one centered frame with brand, top bar, navigation and
- * content. Below 1024px the navigation is a left drawer. Only tokens: no hardcoded colors.
+ * content. Brand and navigation sit on the page background with no box of their own; top bar
+ * and content form one sheet (--card) with a border and rounded corners. Below 1024px the
+ * navigation is a left drawer. Only tokens: no hardcoded colors.
  */
 @layer components {
   .sh-outer {
     height: 100dvh;
-    padding: 16px 12px;
+    padding: 0 12px;
   }
   .sh-frame {
     display: grid;
@@ -199,34 +201,31 @@
     height: 100%;
     margin: 0 auto;
     overflow: hidden;
-    border: 1px solid var(--border);
-    border-radius: calc(var(--radius) + 6px);
-    background: var(--card);
+    /* Flush with the viewport top and bottom; the frame itself has no border or fill. */
   }
   .sh-brand-cell {
     display: flex;
     align-items: center;
     padding: 0 12px;
-    background: var(--sidebar);
-    border-right: 1px solid var(--sidebar-border);
-    border-bottom: 1px solid var(--sidebar-border);
   }
+  /* The sheet: top bar (upper half) and main (lower half), 8px from the frame edges. */
   .sh-top {
     display: flex;
     align-items: center;
     gap: 16px;
     min-width: 0;
+    margin: 8px 8px 0 0;
     padding: 0 16px 0 36px;
-    border-bottom: 1px solid var(--border);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 6px) calc(var(--radius) + 6px) 0 0;
+    background: var(--card);
   }
   .sh-side {
     display: flex;
     flex-direction: column;
     min-height: 0;
     padding: 12px;
-    background: var(--sidebar);
     color: var(--sidebar-foreground);
-    border-right: 1px solid var(--sidebar-border);
   }
   .sh-side :focus-visible {
     outline-color: var(--sidebar-ring);
@@ -234,8 +233,13 @@
   .sh-main {
     min-width: 0;
     overflow: auto;
+    margin: 0 8px 8px 0;
     /* 32px bottom: sticky form footers offset themselves by -bottom-8. */
     padding: 28px 36px 32px;
+    border: 1px solid var(--border);
+    border-top: 0;
+    border-radius: 0 0 calc(var(--radius) + 6px) calc(var(--radius) + 6px);
+    background: var(--card);
   }
   .sh-drawer-head,
   .sh-menu-btn,
@@ -274,7 +278,7 @@
     cursor: pointer;
   }
   .sh-icon-btn:hover {
-    background: var(--sidebar-hover);
+    background: var(--accent);
   }
 
   .sb-brand {
@@ -348,11 +352,13 @@
     cursor: pointer;
   }
   .sb-item:hover {
-    background: var(--sidebar-hover);
+    background: var(--accent);
     color: var(--sidebar-foreground);
   }
+  /* The active item is made of the same paper as the content sheet. */
   .sb-item[aria-current] {
-    background: var(--sidebar-accent);
+    background: var(--card);
+    box-shadow: inset 0 0 0 1px var(--border);
     color: var(--sidebar-accent-foreground);
     font-weight: 600;
   }
@@ -419,17 +425,17 @@
     height: 8px;
     border-radius: 50%;
     background: var(--sidebar-primary);
-    box-shadow: 0 0 0 2px var(--sidebar);
+    box-shadow: 0 0 0 2px var(--background);
   }
   .sb-item[aria-current] .sb-dot {
-    box-shadow: 0 0 0 2px var(--sidebar-accent);
+    box-shadow: 0 0 0 2px var(--card);
   }
   .sb-foot {
     display: flex;
     flex-direction: column;
     gap: 2px;
     padding-top: 8px;
-    border-top: 1px solid var(--sidebar-border);
+    border-top: 1px solid var(--border);
   }
 
   /* Narrow screens: the navigation becomes a left drawer over a scrim. */
@@ -439,15 +445,22 @@
     }
     .sh-frame {
       grid-template-columns: minmax(0, 1fr);
-      border: 0;
-      border-radius: 0;
+      background: var(--card);
     }
     .sh-brand-cell {
       display: none;
     }
+    /* The sheet fills the screen: no margin, outer border or rounded corners. */
+    .sh-top,
+    .sh-main {
+      margin: 0;
+      border: 0;
+      border-radius: 0;
+    }
     .sh-top {
       gap: 12px;
       padding: 0 12px;
+      border-bottom: 1px solid var(--border);
     }
     .sh-menu-btn {
       display: inline-flex;
@@ -460,6 +473,8 @@
       inset: 0 auto 0 0;
       z-index: 40;
       width: min(300px, 86vw);
+      background: var(--background);
+      border-right: 1px solid var(--border);
       transform: translateX(-100%);
       visibility: hidden;
       transition:
@@ -478,7 +493,7 @@
       gap: 8px;
       padding-bottom: 12px;
       margin-bottom: 4px;
-      border-bottom: 1px solid var(--sidebar-border);
+      border-bottom: 1px solid var(--border);
     }
     .sh-scrim {
       display: block;
