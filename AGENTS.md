@@ -101,6 +101,10 @@ Full setup and every script: [`README.md`](README.md).
 - New ARCA operation: `packages/arca/src/operations/<id>/` with
   `defineOperation({ id, label, description, paramsSchema, run })`, registered in
   `packages/arca/src/registry.ts`.
+- Before building one, follow the project skill
+  [`.agents/skills/arca-new-service`](.agents/skills/arca-new-service/SKILL.md): read-only
+  reconnaissance in ARCA under the safety rules, a screen map in `docs/arca/<id>.md`, then
+  design and implementation.
 
 ## Commits
 
@@ -152,6 +156,7 @@ Every doc is written for two readers at once, a human and an agent:
 | [`docs/infra-roadmap.md`](docs/infra-roadmap.md) | infrastructure stages                    |
 | [`docs/design-system.md`](docs/design-system.md) | design system for humans                 |
 | [`design/system.md`](design/system.md)           | design tokens for design tooling         |
+| `docs/arca/<operation>.md`                       | ARCA screen map of one operation         |
 | `odd/tasks/<feature>.md`                         | specs, tasks and log of a larger feature |
 
 ## UI design
