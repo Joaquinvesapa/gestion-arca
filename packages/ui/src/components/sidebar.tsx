@@ -299,8 +299,10 @@ function SidebarButton({
 export {
   CircleAlert,
   Folder,
+  History,
   Info,
   LayoutDashboard,
+  LayoutGrid,
   LogOut,
   Play,
   SlidersHorizontal,

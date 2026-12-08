@@ -97,12 +97,12 @@ export function buildServiceCatalog(
         readyClients,
       };
     })
-    .sort((a, b) => a.title.localeCompare(b.title, "es"));
+    .toSorted((a, b) => a.title.localeCompare(b.title, "es"));
 }
 
 /** Distinct categories present in the catalog, sorted alphabetically. */
 export function serviceCategories(services: readonly ServiceCatalogItem[]): string[] {
-  return [...new Set(services.map((service) => service.category))].sort((a, b) =>
+  return [...new Set(services.map((service) => service.category))].toSorted((a, b) =>
     a.localeCompare(b, "es"),
   );
 }
@@ -151,10 +151,10 @@ export function filterAndPartitionServices({
 
   const pinned = matching
     .filter((service) => pinnedSet.has(service.id))
-    .sort((a, b) => a.title.localeCompare(b.title, "es"));
+    .toSorted((a, b) => a.title.localeCompare(b.title, "es"));
   const rest = matching
     .filter((service) => !pinnedSet.has(service.id))
-    .sort((a, b) => a.title.localeCompare(b.title, "es"));
+    .toSorted((a, b) => a.title.localeCompare(b.title, "es"));
 
   return {
     pinned,

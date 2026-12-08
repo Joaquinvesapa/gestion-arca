@@ -2,8 +2,9 @@
 
 import {
   Folder,
+  History,
   LayoutDashboard,
-  Play,
+  LayoutGrid,
   Sidebar,
   SidebarFooter,
   SidebarGroupLabel,
@@ -27,10 +28,17 @@ type AppSidebarProps = {
   topBar: React.ReactNode;
   /** Profile not completed yet: every item except "Mi perfil" is disabled (S2). */
   incomplete?: boolean;
+  /** Count of currently active (queued or running) public runs, shown as a pill on Gestiones. */
+  activeGestiones?: number;
   children: React.ReactNode;
 };
 
-export function AppSidebar({ topBar, incomplete = false, children }: AppSidebarProps) {
+export function AppSidebar({
+  topBar,
+  incomplete = false,
+  activeGestiones = 0,
+  children,
+}: AppSidebarProps) {
   const pathname = usePathname();
 
   return (
@@ -68,11 +76,21 @@ export function AppSidebar({ topBar, incomplete = false, children }: AppSidebarP
               disabledHint="Completá tu perfil"
             />
             <SidebarItem
-              icon={<Play />}
+              icon={<LayoutGrid />}
+              label="Servicios"
+              href="/servicios"
+              linkComponent={GuardedLink}
+              active={pathname === "/servicios" || pathname.startsWith("/servicios/")}
+              disabled={incomplete}
+              disabledHint="Completá tu perfil"
+            />
+            <SidebarItem
+              icon={<History />}
               label="Gestiones"
               href="/gestiones"
               linkComponent={GuardedLink}
               active={pathname === "/gestiones" || pathname.startsWith("/gestiones/")}
+              badge={activeGestiones > 0 ? activeGestiones : undefined}
               disabled={incomplete}
               disabledHint="Completá tu perfil"
             />
