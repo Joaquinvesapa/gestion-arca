@@ -29,7 +29,11 @@ export async function launchGestionAction(raw: unknown): Promise<LaunchGestionAc
   const auth = await authorize();
   if ("error" in auth) return auth;
   const result = await launchGestion(auth.userId, raw, enqueueOperationJob);
-  if (result.ok) revalidatePath("/gestiones");
+  if (result.ok) {
+    revalidatePath("/gestiones");
+    revalidatePath("/servicios");
+    revalidatePath("/", "layout");
+  }
   return result;
 }
 
@@ -71,6 +75,8 @@ export async function retryGestionJobsAction(raw: unknown): Promise<RetryActionR
   if (result.ok) {
     revalidatePath("/gestiones");
     revalidatePath(`/gestiones/${parsed.data.runId}`);
+    revalidatePath("/servicios");
+    revalidatePath("/", "layout");
   }
   return result;
 }

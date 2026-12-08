@@ -44,6 +44,7 @@ import {
   type GestionKindView,
 } from "@/lib/gestiones";
 import { FILES_DELETED_LABEL, filesDeletedCallout } from "@/lib/retention-copy";
+import { serviceDisplayTitle } from "@/lib/services-catalog";
 import { requireUser } from "@/lib/session";
 
 const KIND_TITLES = { emitidos: "Emitidos", recibidos: "Recibidos" } as const;
@@ -117,7 +118,7 @@ export default async function GestionPage({ params, searchParams }: PageProps<"/
           { label: `${title} · ${launchedDate}` },
         ]}
       />
-      <header className="flex items-end justify-between gap-6">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold">{title}</h1>
           <p className="mt-1.5 flex flex-wrap items-center gap-2.5 text-muted-foreground">
@@ -127,10 +128,18 @@ export default async function GestionPage({ params, searchParams }: PageProps<"/
             <OverallBadge state={detail.state} />
           </p>
         </div>
-        <Link href="/gestiones" className={buttonVariants({ variant: "outline", size: "lg" })}>
-          <ArrowLeft aria-hidden="true" />
-          Volver a Gestiones
-        </Link>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href={`/servicios/${detail.operationId}`}
+            className={buttonVariants({ variant: "outline" })}
+          >
+            Volver a lanzar {serviceDisplayTitle(detail.operationId, detail.operationLabel)}
+          </Link>
+          <Link href="/gestiones" className={buttonVariants({ variant: "outline" })}>
+            <ArrowLeft aria-hidden="true" />
+            Volver a Gestiones
+          </Link>
+        </div>
       </header>
 
       <section
