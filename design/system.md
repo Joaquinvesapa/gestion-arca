@@ -186,4 +186,4 @@ Numbers in tables use tabular figures (`tabular-nums`). Suggested scale: display
 - **Input**: `--input` border, `--card` background, `--ring` focus, `--destructive` when invalid.
 - **Toaster** (Sonner): uses the same tokens.
 - **Icons**: Lucide, 1.5 stroke. State is never conveyed by color alone: icon + text.
-- **Sidebar**: 248px pinned, 72px rail that expands on hover or keyboard focus.
+- **Sidebar**: 248px column always open on desktop inside a single centered frame (`max-width: calc(50vw + 640px)`: side space is half of viewport − 1280px); below 1024px it is a left drawer opened from a "Menú" button.

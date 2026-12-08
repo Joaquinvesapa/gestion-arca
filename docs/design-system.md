@@ -184,22 +184,21 @@ Sonner works with the same tokens; it needs no custom styles.
 
 Component in `packages/ui`, used by the app shell. Only **Panel** (Dashboard) navigates; Clientes, Gestiones, Archivos and Configuración (Clients, Operations, Files and Settings) appear disabled with "Próximamente" (coming soon).
 
-| Aspect         | Behavior                                                                                                     |
-| -------------- | ------------------------------------------------------------------------------------------------------------ |
-| Default        | Pinned, 248px, pushes the content                                                                            |
-| Unpinned       | 72px rail with icons only; the content takes the full width                                                  |
-| Hover          | While unpinned, after 120ms it opens to 248px **over** the content, without moving it                        |
-| Exit           | Closes 250ms after the mouse leaves                                                                          |
-| Keyboard       | Opens on `:focus-visible` inside the sidebar (not on bare `:focus-within`)                                   |
-| Labels         | Fade out when collapsed                                                                                      |
-| Pin button     | Top right, with `aria-pressed`                                                                               |
-| Shortcut       | `[` toggles pinning; ignored inside fields or with modifier keys                                             |
-| Persistence    | The choice is stored in `localStorage`                                                                       |
-| Narrow screens | With no stored choice and a viewport under 1024px, it starts unpinned                                        |
-| Motion         | With `prefers-reduced-motion` there is no animation                                                          |
-| Footer         | Theme button and user block (name and username, until the session has an accounting firm name) with sign out |
+Layout: one centered frame (`max-width: calc(50vw + 640px)`, so the empty space on each side is half of `(viewport − 1280px)`, e.g. 160px at 1920px and 40px at 1440px; 1px `--border`, radius `calc(var(--radius) + 6px)`, 16px top/bottom and at least 12px side outer margin, full viewport height). Grid of `248px | 1fr` by `64px | 1fr`: brand (top left, on `--sidebar`), top bar (top right), navigation (bottom left) and `<main id="contenido">` (bottom right). Only `main` scrolls. Reference: `design/layout-centrado/02-marco-unico.html`.
 
-Accessibility: the pin button exposes `aria-pressed`; disabled items are exposed as links with `aria-disabled="true"` (not focusable, with "Próximamente" in the accessible name); keyboard focus opens the sidebar and is always visible.
+| Aspect           | Behavior                                                                                                                                                                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Wide (≥1024px)   | Always open, fixed 248px column next to the content. No pin, rail, hover expansion, shortcut or stored preference                                                                                                                     |
+| Narrow (<1024px) | No frame border or radius; the brand cell is hidden and the top bar shows a "Menú" button, the small brand and the user chip; below 640px the brand shows only its stamp and the "Perfil incompleto" badge is hidden so the chip fits |
+| Drawer           | Left drawer (`min(300px, 86vw)`) over a `--scrim` backdrop, with the brand and a "Cerrar menú" button (44px) in its head                                                                                                              |
+| Opening          | Focus moves to the close button; the rest of the shell is `inert`                                                                                                                                                                     |
+| Closing          | Esc, close button, backdrop click, following a nav link, or growing to ≥1024px; focus returns to the "Menú" button                                                                                                                    |
+| Closed drawer    | `visibility: hidden`, so it is not focusable                                                                                                                                                                                          |
+| Breadcrumb       | Top bar on wide screens; top of the page content on narrow ones (one copy exposed at a time)                                                                                                                                          |
+| Motion           | With `prefers-reduced-motion` the drawer has no slide transition                                                                                                                                                                      |
+| Footer           | Theme button and "Cerrar sesión", separated by a `--sidebar-border` top border. The user chip lives in the top bar and links to Mi perfil                                                                                             |
+
+Accessibility: the "Menú" button exposes `aria-controls` and `aria-expanded`; disabled items are exposed as links with `aria-disabled="true"` (not focusable, with "Próximamente" in the accessible name); labels are always visible.
 
 ## Theme
 
