@@ -37,15 +37,11 @@
         --status-success-bg: #e6f4ea;
         --status-failed: #b3261e;
         --status-failed-bg: #fbe0dc;
-        --sidebar: #e5d9f2;
         --sidebar-foreground: #241f4a;
         --sidebar-muted-foreground: #534b73;
         --sidebar-primary: #4f4bd0;
         --sidebar-primary-foreground: #e5d9f2;
-        --sidebar-accent: #cdc1ff;
         --sidebar-accent-foreground: #241f4a;
-        --sidebar-hover: #dacdf0;
-        --sidebar-border: #241f4a1f;
         --sidebar-ring: #4f4bd0;
         --chart-1: #5652d9;
         --chart-2: #a594f9;
@@ -84,15 +80,11 @@
         --status-success-bg: #1a3025;
         --status-failed: #ff9b8f;
         --status-failed-bg: #47221f;
-        --sidebar: #100e22;
         --sidebar-foreground: #f5efff;
         --sidebar-muted-foreground: #a59dc9;
         --sidebar-primary: #a594f9;
         --sidebar-primary-foreground: #100e22;
-        --sidebar-accent: #2c2756;
         --sidebar-accent-foreground: #f5efff;
-        --sidebar-hover: #1e1b38;
-        --sidebar-border: #f5efff1a;
         --sidebar-ring: #cdc1ff;
         --chart-1: #a594f9;
         --chart-2: #cdc1ff;
@@ -451,9 +443,9 @@
         color: var(--muted-foreground);
       }
       .sb {
-        background: var(--sidebar);
+        background: var(--background);
         color: var(--sidebar-foreground);
-        border: 1px solid var(--sidebar-border);
+        border: 1px solid var(--border);
         border-radius: 10px;
         padding: 12px;
         display: flex;
@@ -467,7 +459,7 @@
         gap: 10px;
         margin-bottom: 8px;
         padding-bottom: 10px;
-        border-bottom: 1px solid var(--sidebar-border);
+        border-bottom: 1px solid var(--border);
       }
       .mark {
         width: 32px;
@@ -493,7 +485,7 @@
         color: var(--sidebar-muted-foreground);
       }
       .it.act {
-        background: var(--sidebar-accent);
+        background: var(--accent);
         color: var(--sidebar-accent-foreground);
         font-weight: 600;
       }
@@ -501,7 +493,7 @@
         color: var(--sidebar-primary);
       }
       .it.hov {
-        background: var(--sidebar-hover);
+        background: var(--secondary);
         color: var(--sidebar-foreground);
       }
       .it.dis {
@@ -593,10 +585,7 @@
 
         <h3>Sidebar y gráficos</h3>
         <ul class="sw">
-          <li><span class="chip" style="background: var(--sidebar)"></span><span class="nm">Barra</span><code>--sidebar</code><code>#e5d9f2</code></li>
           <li><span class="chip" style="background: var(--sidebar-primary)"></span><span class="nm">Marca barra</span><code>--sidebar-primary</code><code>#4f4bd0</code></li>
-          <li><span class="chip" style="background: var(--sidebar-accent)"></span><span class="nm">Ítem activo</span><code>--sidebar-accent</code><code>#cdc1ff</code></li>
-          <li><span class="chip" style="background: var(--sidebar-hover)"></span><span class="nm">Ítem hover</span><code>--sidebar-hover</code><code>#dacdf0</code></li>
           <li><span class="chip" style="background: var(--sidebar-muted-foreground)"></span><span class="nm">Texto barra</span><code>--sidebar-muted-foreground</code><code>#534b73</code></li>
           <li><span class="chip" style="background: var(--chart-1)"></span><span class="nm">Gráfico 1</span><code>--chart-1</code><code>#5652d9</code></li>
           <li><span class="chip" style="background: var(--chart-2)"></span><span class="nm">Gráfico 2</span><code>--chart-2</code><code>#a594f9</code></li>
@@ -676,10 +665,7 @@
 
         <h3>Sidebar y gráficos</h3>
         <ul class="sw">
-          <li><span class="chip" style="background: var(--sidebar)"></span><span class="nm">Barra</span><code>--sidebar</code><code>#100e22</code></li>
           <li><span class="chip" style="background: var(--sidebar-primary)"></span><span class="nm">Marca barra</span><code>--sidebar-primary</code><code>#a594f9</code></li>
-          <li><span class="chip" style="background: var(--sidebar-accent)"></span><span class="nm">Ítem activo</span><code>--sidebar-accent</code><code>#2c2756</code></li>
-          <li><span class="chip" style="background: var(--sidebar-hover)"></span><span class="nm">Ítem hover</span><code>--sidebar-hover</code><code>#1e1b38</code></li>
           <li><span class="chip" style="background: var(--sidebar-muted-foreground)"></span><span class="nm">Texto barra</span><code>--sidebar-muted-foreground</code><code>#a59dc9</code></li>
           <li><span class="chip" style="background: var(--chart-1)"></span><span class="nm">Gráfico 1</span><code>--chart-1</code><code>#a594f9</code></li>
           <li><span class="chip" style="background: var(--chart-2)"></span><span class="nm">Gráfico 2</span><code>--chart-2</code><code>#cdc1ff</code></li>
