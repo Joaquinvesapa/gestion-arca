@@ -513,6 +513,23 @@ export interface GestionListItem {
   kinds: Kind[];
   progress: RunProgress;
   state: OverallState;
+  /** True when all jobs of a running run are still waiting in queue before execution begins. */
+  queued: boolean;
+  /** Distinct clients included in this run. */
+  clientsCount: number;
+  /** Client names and CUITs included in this run (for history search; never credentials). */
+  searchText: string;
+}
+
+/** Count of public runs currently queued or executing, for the sidebar live badge. */
+export async function countActiveGestiones(userId: string): Promise<number> {
+  return prisma.operationRun.count({
+    where: {
+      userId,
+      operationType: { in: publicOperationIds() },
+      status: { in: ["PENDING", "RUNNING"] },
+    },
+  });
 }
 
 /** The accountant's gestiones, newest first. Internal runs (verify-credential, ...) are excluded. */
@@ -526,12 +543,33 @@ export async function listGestiones(userId: string): Promise<GestionListItem[]> 
       operationType: true,
       params: true,
       createdAt: true,
-      jobs: { select: { status: true, step: true, attempts: true, error: true } },
+      jobs: {
+        select: {
+          status: true,
+          step: true,
+          attempts: true,
+          error: true,
+          clientId: true,
+          targetCuit: true,
+          client: { select: { name: true, cuit: true } },
+        },
+      },
     },
   });
   return runs.map((run) => {
     const phases = run.jobs.map((job) => jobPhase(job));
     const params = readParams(run.params);
+    const clientIds = new Set<string>();
+    const tokens = new Set<string>();
+    for (const job of run.jobs) {
+      clientIds.add(job.clientId);
+      tokens.add(job.client.name);
+      tokens.add(job.client.cuit);
+      tokens.add(formatCuit(job.client.cuit));
+      tokens.add(job.targetCuit);
+      tokens.add(formatCuit(job.targetCuit));
+    }
+    const state = overallState(phases);
     return {
       id: run.id,
       operationId: run.operationType,
@@ -541,7 +579,10 @@ export async function listGestiones(userId: string): Promise<GestionListItem[]> 
       dateTo: params.dateTo,
       kinds: params.kinds,
       progress: runProgress(phases),
-      state: overallState(phases),
+      state,
+      queued: state === "running" && phases.length > 0 && phases.every((p) => p === "queue"),
+      clientsCount: clientIds.size,
+      searchText: [...tokens].join(" "),
     };
   });
 }
