@@ -4,8 +4,14 @@ import { z } from "zod";
 import { ArcaError } from "../../errors.ts";
 import { defineOperation, type OperationContext, type SavedArtifact } from "../../operation.ts";
 import { pause, STEP_PAUSE_MS } from "../../pacing.ts";
-import { openPortalService } from "../../session/portal.ts";
 import { buenosAiresToday } from "../mis-comprobantes/params.ts";
+import {
+  bodyText as readBody,
+  digits,
+  enterSistemaRegistral,
+  SISTEMA_REGISTRAL_PATH as SERVICE_PATH,
+  unexpected,
+} from "../sistema-registral.ts";
 import { parseConstanciaText } from "./parse.ts";
 
 export const CONSTANCIA_INSCRIPCION_OPERATION = "constancia-inscripcion";
@@ -44,8 +50,6 @@ export interface ConstanciaInscripcionOptions {
   pauseBetweenSteps?: (signal: AbortSignal) => Promise<void>;
 }
 
-const SERVICE_PATH = "/padron-puc-consulta-internet/";
-const CHOOSER_TEXT = "Elegí una persona para ingresar";
 const CONSTANCIA_TEXT = "CONSTANCIA DE INSCRIPCION";
 const SELECTOR = "select[name=tipoCertificado]";
 const SUBMIT = "input[type=submit][value=Consultar]";
@@ -99,8 +103,6 @@ const TIPOS: Record<
   },
 };
 
-const unexpected = (message: string) => new ArcaError("UNEXPECTED_PAGE", message);
-const digits = (value: string): string => value.replace(/\D/g, "");
 const CUIT_PATTERN = /\d{2}-\d{8}-\d/g;
 
 /**
@@ -117,56 +119,7 @@ export function createConstanciaInscripcion(options: ConstanciaInscripcionOption
     options.pauseBetweenSteps ??
     ((signal: AbortSignal) => pause(STEP_PAUSE_MS.min, STEP_PAUSE_MS.max, signal));
 
-  const bodyText = (page: Page) => page.locator("body").innerText({ timeout: timeoutMs });
-
-  /** Picks the target in the chooser by CUIT, navigating to its link; never by position. */
-  async function pickPerson(popup: Page, targetCuit: string): Promise<void> {
-    const links = popup.locator('a[href*="ResponsiveIndexInternetAction.do?idPersona="]');
-    const hrefs = await links.evaluateAll((anchors) =>
-      anchors.map((anchor) => anchor.getAttribute("href") ?? ""),
-    );
-    const href = hrefs.find((candidate) => {
-      const id = /idPersona=(\d+)/.exec(candidate);
-      return id !== null && id[1] === targetCuit;
-    });
-    if (href === undefined) {
-      throw new ArcaError(
-        "SERVICE_NOT_ENABLED",
-        "La persona no tiene habilitado el servicio Sistema Registral en ARCA",
-      );
-    }
-    try {
-      await popup.goto(new URL(href, popup.url()).toString(), {
-        waitUntil: "domcontentloaded",
-        timeout: timeoutMs,
-      });
-    } catch {
-      throw unexpected("ARCA no abrió la persona elegida en Sistema Registral");
-    }
-  }
-
-  /** Safety check: the "Representando a" header must name the target before anything is printed. */
-  async function assertRepresenting(popup: Page, targetCuit: string): Promise<void> {
-    let text: string;
-    try {
-      text = await bodyText(popup);
-    } catch {
-      throw unexpected("ARCA no mostró a quién representa el ingreso");
-    }
-    // Live header: "Representando a <name> CUIT <logged-in user> CUIT <represented>
-    // Salir". The represented CUIT is the last one before "Salir" (both are equal
-    // when the user represents themselves).
-    const block = /Representando\s+a([\s\S]{0,300}?)(?:Salir|$)/i.exec(text);
-    const cuits = block ? (block[1] ?? "").match(/\d{2}-\d{8}-\d/g) : null;
-    const represented = cuits?.at(-1);
-    if (!represented) throw unexpected("ARCA no mostró a quién representa el ingreso");
-    if (digits(represented) !== targetCuit) {
-      throw new ArcaError(
-        "WRONG_PERSON",
-        "ARCA está operando sobre otra persona: no se descargó nada",
-      );
-    }
-  }
+  const bodyText = (page: Page) => readBody(page, timeoutMs);
 
   /** GET ConstanciaForwardAction.do and wait for the constancia or the tipo selector. */
   async function openConstancia(popup: Page): Promise<"constancia" | "selector"> {
@@ -276,29 +229,8 @@ export function createConstanciaInscripcion(options: ConstanciaInscripcionOption
     async run(context: OperationContext) {
       const targetCuit = digits(context.target.cuit);
       const { signal } = context;
-      const popup = await openPortalService(context.page, {
-        serviceId: "padron-puc-consulta-internet",
-        serviceLabel: "Sistema Registral",
-        timeoutMs,
-        pauseStep,
-        signal,
-      });
+      const popup = await enterSistemaRegistral(context, targetCuit, { timeoutMs, pauseStep });
       try {
-        context.log("service opened");
-        const chooser = popup.getByText(CHOOSER_TEXT);
-        const header = popup.getByText(/Representando\s+a/i);
-        try {
-          await chooser.or(header).first().waitFor({ state: "visible", timeout: timeoutMs });
-        } catch {
-          throw unexpected("Sistema Registral mostró una pantalla desconocida");
-        }
-        if ((await chooser.count()) > 0) {
-          await pauseStep(signal);
-          await pickPerson(popup, targetCuit);
-          context.log("person selected");
-        }
-        await assertRepresenting(popup, targetCuit);
-
         const documents: ConstanciaDocument[] = [];
         const warnings: string[] = [];
         const date = buenosAiresToday();

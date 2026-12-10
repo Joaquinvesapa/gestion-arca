@@ -35,8 +35,20 @@ Notes:
   window (`.v-window`) with a `.v-browserframe` iframe that shows the PDF. The connector ids
   (`0/<n>`) change on every load, so read the `src` from the DOM, never build it.
 - The PDF answers with `Content-Disposition: filename="resumen_<CUIT>.pdf"` and needs the session
-  cookies (fetch from the same browser context).
-- Check that the PDF holds the expected CUIT: every page header has «CUIT/CUIL <CUIT>».
+  cookies. The operation fetches it with `fetch(src, { credentials: "include" })` run inside the
+  Vaadin frame (same origin, same cookies; Playwright routes do not see `context.request`). A
+  `src` on another origin is never fetched: the job fails with «ARCA no generó el reporte de
+  datos registrales» (`UNEXPECTED_PAGE`).
+- The download is bounded: the page fetch aborts after the operation's `timeoutMs` (30 s by
+  default) and the job stops at once when it is cancelled. A hung GET ends in `UNEXPECTED_PAGE`
+  «ARCA no generó el reporte de datos registrales»; nothing is saved.
+- The bytes must be `200`, `application/pdf` and start with `%PDF-`, or the job fails with the
+  same error.
+- CUIT rule (`datos-registrales/pdf.ts`), both required or the job fails with `WRONG_PERSON`
+  and saves nothing:
+  1. the window iframe `src` read from the DOM ends in `resumen_<target CUIT>.pdf`;
+  2. when the PDF text streams have readable CUITs (every page header has «CUIT/CUIL <CUIT>»),
+     the target is among them; other CUITs may appear. With no readable CUIT, rule 1 decides.
 
 ## Variants
 

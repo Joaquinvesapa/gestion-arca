@@ -1,3 +1,4 @@
+import { zlibSync } from "fflate";
 import type { BrowserContext, Request, Route } from "playwright";
 
 /**
@@ -26,6 +27,23 @@ export interface FakeSistemaRegralOptions {
   withoutPrintButton?: boolean;
   /** Constancias that omit the vigencia and verificador lines. */
   withoutVerifier?: Array<"inscripcion" | "opcion-monotributo">;
+  /**
+   * Serve the person index the way ARCA does for «Datos registrales» (2026-12-10): the content in
+   * `iframe#iconte`, a «Consulta» tab hiding the INGRESAR of «Datos registrales» and the Vaadin
+   * app at /listasabana-web/home. Off by default so the constancia pages stay as they were.
+   */
+  contentFrame?: boolean;
+  /** CUIT written in the exported report (and its file name) instead of the working CUIT. */
+  reportCuit?: string;
+  /** CUITs printed in the report text; defaults to `[reportCuit ?? <CUIT of the src name>]`. */
+  reportCuits?: string[];
+  /** CUIT in the window iframe `src` file name `resumen_<CUIT>.pdf` instead of the working CUIT. */
+  srcCuit?: string;
+  /**
+   * How EXPORTAR answers: the PDF (default), a non-PDF page, no window at all, a PDF GET that
+   * never answers, or a window whose iframe `src` is on another origin.
+   */
+  exportResult?: "pdf" | "not-pdf" | "no-window" | "hang" | "cross-origin";
 }
 
 export interface FakeSistemaRegral {
@@ -37,6 +55,12 @@ export interface FakeSistemaRegral {
   submittedTypes: string[];
   /** Requests that tried to leave the fake (aborted). Must stay empty. */
   escaped: string[];
+  /** `cuitDeTrabajo` of every POST to /listasabana-web/home. */
+  workingCuits: string[];
+  /** Bytes of every PDF the export connector served, in order. */
+  servedReports: Uint8Array[];
+  /** Script `fetch`es (not iframe loads) of the report, same-origin or not. */
+  reportFetches: string[];
 }
 
 const escapedByFake: FakeSistemaRegral[] = [];
@@ -57,6 +81,56 @@ function html(body: string): string {
 }
 
 const BASE = "https://seti.afip.gob.ar/padron-puc-consulta-internet/";
+const LISTASABANA = "https://seti.afip.gob.ar/listasabana-web/";
+const OTHER_ORIGIN = "https://otro.example.com";
+
+// The window iframe loads the report as a document; a script `fetch` is the download.
+const isScriptFetch = (request: Request) => request.resourceType() === "fetch";
+
+/** A small valid one-page PDF whose compressed content stream prints `CUIT/CUIL <CUIT>`. */
+export function fakeReportPdf(cuit: string | string[]): Uint8Array {
+  const lines = (Array.isArray(cuit) ? cuit : [cuit])
+    .map((value) => `0 -20 Td (CUIT/CUIL ${format(value)}) Tj`)
+    .join(" ");
+  const content = zlibSync(
+    new TextEncoder().encode(
+      `BT /F1 12 Tf 40 500 Td (REFLEJO DE DATOS REGISTRADOS) Tj ${lines} ET`,
+    ),
+  );
+  const parts: Array<string | Uint8Array> = [];
+  const offsets: number[] = [];
+  let length = 0;
+  const push = (part: string | Uint8Array) => {
+    parts.push(part);
+    length += typeof part === "string" ? Buffer.byteLength(part, "latin1") : part.byteLength;
+  };
+  push("%PDF-1.4\n%\xe2\xe3\xcf\xd3\n");
+  const object = (id: number, body: string | Uint8Array, dict?: string) => {
+    offsets[id] = length;
+    if (typeof body === "string") return push(`${id} 0 obj\n${body}\nendobj\n`);
+    push(`${id} 0 obj\n${dict}\nstream\n`);
+    push(body);
+    push("\nendstream\nendobj\n");
+  };
+  object(1, "<< /Type /Catalog /Pages 2 0 R >>");
+  object(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+  object(
+    3,
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+  );
+  object(4, content, `<< /Length ${content.byteLength} /Filter /FlateDecode >>`);
+  object(5, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+  const xref = length;
+  push(
+    `xref\n0 6\n0000000000 65535 f \n${offsets
+      .slice(1)
+      .map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`)
+      .join("")}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`,
+  );
+  return Buffer.concat(
+    parts.map((part) => (typeof part === "string" ? Buffer.from(part, "latin1") : part)),
+  );
+}
 
 export async function installFakeSistemaRegistral(
   context: BrowserContext,
@@ -67,6 +141,9 @@ export async function installFakeSistemaRegistral(
     requested: [],
     submittedTypes: [],
     escaped: [],
+    workingCuits: [],
+    servedReports: [],
+    reportFetches: [],
   };
   escapedByFake.push(state);
   const fulfilled = new WeakSet<Request>();
@@ -110,8 +187,91 @@ export async function installFakeSistemaRegistral(
   };
   const index = () =>
     html(
-      `${header()}<ul><li><a href="ConstanciaForwardAction.do">Constancia de Inscripción</a></li><li><a href="ModificarDatosAction.do">Modificar datos</a></li></ul>`,
+      options.contentFrame
+        ? `${header()}<iframe id="iconte" name="contenido" src="ContenidoInternetAction.do?idPersona=${current?.cuit ?? ""}" style="width:100%;height:600px"></iframe>`
+        : `${header()}<ul><li><a href="ConstanciaForwardAction.do">Constancia de Inscripción</a></li><li><a href="ModificarDatosAction.do">Modificar datos</a></li></ul>`,
     );
+  // «Trámites» is open by default; «Consulta» hides «Datos registrales» until its tab is opened.
+  const contenido = () =>
+    html(`<ul class="nav"><li><a href="#1">Trámites</a></li><li><a href="#2">Consulta</a></li></ul>
+<div id="tab1"><a href="ModificarDatosAction.do">MODIFICAR CORREO</a></div>
+<div id="tab2" style="display:none"><h3>Datos registrales</h3><a onclick="DoPost();" class="btn">INGRESAR</a>
+<form name="myForm" method="post" action="/listasabana-web/home?cuitDeTrabajo=${current?.cuit ?? ""}" target="contenido"><input type="hidden" name="x" value="1"></form></div>
+<script>
+function DoPost(){ document.myForm.submit(); }
+document.querySelector('a[href="#2"]').addEventListener("click", function (event) {
+  event.preventDefault();
+  document.getElementById("tab1").style.display = "none";
+  document.getElementById("tab2").style.display = "block";
+});
+</script>`);
+
+  // Vaadin 7 renders the app with scripts; EXPORTAR opens a window whose iframe shows the PDF
+  // through a connector URL with ids that change on every export.
+  let connector = 0;
+  const vaadin = (cuit: string) =>
+    html(`<div class="v-app"><div class="v-button" role="button" tabindex="0" id="volver"><span class="v-button-wrap"><span class="v-button-caption">VOLVER</span></span></div>
+<div class="v-button" role="button" tabindex="0" id="exportar"><span class="v-button-wrap"><span class="v-button-caption">EXPORTAR</span></span></div></div>
+<script>
+var exportResult = ${JSON.stringify(options.exportResult ?? "pdf")};
+var cuit = ${JSON.stringify(options.srcCuit ?? cuit)};
+var origin = ${JSON.stringify(options.exportResult === "cross-origin" ? OTHER_ORIGIN : "")};
+var connector = ${connector};
+document.getElementById("exportar").addEventListener("click", function () {
+  if (exportResult === "no-window") return;
+  setTimeout(function () {
+    connector += 1;
+    var win = document.createElement("div");
+    win.className = "v-window";
+    win.innerHTML = '<div class="v-browserframe"><iframe src="' + origin + '/listasabana-web/home/APP/connector/0/' + connector + '/source/resumen_' + cuit + '.pdf"></iframe></div>';
+    document.body.appendChild(win);
+  }, 200);
+});
+</script>`);
+
+  await context.route(`${OTHER_ORIGIN}/**`, async (route) => {
+    const request = route.request();
+    fulfilled.add(request);
+    if (isScriptFetch(request)) state.reportFetches.push(request.url());
+    return route.fulfill({ status: 200, contentType: "text/html", body: html("<p>otro</p>") });
+  });
+
+  await context.route(`${LISTASABANA}**`, async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.replace("/listasabana-web/", "");
+    if (path === "home" && request.method() === "POST") {
+      const cuit = url.searchParams.get("cuitDeTrabajo") ?? "";
+      state.workingCuits.push(cuit);
+      connector += 10;
+      return ok(route, vaadin(cuit));
+    }
+    const source = /^home\/APP\/connector\/0\/\d+\/source\/resumen_(\d{11})\.pdf$/.exec(path);
+    if (source && request.method() === "GET") {
+      fulfilled.add(request);
+      if (isScriptFetch(request)) state.reportFetches.push(request.url());
+      // Never answers: the request stays pending until the page or context closes.
+      if (options.exportResult === "hang") return new Promise<void>(() => undefined);
+      if (options.exportResult === "not-pdf") {
+        return route.fulfill({
+          status: 200,
+          contentType: "text/html; charset=utf-8",
+          body: html("<p>Error</p>"),
+        });
+      }
+      const cuit = options.reportCuit ?? source[1] ?? "";
+      const body = fakeReportPdf(options.reportCuits ?? cuit);
+      state.servedReports.push(body);
+      return route.fulfill({
+        status: 200,
+        contentType: "application/pdf",
+        headers: { "content-disposition": `inline; filename="resumen_${cuit}.pdf"` },
+        body: Buffer.from(body),
+      });
+    }
+    return route.abort("blockedbyclient");
+  });
+
   const chooser = () =>
     html(
       `<h1>Elegí una persona para ingresar</h1>${options.persons
@@ -150,6 +310,8 @@ export async function installFakeSistemaRegistral(
       current = options.persons.find((person) => person.cuit === id);
       return ok(route, index());
     }
+    if (path === "ContenidoInternetAction.do" && options.contentFrame)
+      return ok(route, contenido());
     // ARCA redirects Forward to Dispatcher; a request that follows a fulfilled redirect skips
     // routing, so the fake serves the same page from both paths.
     if (path === "ConstanciaForwardAction.do" || path === "ConstanciaDispatcherAction.do") {
