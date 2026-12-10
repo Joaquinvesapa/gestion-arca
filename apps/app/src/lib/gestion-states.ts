@@ -4,6 +4,17 @@ import type { FormClient, FormPerson } from "./gestion-form.ts";
 /** Id of the constancia operation (same string as CONSTANCIA_INSCRIPCION_OPERATION in @gestion-arca/arca). */
 export const CONSTANCIA_OPERATION_ID = "constancia-inscripcion";
 
+/** Id of the Datos registrales operation (same string as DATOS_REGISTRALES_OPERATION in @gestion-arca/arca). */
+export const DATOS_REGISTRALES_OPERATION_ID = "datos-registrales";
+
+/**
+ * Operations that run inside ARCA's Sistema registral: they share the person rule (the own
+ * person and the represented ones holding "Sistema registral"), take no period and print PDFs.
+ */
+export function isRegistralOperation(operationId: string): boolean {
+  return operationId === CONSTANCIA_OPERATION_ID || operationId === DATOS_REGISTRALES_OPERATION_ID;
+}
+
 export type JobStatus = "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED";
 export type JobStep = "WAITING" | "LOGIN" | "OPERATION" | null;
 
@@ -74,9 +85,9 @@ export const OVERALL_LABELS: Record<OverallState, string> = {
   failed: "Falló",
 };
 
-/** Label of a job's phase; the constancia prints a PDF where Mis Comprobantes downloads. */
+/** Label of a job's phase; the Sistema registral operations print a PDF where Mis Comprobantes downloads. */
 export function phaseLabel(phase: Phase, operation?: string): string {
-  return phase === "down" && operation === CONSTANCIA_OPERATION_ID
+  return phase === "down" && operation !== undefined && isRegistralOperation(operation)
     ? "Generando PDF"
     : PHASE_LABELS[phase];
 }
@@ -166,9 +177,11 @@ export function jobMessage(
     case "login":
       return "Entrando a ARCA con la clave guardada.";
     case "down":
-      return operation === CONSTANCIA_OPERATION_ID
-        ? "Imprimiendo la constancia de ARCA. Si es monotributista, sigue con la de Opción."
-        : "Descargando los comprobantes del período.";
+      if (operation === CONSTANCIA_OPERATION_ID) {
+        return "Imprimiendo la constancia de ARCA. Si es monotributista, sigue con la de Opción.";
+      }
+      if (operation === DATOS_REGISTRALES_OPERATION_ID) return "Esperando el reporte de ARCA…";
+      return "Descargando los comprobantes del período.";
     case "done":
       return null;
     case "fail":
@@ -292,7 +305,24 @@ export function estimateConstanciaSeconds(input: {
   };
 }
 
-/** Title shown for an operation: the constancia reads "Constancia de inscripción" in the UI. */
+/**
+ * Provisional estimate for Datos registrales (design/datos-registrales/01): 45-120 s between
+ * clients plus 20-60 s per person, one PDF each.
+ */
+export function estimateDatosRegistralesSeconds(input: {
+  clients: number;
+  persons: number;
+}): { low: number; high: number } | null {
+  if (input.clients < 1) return null;
+  return {
+    low: (input.clients - 1) * 45 + input.persons * 20,
+    high: (input.clients - 1) * 120 + input.persons * 60,
+  };
+}
+
+/** Title shown for an operation: the Sistema registral ones read as the artboards name them. */
 export function operationTitle(id: string, label: string): string {
-  return id === CONSTANCIA_OPERATION_ID ? "Constancia de inscripción" : label;
+  if (id === CONSTANCIA_OPERATION_ID) return "Constancia de inscripción";
+  if (id === DATOS_REGISTRALES_OPERATION_ID) return "Datos registrales";
+  return label;
 }

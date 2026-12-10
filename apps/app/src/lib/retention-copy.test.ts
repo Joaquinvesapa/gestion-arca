@@ -35,3 +35,13 @@ describe("retention copy (design/constancia-inscripcion artboards 02 and 03)", (
     );
   });
 });
+
+describe("retention copy for Datos registrales (design/datos-registrales artboard 02)", () => {
+  it("explains the 183 days and sends back to Servicios", () => {
+    expect(filesDeletedCallout("datos-registrales")).toEqual({
+      title: "Los archivos de esta gestión ya se eliminaron",
+      body: "Guardamos cada PDF de Datos registrales 183 días desde que se bajó y después lo borramos. Los trabajos y sus estados quedan acá. Si los necesitás, volvé a lanzar la gestión desde Servicios.",
+      link: { label: "Ir a Servicios", href: "/servicios" },
+    });
+  });
+});

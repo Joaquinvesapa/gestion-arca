@@ -1,4 +1,4 @@
-import { CONSTANCIA_OPERATION_ID } from "./gestion-states.ts";
+import { CONSTANCIA_OPERATION_ID, DATOS_REGISTRALES_OPERATION_ID } from "./gestion-states.ts";
 
 /**
  * Copy for files removed by the retention cleanup, as approved in
@@ -29,6 +29,13 @@ export function filesDeletedCallout(operationId: string): FilesDeletedCallout {
       title: "Los PDF de esta gestión ya se eliminaron",
       body: "Guardamos cada constancia hasta 90 días después de su vencimiento y después la borramos. Los trabajos y sus estados quedan acá. Si necesitás una constancia, pedila de nuevo desde la ficha del cliente.",
       link: { label: "Ir a Clientes", href: "/clientes" },
+    };
+  }
+  if (operationId === DATOS_REGISTRALES_OPERATION_ID) {
+    return {
+      title: "Los archivos de esta gestión ya se eliminaron",
+      body: "Guardamos cada PDF de Datos registrales 183 días desde que se bajó y después lo borramos. Los trabajos y sus estados quedan acá. Si los necesitás, volvé a lanzar la gestión desde Servicios.",
+      link: { label: "Ir a Servicios", href: "/servicios" },
     };
   }
   return {

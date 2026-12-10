@@ -232,3 +232,34 @@ describe("pinned storage helpers", () => {
     expect(start).toEqual(["mis-comprobantes"]);
   });
 });
+
+describe("Datos registrales in the catalog", () => {
+  it("shows it under Sistema registral with a PDF and counts clients with a registral person", () => {
+    const person = makeClient().persons[0]!;
+    const catalog = buildServiceCatalog(
+      [
+        {
+          id: "datos-registrales",
+          label: "Descargar datos registrales",
+          description: "Reporte de datos registrales.",
+        },
+      ],
+      [
+        makeClient({ id: "c1" }),
+        makeClient({ id: "c2", persons: [{ ...person, registral: false, hasService: true }] }),
+        makeClient({ id: "c3", active: false }),
+      ],
+    );
+    expect(catalog).toEqual([
+      expect.objectContaining({
+        id: "datos-registrales",
+        title: "Datos registrales",
+        eyebrow: "Sistema registral",
+        category: "Padrón",
+        output: "PDF oficial",
+        icon: "file",
+        readyClients: 1,
+      }),
+    ]);
+  });
+});

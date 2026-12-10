@@ -11,8 +11,8 @@ import * as React from "react";
 import { OverallBadge, ProgressBar, progressTone } from "@/components/gestion-status";
 import type { Kind } from "@/lib/gestion-form";
 import {
-  CONSTANCIA_OPERATION_ID,
   isoToDisplay,
+  isRegistralOperation,
   kindsLabel,
   type OverallState,
   type RunProgress,
@@ -233,10 +233,9 @@ export function GestionesHistory({
                 <tbody>
                   {visible.map((g) => {
                     const title = serviceDisplayTitle(g.operationId, g.operationLabel);
-                    const detail =
-                      g.operationId === CONSTANCIA_OPERATION_ID
-                        ? `PDF oficial · ${g.clientsCount} ${g.clientsCount === 1 ? "cliente" : "clientes"}`
-                        : `${kindsLabel(g.kinds)} · ${g.clientsCount} ${g.clientsCount === 1 ? "cliente" : "clientes"}`;
+                    const detail = isRegistralOperation(g.operationId)
+                      ? `PDF oficial · ${g.clientsCount} ${g.clientsCount === 1 ? "cliente" : "clientes"}`
+                      : `${kindsLabel(g.kinds)} · ${g.clientsCount} ${g.clientsCount === 1 ? "cliente" : "clientes"}`;
                     return (
                       <tr
                         key={g.id}

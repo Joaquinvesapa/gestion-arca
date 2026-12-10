@@ -55,8 +55,11 @@ import {
 import { inclusiveDays, periodPresets, yesterdayOf } from "@/lib/gestion-presets";
 import {
   CONSTANCIA_OPERATION_ID,
+  DATOS_REGISTRALES_OPERATION_ID,
   estimateConstanciaSeconds,
+  estimateDatosRegistralesSeconds,
   isoToDisplay,
+  isRegistralOperation,
   kindsLabel,
   worstConstancia,
   type LauncherClient,
@@ -124,17 +127,21 @@ export function GestionLauncher({
   const operationId = operation.id;
   const displayTitle = serviceDisplayTitle(operation.id, operation.label);
   const serviceMeta = serviceMetaFor(operation.id);
+  // Constancia-only parts: the Constancia column and filter, the Monotributista pill, vigencia.
   const isConstancia = operationId === CONSTANCIA_OPERATION_ID;
+  const isDatosRegistrales = operationId === DATOS_REGISTRALES_OPERATION_ID;
+  // Shared by the Sistema registral operations: persons with "Sistema registral", no period.
+  const isRegistral = isRegistralOperation(operationId);
   // The service each operation needs decides which persons can be chosen.
   const clients = React.useMemo(
     () =>
-      isConstancia
+      isRegistral
         ? allClients.map((c) => ({
             ...c,
             persons: c.persons.map((p) => ({ ...p, hasService: p.registral })),
           }))
         : allClients,
-    [allClients, isConstancia],
+    [allClients, isRegistral],
   );
   const [kind, setKind] = React.useState<KindChoice>("ambos");
   const [from, setFrom] = React.useState(initial.from);
@@ -159,7 +166,7 @@ export function GestionLauncher({
 
   const periodId = `${from}|${to}`;
   React.useEffect(() => {
-    if (isConstancia || !from || !to) return;
+    if (isRegistral || !from || !to) return;
     let cancelled = false;
     void checkGestionPeriodAction({ dateFrom: from, dateTo: to }).then((result) => {
       if (!cancelled) {
@@ -169,10 +176,10 @@ export function GestionLauncher({
     return () => {
       cancelled = true;
     };
-  }, [from, to, periodId, isConstancia]);
+  }, [from, to, periodId, isRegistral]);
 
-  // null while the server has not answered for the current dates. The constancia has no period.
-  const issues: string[] | null = isConstancia
+  // null while the server has not answered for the current dates. Sistema registral has no period.
+  const issues: string[] | null = isRegistral
     ? []
     : !from || !to
       ? ["Completá las dos fechas."]
@@ -188,10 +195,12 @@ export function GestionLauncher({
   const estimateInput = { clients: counts.clients, persons: counts.persons, kinds: kinds.length };
   const estimate = isConstancia
     ? estimateConstanciaSeconds(estimateInput)
-    : estimateSeconds(estimateInput);
+    : isDatosRegistrales
+      ? estimateDatosRegistralesSeconds(estimateInput)
+      : estimateSeconds(estimateInput);
   // kinds: 2 skips the "menos de 1 minuto" shortcut, which is for one download of one kind.
   const estimateText = estimate
-    ? formatEstimate(estimate, isConstancia ? { ...estimateInput, kinds: 2 } : estimateInput)
+    ? formatEstimate(estimate, isRegistral ? { ...estimateInput, kinds: 2 } : estimateInput)
     : null;
   const blocker = issues?.[0] ?? (counts.clients === 0 ? "Elegí al menos un cliente." : null);
   const canLaunch = issues !== null && issues.length === 0 && counts.clients > 0 && !pending;
@@ -237,7 +246,7 @@ export function GestionLauncher({
     startTransition(async () => {
       const targets = Object.entries(selection).map(([clientId, cuits]) => ({ clientId, cuits }));
       const result = await launchGestionAction(
-        isConstancia
+        isRegistral
           ? { operation: operationId, targets }
           : { operation: operationId, kinds, dateFrom: from, dateTo: to, targets },
       );
@@ -292,6 +301,10 @@ export function GestionLauncher({
       {isConstancia ? (
         <div className="mt-6">
           <ConstanciaExplanation />
+        </div>
+      ) : isDatosRegistrales ? (
+        <div className="mt-6">
+          <DatosRegistralesExplanation />
         </div>
       ) : (
         <div className="mt-6 grid gap-6 lg:grid-cols-[5fr_6fr]">
@@ -526,6 +539,7 @@ export function GestionLauncher({
                     key={client.id}
                     client={client}
                     constancia={isConstancia}
+                    registral={isRegistral}
                     selected={selection[client.id]}
                     open={expanded[client.id]}
                     onToggleClient={(on) => {
@@ -559,8 +573,14 @@ export function GestionLauncher({
           {counts.persons === 1 ? "persona" : "personas"} ={" "}
           {plural(counts.persons, "trabajo", "trabajos")}
         </span>
-        <span>{isConstancia ? "Constancia de inscripción" : kindsLabel(kinds)}</span>
-        {!isConstancia && issues !== null && issues.length === 0 ? (
+        <span>
+          {isConstancia
+            ? "Constancia de inscripción"
+            : isDatosRegistrales
+              ? "Datos registrales"
+              : kindsLabel(kinds)}
+        </span>
+        {!isRegistral && issues !== null && issues.length === 0 ? (
           <span className="tabular-nums">
             {isoToDisplay(from)} al {isoToDisplay(to)}
           </span>
@@ -594,7 +614,9 @@ export function GestionLauncher({
                 Vamos a <b>entrar a ARCA con la clave fiscal de cada cliente</b> elegido para{" "}
                 {isConstancia
                   ? "imprimir sus constancias de inscripción."
-                  : "descargar sus comprobantes."}
+                  : isDatosRegistrales
+                    ? "exportar sus Datos registrales."
+                    : "descargar sus comprobantes."}
               </p>
               <ul className="rounded-lg border border-border bg-secondary px-3.5 py-1">
                 {[
@@ -606,15 +628,20 @@ export function GestionLauncher({
                           "1 PDF por persona; 2 si ARCA confirma que es monotributista",
                         ],
                       ]
-                    : [
-                        ["Tipo", kindsLabel(kinds)],
-                        [
-                          "Período",
-                          days === null
-                            ? "—"
-                            : `${isoToDisplay(from)} al ${isoToDisplay(to)} (${plural(days, "día", "días")})`,
-                        ],
-                      ]),
+                    : isDatosRegistrales
+                      ? [
+                          ["Qué obtenés", "1 PDF por persona, tal cual lo exporta ARCA"],
+                          ["Se guarda", "183 días desde la descarga"],
+                        ]
+                      : [
+                          ["Tipo", kindsLabel(kinds)],
+                          [
+                            "Período",
+                            days === null
+                              ? "—"
+                              : `${isoToDisplay(from)} al ${isoToDisplay(to)} (${plural(days, "día", "días")})`,
+                          ],
+                        ]),
                   ["Clientes", String(counts.clients)],
                   ["Personas", String(counts.persons)],
                   ["Trabajos", `${counts.persons} (uno por persona)`],
@@ -772,6 +799,7 @@ function personsSummary(
 function ClientRows({
   client,
   constancia,
+  registral,
   selected,
   open: openState,
   onToggleClient,
@@ -780,6 +808,7 @@ function ClientRows({
 }: {
   client: LauncherClient;
   constancia: boolean;
+  registral: boolean;
   selected: string[] | undefined;
   open: boolean | undefined;
   onToggleClient: (on: boolean) => void;
@@ -905,6 +934,7 @@ function ClientRows({
                       clientId={client.id}
                       person={person}
                       constancia={constancia}
+                      registral={registral}
                       first={index === 0}
                       checked={selected?.includes(person.cuit) ?? false}
                       onChange={(value) => onTogglePerson(person.cuit, value)}
@@ -945,6 +975,7 @@ function PersonRow({
   clientId,
   person,
   constancia,
+  registral,
   first,
   checked,
   onChange,
@@ -952,6 +983,7 @@ function PersonRow({
   clientId: string;
   person: LauncherPerson;
   constancia: boolean;
+  registral: boolean;
   first: boolean;
   checked: boolean;
   onChange: (value: boolean) => void;
@@ -994,8 +1026,8 @@ function PersonRow({
           className="col-span-2 col-start-2 flex items-start gap-1.5 text-[13px] text-muted-foreground"
         >
           <Lock className="mt-0.5 size-[15px] flex-none" aria-hidden="true" />
-          No tiene el servicio “{constancia ? REGISTRAL_SERVICE : MIS_COMPROBANTES_SERVICE}”
-          delegado en ARCA, por eso no se puede elegir.
+          No tiene el servicio “{registral ? REGISTRAL_SERVICE : MIS_COMPROBANTES_SERVICE}” delegado
+          en ARCA, por eso no se puede elegir.
         </p>
       ) : null}
     </li>
@@ -1016,6 +1048,59 @@ const CONSTANCIA_NOTES: { Icon: typeof Info; text: string }[] = [
     text: "«Monotributista» sale de la marca en la ficha del cliente o de una constancia anterior; en las personas representadas, solo de una constancia anterior.",
   },
 ];
+
+/** What Datos registrales gets, instead of the tipo and period (design/datos-registrales/01). */
+function DatosRegistralesExplanation() {
+  return (
+    <section
+      aria-labelledby="t-op"
+      className="flex flex-col gap-4 rounded-[10px] border border-border bg-card p-4"
+    >
+      <h2 id="t-op" className="text-sm font-semibold">
+        Qué vas a obtener
+      </h2>
+      <ul className="flex flex-col gap-3.5">
+        <li className="grid grid-cols-[36px_minmax(0,1fr)] items-start gap-3">
+          <span className="grid size-9 place-items-center rounded-full bg-accent text-primary">
+            <FileIcon className="size-[18px]" aria-hidden="true" />
+          </span>
+          <div>
+            <b className="block font-semibold">
+              Un PDF por persona: el reporte de Datos registrales
+            </b>
+            <span className="block text-sm text-muted-foreground">
+              Tal cual lo exporta ARCA desde Sistema registral → Consulta → Datos registrales →
+              Exportar. No lo editamos ni lo armamos de nuevo.
+            </span>
+          </div>
+        </li>
+        <li className="grid grid-cols-[36px_minmax(0,1fr)] items-start gap-3">
+          <span className="grid size-9 place-items-center rounded-full bg-accent text-primary">
+            <Clock className="size-[18px]" aria-hidden="true" />
+          </span>
+          <div>
+            <b className="block font-semibold">Lo guardamos 183 días</b>
+            <span className="block text-sm text-muted-foreground">
+              Contados desde la descarga. Después el archivo se borra; la gestión y su resultado
+              quedan en el historial.
+            </span>
+          </div>
+        </li>
+      </ul>
+      <p className="flex items-start gap-1.5 rounded-md bg-accent px-2.5 py-2 text-[13px]">
+        <Info className="mt-0.5 size-4 flex-none" aria-hidden="true" />
+        <span>
+          Sin período ni tipo: ARCA arma el reporte con los datos de hoy. Solo se ofrecen las
+          personas que tienen el servicio “Sistema registral” delegado en ARCA.
+        </span>
+      </p>
+      <p className="sr-only">
+        Al elegir un cliente se eligen su persona y las representadas que tienen Sistema registral.
+        Podés destildar personas desde la fila de cada cliente.
+      </p>
+    </section>
+  );
+}
 
 /** What the constancia gets, instead of the tipo and period (design/constancia-inscripcion/01). */
 function ConstanciaExplanation() {

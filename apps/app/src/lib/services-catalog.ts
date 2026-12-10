@@ -1,7 +1,13 @@
 // Pure catalog metadata, client readiness counting, and pin-partition rules for /servicios.
 // Keep free of @gestion-arca/arca imports so client components can import it safely.
 import { blockReason } from "./gestion-form.ts";
-import { CONSTANCIA_OPERATION_ID, operationTitle, type LauncherClient } from "./gestion-states.ts";
+import {
+  CONSTANCIA_OPERATION_ID,
+  DATOS_REGISTRALES_OPERATION_ID,
+  isRegistralOperation,
+  operationTitle,
+  type LauncherClient,
+} from "./gestion-states.ts";
 
 export type ServiceIconName = "sheet" | "file" | "grid";
 
@@ -45,6 +51,13 @@ const SERVICE_META: Record<string, ServiceMeta> = {
     output: "PDF oficial",
     icon: "file",
   },
+  [DATOS_REGISTRALES_OPERATION_ID]: {
+    title: "Datos registrales",
+    eyebrow: "Sistema registral",
+    category: "Padrón",
+    output: "PDF oficial",
+    icon: "file",
+  },
 };
 
 const DEFAULT_META: ServiceMeta = {
@@ -66,7 +79,7 @@ export function serviceDisplayTitle(operationId: string, label: string): string 
 
 function isRunnableForOperation(client: LauncherClient, operationId: string): boolean {
   if (blockReason(client) !== null) return false;
-  if (operationId === CONSTANCIA_OPERATION_ID) {
+  if (isRegistralOperation(operationId)) {
     return client.persons.some((person) => person.registral);
   }
   if (operationId === "mis-comprobantes") {

@@ -2,6 +2,8 @@ import "server-only";
 import {
   buenosAiresToday,
   CONSTANCIA_INSCRIPCION_OPERATION,
+  DATOS_REGISTRALES_OPERATION,
+  DATOS_REGISTRALES_PDF_KIND,
   getOperation,
   MIS_COMPROBANTES_KINDS,
   MIS_COMPROBANTES_OPERATION,
@@ -50,6 +52,14 @@ const CLIENT_NOT_FOUND = "No encontramos alguno de los clientes elegidos.";
 const BAD_PERSON = "Alguna de las personas elegidas no se puede usar para Mis Comprobantes.";
 const BAD_PERSON_CONSTANCIA =
   "Alguna de las personas elegidas no se puede usar para la Constancia de inscripción.";
+const BAD_PERSON_DATOS_REGISTRALES =
+  "Alguna de las personas elegidas no se puede usar para Datos registrales.";
+
+/** The Sistema registral operations: same persons, no params; only the error copy differs. */
+const REGISTRAL_LAUNCHES: Record<string, string> = {
+  [CONSTANCIA_INSCRIPCION_OPERATION]: BAD_PERSON_CONSTANCIA,
+  [DATOS_REGISTRALES_OPERATION]: BAD_PERSON_DATOS_REGISTRALES,
+};
 /** ARCA's name for the service the constancia needs (compared ignoring case and spacing). */
 export const REGISTRAL_SERVICE = "Sistema registral";
 const RUN_NOT_FOUND = "No encontramos esa gestión.";
@@ -70,9 +80,9 @@ const launchSchema = z.object({
     .max(MAX_JOBS),
 });
 
-const constanciaLaunchSchema = z
+const registralLaunchSchema = z
   .object({
-    operation: z.literal(CONSTANCIA_INSCRIPCION_OPERATION),
+    operation: z.enum([CONSTANCIA_INSCRIPCION_OPERATION, DATOS_REGISTRALES_OPERATION]),
     targets: z
       .array(z.object({ clientId: z.string().min(1), cuits: z.array(z.string()) }))
       .max(MAX_JOBS),
@@ -226,8 +236,8 @@ export async function launchGestion(
   enqueue: EnqueueOperationJob,
 ): Promise<LaunchResult> {
   const head = z.object({ operation: z.string() }).passthrough().safeParse(raw);
-  if (head.success && head.data.operation === CONSTANCIA_INSCRIPCION_OPERATION) {
-    return launchConstancia(userId, raw, enqueue);
+  if (head.success && Object.hasOwn(REGISTRAL_LAUNCHES, head.data.operation)) {
+    return launchRegistral(userId, raw, enqueue);
   }
 
   const parsed = launchSchema.safeParse(raw);
@@ -260,14 +270,17 @@ export async function launchGestion(
   );
 }
 
-/** The constancia takes no params: anything beyond the operation and the targets is rejected. */
-async function launchConstancia(
+/**
+ * The Sistema registral operations (constancia, Datos registrales) take no params: anything
+ * beyond the operation and the targets is rejected.
+ */
+async function launchRegistral(
   userId: string,
   raw: unknown,
   enqueue: EnqueueOperationJob,
 ): Promise<LaunchResult> {
-  const parsed = constanciaLaunchSchema.safeParse(raw);
-  if (!parsed.success || !isPublicOperation(CONSTANCIA_INSCRIPCION_OPERATION)) {
+  const parsed = registralLaunchSchema.safeParse(raw);
+  if (!parsed.success || !isPublicOperation(parsed.data.operation)) {
     return { ok: false, error: BAD_INPUT };
   }
   const { operation, targets, ...rest } = parsed.data;
@@ -279,7 +292,7 @@ async function launchConstancia(
     params.data as Prisma.InputJsonValue,
     targets,
     constanciaCuits,
-    BAD_PERSON_CONSTANCIA,
+    REGISTRAL_LAUNCHES[operation] ?? BAD_INPUT,
     enqueue,
   );
 }
@@ -610,6 +623,17 @@ export interface GestionDocumentView {
   verifier: string | null;
 }
 
+/** The one PDF of a Datos registrales job (design/datos-registrales/02). */
+export interface GestionReportView {
+  state: "done" | "doing" | "wait";
+  /** Download id; null until the PDF exists or once retention deleted it. */
+  artifactId: string | null;
+  fileName: string | null;
+  sizeBytes: number | null;
+  /** Buenos Aires ISO date the retention cleanup may delete the PDF. */
+  deleteAfter: string | null;
+}
+
 export interface GestionJobView {
   id: string;
   clientId: string;
@@ -629,6 +653,8 @@ export interface GestionJobView {
   kinds: GestionKindView[];
   /** Constancia runs only (empty otherwise): Inscripción first, then Opción - Monotributo. */
   documents: GestionDocumentView[];
+  /** Datos registrales runs only (null otherwise and for failed jobs): the job's PDF. */
+  report: GestionReportView | null;
   /** The retention cleanup deleted this job's files; the job and its status stay. */
   filesDeleted: boolean;
   /** ARCA showed this person as monotributista in a finished constancia job. */
@@ -689,7 +715,9 @@ export async function getGestion(userId: string, runId: string): Promise<Gestion
           result: true,
           filesDeletedAt: true,
           client: { select: { name: true, cuit: true, ivaCondition: true } },
-          artifacts: { select: { id: true, kind: true } },
+          artifacts: {
+            select: { id: true, kind: true, fileName: true, sizeBytes: true, deleteAfter: true },
+          },
           registrationCertificates: {
             select: {
               artifactId: true,
@@ -712,6 +740,8 @@ export async function getGestion(userId: string, runId: string): Promise<Gestion
   const nameOf = new Map(representees.map((r) => [`${r.clientId}:${r.cuit}`, r.name]));
 
   const isConstancia = run.operationType === CONSTANCIA_INSCRIPCION_OPERATION;
+  const isDatosRegistrales = run.operationType === DATOS_REGISTRALES_OPERATION;
+  const usesErrorCode = isConstancia || isDatosRegistrales;
   const params = readParams(run.params);
   let files = 0;
   const jobs = run.jobs.map((job): GestionJobView => {
@@ -758,8 +788,30 @@ export async function getGestion(userId: string, runId: string): Promise<Gestion
         },
       ];
     }
+    let report: GestionReportView | null = null;
+    if (isDatosRegistrales && phase !== "fail") {
+      const pdf = job.artifacts.find((a) => a.kind === DATOS_REGISTRALES_PDF_KIND);
+      if (phase === "done" && pdf) {
+        files += 1;
+        report = {
+          state: "done",
+          artifactId: pdf.id,
+          fileName: pdf.fileName,
+          sizeBytes: pdf.sizeBytes,
+          deleteAfter: pdf.deleteAfter ? buenosAiresToday(pdf.deleteAfter) : null,
+        };
+      } else {
+        report = {
+          state: phase === "done" ? "done" : phase === "down" ? "doing" : "wait",
+          artifactId: null,
+          fileName: null,
+          sizeBytes: null,
+          deleteAfter: null,
+        };
+      }
+    }
     const kinds: GestionKindView[] =
-      phase === "fail" || isConstancia
+      phase === "fail" || isConstancia || isDatosRegistrales
         ? []
         : params.kinds.map((kind) => {
             const artifactOf = (suffix: "csv" | "xlsx") =>
@@ -803,9 +855,10 @@ export async function getGestion(userId: string, runId: string): Promise<Gestion
       error: failed ? (job.error ?? "El trabajo no se pudo completar") : null,
       retrying: job.status === "QUEUED" && job.attempts > 0,
       retryable: failed && isRetryableFailure(job.error, job.errorCode),
-      advice: failed ? failureAdvice(job.error, isConstancia ? job.errorCode : null) : null,
+      advice: failed ? failureAdvice(job.error, usesErrorCode ? job.errorCode : null) : null,
       kinds,
       documents,
+      report,
       filesDeleted: job.filesDeletedAt !== null,
       monotributista,
       notice,
