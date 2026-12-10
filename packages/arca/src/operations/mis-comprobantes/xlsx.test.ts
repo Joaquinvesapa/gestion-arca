@@ -111,42 +111,79 @@ describe("buildMisComprobantesXlsx", () => {
       ),
     ).toBe(true);
     expect(sheet).toContain('<sheetData><row  r="1">');
-    expect(
-      sheet.endsWith(
-        '</sheetData><mergeCells count="1"><mergeCell  ref="A1:AD1"/></mergeCells></worksheet>',
-      ),
-    ).toBe(true);
+    expect(sheet.endsWith("</sheetData></worksheet>")).toBe(true);
   });
 
-  it("has the merged title row without a period", () => {
+  it("has no merged cells and the plain title in row 2, without a period", () => {
+    expect(sheet).not.toContain("mergeCell");
     expect(sheet).toContain(
-      '<row  r="1"><c t="inlineStr" r="A1" s="51"><is><t>Mis Comprobantes Recibidos - CUIT 20999999995</t></is></c></row>',
+      '<row  r="2"><c t="inlineStr" r="A2"><is><t>Mis Comprobantes Recibidos - CUIT 20999999995</t></is></c></row>',
     );
   });
 
-  it("writes ARCA's 30 header names in CSV order, bold", () => {
-    const row2 = /<row  r="2">(.*?)<\/row>/.exec(sheet)![1]!;
+  it("writes ARCA's 30 header names in CSV order, bold, in row 3", () => {
+    const row3 = /<row  r="3">(.*?)<\/row>/.exec(sheet)![1]!;
     const names = [
-      ...row2.matchAll(/<c t="inlineStr" r="[A-Z]+2" s="2"><is><t>(.*?)<\/t><\/is><\/c>/g),
+      ...row3.matchAll(/<c t="inlineStr" r="[A-Z]+3" s="2"><is><t>(.*?)<\/t><\/is><\/c>/g),
     ].map((match) => match[1]);
     expect(names).toEqual(EXCEL_HEADERS);
   });
 
-  it("writes amounts, integers and texts the DataTables way", () => {
-    expect(sheet).toContain('<c t="inlineStr" r="A3"><is><t>02/01/2026</t></is></c>');
-    expect(sheet).toContain('<c t="inlineStr" r="B3"><is><t>6 - Factura B</t></is></c>');
-    expect(sheet).toContain('<c r="C3" s="65"><v>5</v></c>');
-    expect(sheet).toContain('<c r="F3" s="65"><v>76014348073555</v></c>');
-    expect(sheet).toContain('<c t="inlineStr" r="G3"><is><t>CUIT</t></is></c>');
+  it("writes integers and texts the DataTables way from row 4", () => {
+    expect(sheet).toContain('<c t="inlineStr" r="A4"><is><t>02/01/2026</t></is></c>');
+    expect(sheet).toContain('<c t="inlineStr" r="B4"><is><t>6 - Factura B</t></is></c>');
+    expect(sheet).toContain('<c r="C4" s="65"><v>5</v></c>');
+    expect(sheet).toContain('<c r="F4" s="65"><v>76014348073555</v></c>');
+    expect(sheet).toContain('<c t="inlineStr" r="G4"><is><t>CUIT</t></is></c>');
     expect(sheet).toContain("<is><t>Proveedor &lt;Test&gt; &amp; Co</t></is>");
-    expect(sheet).toContain('<c r="L3" s="65"><v>1</v></c>');
-    expect(sheet).toContain('<c r="N3" s="65"><v>0</v></c>');
-    expect(sheet).toContain('<c r="AD3" s="66"><v>14406.12</v></c>');
-    expect(sheet).toContain('<c t="n" r="AC3"><v>17182.5</v></c>');
+    expect(sheet).toContain('<c r="L4" s="65"><v>1</v></c>');
+  });
+
+  it("formats every amount with thousands separator and two decimals, integers too", () => {
+    expect(sheet).toContain('<c r="N4" s="64"><v>0</v></c>');
+    expect(sheet).toContain('<c r="AC4" s="64"><v>17182.5</v></c>');
+    expect(sheet).toContain('<c r="AD4" s="64"><v>14406.12</v></c>');
+  });
+
+  it("leaves Tipo Cambio as ARCA types it, without the amount format", () => {
+    const { sheet: dollars } = build(`${header}\n${recibidosRow({ 11: "1455,50", 12: "DOL" })}\n`);
+    expect(dollars).toContain('<c t="n" r="L4"><v>1455.5</v></c>');
   });
 
   it("omits empty cells", () => {
-    expect(sheet).not.toContain('r="J3"');
+    expect(sheet).not.toContain('r="J4"');
+  });
+
+  it("adds a totals row 1 with a SUM per amount column and its value", () => {
+    const { sheet: two } = build(
+      `${header}\n${recibidosRow({ 28: "0,10", 29: "1000,00" })}\n${recibidosRow({ 28: "0,20", 29: "234,56" })}\n`,
+    );
+    const row1 = /<row  r="1">(.*?)<\/row>/.exec(two)![1]!;
+    const totals = [
+      ...row1.matchAll(
+        /<c r="([A-Z]+)1" s="64"><f>SUM\(([A-Z]+)4:([A-Z]+)5\)<\/f><v>([^<]+)<\/v><\/c>/g,
+      ),
+    ];
+    // Neto Grav. IVA 0% (N) to Imp. Total (AD): every amount column, not Tipo Cambio (L).
+    expect(totals.map((match) => match[1])).toEqual([
+      ..."NOPQRSTUVWXYZ".split(""),
+      "AA",
+      "AB",
+      "AC",
+      "AD",
+    ]);
+    for (const match of totals) expect([match[2], match[3]]).toEqual([match[1], match[1]]);
+    expect(row1.match(/<c /g)).toHaveLength(17);
+    expect(row1).toContain('<c r="N1" s="64"><f>SUM(N4:N5)</f><v>0</v></c>');
+    expect(row1).toContain('<c r="AC1" s="64"><f>SUM(AC4:AC5)</f><v>0.3</v></c>');
+    expect(row1).toContain('<c r="AD1" s="64"><f>SUM(AD4:AD5)</f><v>1234.56</v></c>');
+  });
+
+  it("adds credit notes and foreign-currency amounts as ARCA gives them", () => {
+    const { sheet: mixed } = build(
+      `${header}\n${recibidosRow({ 29: "1000,00" })}\n${recibidosRow({ 1: "8", 29: "100,00" })}\n${recibidosRow({ 11: "1455,50", 12: "DOL", 29: "10,00" })}\n`,
+    );
+    expect(mixed).toContain('<c r="AD1" s="64"><f>SUM(AD4:AD6)</f><v>1110</v></c>');
   });
 
   it("keeps credit notes positive and a 14-digit CAE exact", () => {
@@ -154,8 +191,8 @@ describe("buildMisComprobantesXlsx", () => {
       `${header}\n${recibidosRow({ 1: "8", 5: "12345678901234", 29: "100,00" })}\n`,
     ).sheet;
     expect(credit).toContain("8 - Nota de Crédito B");
-    expect(credit).toContain('<c r="F3" s="65"><v>12345678901234</v></c>');
-    expect(credit).toContain('<c r="AD3" s="65"><v>100</v></c>');
+    expect(credit).toContain('<c r="F4" s="65"><v>12345678901234</v></c>');
+    expect(credit).toContain('<c r="AD4" s="64"><v>100</v></c>');
   });
 
   it("uses the page's descriptions before the fallback, and the code when unknown", () => {
@@ -169,12 +206,12 @@ describe("buildMisComprobantesXlsx", () => {
       },
     );
     expect(withPage).toContain(
-      '<c t="inlineStr" r="B3"><is><t>6 - Factura B (página)</t></is></c>',
+      '<c t="inlineStr" r="B4"><is><t>6 - Factura B (página)</t></is></c>',
     );
-    expect(withPage).toContain('<c t="inlineStr" r="G3"><is><t>CUIL (página)</t></is></c>');
-    expect(withPage).toContain('<c t="inlineStr" r="J3"><is><t>Doc. (Otro)</t></is></c>');
-    expect(withPage).toContain('<c r="B4" s="65"><v>999</v></c>');
-    expect(withPage).toContain('<c r="G4" s="65"><v>77</v></c>');
+    expect(withPage).toContain('<c t="inlineStr" r="G4"><is><t>CUIL (página)</t></is></c>');
+    expect(withPage).toContain('<c t="inlineStr" r="J4"><is><t>Doc. (Otro)</t></is></c>');
+    expect(withPage).toContain('<c r="B5" s="65"><v>999</v></c>');
+    expect(withPage).toContain('<c r="G5" s="65"><v>77</v></c>');
   });
 
   it("prefixes the code when the page gives only the description", () => {
@@ -214,6 +251,14 @@ describe("buildMisComprobantesXlsx", () => {
     expect(cols[5]![2]).toBe("6");
   });
 
+  it("sizes amount columns on the formatted value, the total included", () => {
+    const { sheet: big } = build(
+      `${header}\n${recibidosRow({ 29: "1234567,89" })}\n${recibidosRow({ 29: "1234567,89" })}\n`,
+    );
+    const cols = [...big.matchAll(/<col min="\d+" max="\d+" width="([^"]+)" customWidth="1"\/>/g)];
+    expect(cols[29]![1]).toBe("15.600000000000001"); // "2,469,135.78" (12)
+  });
+
   it("titles emitidos files and keeps unknown columns under their CSV name", () => {
     const { sheet: emitidos } = build(
       '"Fecha de Emisión";"Tipo de Comprobante";"Punto de Venta";"Número Desde";"Imp. Total";"Observaciones"\n2026-11-06;11;5;123;1210,50;nota extra\n',
@@ -221,8 +266,11 @@ describe("buildMisComprobantesXlsx", () => {
     );
     expect(emitidos).toContain("Mis Comprobantes Emitidos - CUIT 20999999995");
     expect(emitidos).toContain("<t>Observaciones</t>");
-    expect(emitidos).toContain('<c t="inlineStr" r="F3"><is><t>nota extra</t></is></c>');
-    expect(emitidos).toContain('<c t="n" r="E3"><v>1210.5</v></c>');
-    expect(emitidos).toContain('<mergeCell  ref="A1:F1"/>');
+    expect(emitidos).toContain('<c t="inlineStr" r="F4"><is><t>nota extra</t></is></c>');
+    expect(emitidos).toContain('<c r="E4" s="64"><v>1210.5</v></c>');
+    expect(emitidos).toContain(
+      '<row  r="1"><c r="E1" s="64"><f>SUM(E4:E4)</f><v>1210.5</v></c></row>',
+    );
+    expect(emitidos).not.toContain("mergeCell");
   });
 });
