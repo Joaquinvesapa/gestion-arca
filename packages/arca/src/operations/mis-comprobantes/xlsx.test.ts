@@ -86,8 +86,16 @@ function build(csv: string, extra: Partial<Parameters<typeof buildMisComprobante
   return { files, sheet: strFromU8(files["xl/worksheets/sheet1.xml"]!) };
 }
 
+// What ARCA's mcmp page describes for the codes of recibidosRow().
+const PAGE_DESCRIPTIONS = {
+  comprobante: { "6": "Factura B", "8": "Nota de Crédito B" },
+  document: { "80": "CUIT" },
+};
+
 describe("buildMisComprobantesXlsx", () => {
-  const { files, sheet } = build(`${header}\n${recibidosRow()}\n`);
+  const { files, sheet } = build(`${header}\n${recibidosRow()}\n`, {
+    descriptions: PAGE_DESCRIPTIONS,
+  });
 
   it("writes exactly ARCA's six package parts, the template ones byte-identical", () => {
     expect(Object.keys(files).sort()).toEqual([
@@ -189,13 +197,14 @@ describe("buildMisComprobantesXlsx", () => {
   it("keeps credit notes positive and a 14-digit CAE exact", () => {
     const credit = build(
       `${header}\n${recibidosRow({ 1: "8", 5: "12345678901234", 29: "100,00" })}\n`,
+      { descriptions: PAGE_DESCRIPTIONS },
     ).sheet;
     expect(credit).toContain("8 - Nota de Crédito B");
     expect(credit).toContain('<c r="F4" s="65"><v>12345678901234</v></c>');
     expect(credit).toContain('<c r="AD4" s="64"><v>100</v></c>');
   });
 
-  it("uses the page's descriptions before the fallback, and the code when unknown", () => {
+  it("uses the page's descriptions, and the code when the page has none", () => {
     const { sheet: withPage } = build(
       `${header}\n${recibidosRow({ 1: "6", 6: "86", 9: "99" })}\n${recibidosRow({ 1: "999", 6: "77", 9: "" })}\n`,
       {
@@ -209,9 +218,26 @@ describe("buildMisComprobantesXlsx", () => {
       '<c t="inlineStr" r="B4"><is><t>6 - Factura B (página)</t></is></c>',
     );
     expect(withPage).toContain('<c t="inlineStr" r="G4"><is><t>CUIL (página)</t></is></c>');
-    expect(withPage).toContain('<c t="inlineStr" r="J4"><is><t>Doc. (Otro)</t></is></c>');
+    expect(withPage).toContain('<c r="J4" s="65"><v>99</v></c>');
     expect(withPage).toContain('<c r="B5" s="65"><v>999</v></c>');
     expect(withPage).toContain('<c r="G5" s="65"><v>77</v></c>');
+  });
+
+  it("keeps ARCA's codes as they are when the page gives no descriptions", () => {
+    // 63, 81, 82 and 112 are real codes: nothing of ours describes them, or any other.
+    const csv = ["6", "63", "81", "82", "112"]
+      .map((code) => recibidosRow({ 1: code, 6: "80", 9: "96" }))
+      .join("\n");
+    const { sheet: bare } = build(`${header}\n${csv}\n`);
+    expect(bare).not.toMatch(/<t>\d+ - /);
+    expect(bare).not.toContain("<t>CUIT</t>");
+    expect(bare).not.toContain("<t>DNI</t>");
+    ["6", "63", "81", "82", "112"].forEach((code, index) => {
+      const r = index + 4;
+      expect(bare).toContain(`<c r="B${r}" s="65"><v>${code}</v></c>`);
+      expect(bare).toContain(`<c r="G${r}" s="65"><v>80</v></c>`);
+      expect(bare).toContain(`<c r="J${r}" s="65"><v>96</v></c>`);
+    });
   });
 
   it("prefixes the code when the page gives only the description", () => {
@@ -221,7 +247,7 @@ describe("buildMisComprobantesXlsx", () => {
     expect(prefixed).toContain("<t>6 - Factura B (página)</t>");
   });
 
-  it("counts description sources", () => {
+  it("counts the codes the page described and those left as bare codes", () => {
     const parsed = parseMisComprobantesCsv(
       `${header}\n${recibidosRow()}\n${recibidosRow({ 1: "8", 6: "86" })}\n`,
     );
@@ -230,7 +256,7 @@ describe("buildMisComprobantesXlsx", () => {
         comprobante: { "6": "Factura B" },
         document: {},
       }),
-    ).toEqual({ page: 1, fallback: 3 });
+    ).toEqual({ page: 1, codeOnly: 3 });
   });
 
   it("sizes columns like DataTables: 1.3 x longest, 52 over 40, minimum 6", () => {

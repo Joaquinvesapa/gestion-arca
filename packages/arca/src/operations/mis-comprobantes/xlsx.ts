@@ -17,57 +17,11 @@ const STYLE_THOUSANDS = 64; // numFmt 4 "#,##0.00"
 const STYLE_INTEGER = 65; // numFmt 1 "0"
 const STYLE_DECIMAL = 66; // numFmt 2 "0.00"
 
-/** Tipo de comprobante codes per ARCA/AFIP; used when the page gives no description. */
-export const FALLBACK_COMPROBANTES: Readonly<Record<string, string>> = {
-  "1": "Factura A",
-  "2": "Nota de Débito A",
-  "3": "Nota de Crédito A",
-  "4": "Recibo A",
-  "5": "Nota de Venta al contado A",
-  "6": "Factura B",
-  "7": "Nota de Débito B",
-  "8": "Nota de Crédito B",
-  "9": "Recibo B",
-  "10": "Nota de Venta al contado B",
-  "11": "Factura C",
-  "12": "Nota de Débito C",
-  "13": "Nota de Crédito C",
-  "15": "Recibo C",
-  "16": "Nota de Venta al contado C",
-  "17": "Liquidación de Servicios Públicos clase A",
-  "18": "Liquidación de Servicios Públicos clase B",
-  "19": "Factura de Exportación",
-  "20": "Nota de Débito por Operaciones con el Exterior",
-  "21": "Nota de Crédito por Operaciones con el Exterior",
-  "51": "Factura M",
-  "52": "Nota de Débito M",
-  "53": "Nota de Crédito M",
-  "54": "Recibo M",
-  "201": "Factura de Crédito electrónica MiPyMEs (FCE) A",
-  "202": "Nota de Débito electrónica MiPyMEs (FCE) A",
-  "203": "Nota de Crédito electrónica MiPyMEs (FCE) A",
-  "206": "Factura de Crédito electrónica MiPyMEs (FCE) B",
-  "207": "Nota de Débito electrónica MiPyMEs (FCE) B",
-  "208": "Nota de Crédito electrónica MiPyMEs (FCE) B",
-  "211": "Factura de Crédito electrónica MiPyMEs (FCE) C",
-  "212": "Nota de Débito electrónica MiPyMEs (FCE) C",
-  "213": "Nota de Crédito electrónica MiPyMEs (FCE) C",
-};
-
-/** Tipo de documento codes per ARCA/AFIP. */
-export const FALLBACK_DOCUMENTS: Readonly<Record<string, string>> = {
-  "80": "CUIT",
-  "86": "CUIL",
-  "87": "CDI",
-  "89": "LE",
-  "90": "LC",
-  "91": "CI Extranjera",
-  "94": "Pasaporte",
-  "96": "DNI",
-  "99": "Doc. (Otro)",
-};
-
-/** Descriptions read from the Mis Comprobantes page itself, by code. */
+/**
+ * Descriptions read from the Mis Comprobantes page itself, by code. They are the
+ * only source of descriptions: a code the page does not describe is written as
+ * ARCA's CSV gives it, never from a list of ours.
+ */
 export interface PageDescriptions {
   comprobante?: Readonly<Record<string, string>>;
   document?: Readonly<Record<string, string>>;
@@ -134,21 +88,20 @@ function pageText(map: Readonly<Record<string, string>> | undefined, code: strin
 
 function comprobanteText(code: string, descriptions: PageDescriptions | undefined): string {
   const page = pageText(descriptions?.comprobante, code);
-  if (page !== undefined) return page.startsWith(`${code} - `) ? page : `${code} - ${page}`;
-  const fallback = FALLBACK_COMPROBANTES[code];
-  return fallback === undefined ? code : `${code} - ${fallback}`;
+  if (page === undefined) return code;
+  return page.startsWith(`${code} - `) ? page : `${code} - ${page}`;
 }
 
 function documentText(code: string, descriptions: PageDescriptions | undefined): string {
-  return pageText(descriptions?.document, code) ?? FALLBACK_DOCUMENTS[code] ?? code;
+  return pageText(descriptions?.document, code) ?? code;
 }
 
-/** How many distinct codes in the CSV the page described vs the static fallback. */
+/** How many distinct codes in the CSV the page described vs left as bare codes. */
 export function countDescriptionSources(
   parsed: ParsedComprobantes,
   descriptions: PageDescriptions | undefined,
-): { page: number; fallback: number } {
-  const counts = { page: 0, fallback: 0 };
+): { page: number; codeOnly: number } {
+  const counts = { page: 0, codeOnly: 0 };
   parsed.columns.forEach((column, index) => {
     const role = roleOf(column.name, column.type);
     if (role !== "comprobante" && role !== "document") return;
@@ -158,7 +111,7 @@ export function countDescriptionSources(
     );
     for (const code of codes) {
       if (pageText(map, String(code)) !== undefined) counts.page += 1;
-      else counts.fallback += 1;
+      else counts.codeOnly += 1;
     }
   });
   return counts;
