@@ -4,14 +4,14 @@ How the `mis-comprobantes` operation downloads emitidos and recibidos for a peri
 changing `packages/arca/src/operations/mis-comprobantes/`. Template and rules:
 `.agents/skills/arca-new-service/`.
 
-| Field         | Value                                                                     |
-| ------------- | ------------------------------------------------------------------------- |
-| Operation id  | `mis-comprobantes`                                                        |
-| Portal card   | `a.panel[title="mcmp"]` in Mis servicios                                  |
-| Opens in      | popup `https://fes.afip.gob.ar/mcmp/jsp/index.do`                         |
-| Person picker | `form[name="seleccionaEmpresaForm"]`, cards `a.hoverazul` matched by CUIT |
-| Output        | ARCA's CSV (always) and our `.xlsx` copy of ARCA's Excel export, per kind |
-| Last verified | 2026-12-03, monotributista with represented persons                       |
+| Field         | Value                                                                       |
+| ------------- | --------------------------------------------------------------------------- |
+| Operation id  | `mis-comprobantes`                                                          |
+| Portal card   | `a.panel[title="mcmp"]` in Mis servicios                                    |
+| Opens in      | popup `https://fes.afip.gob.ar/mcmp/jsp/index.do`                           |
+| Person picker | `form[name="seleccionaEmpresaForm"]`, cards `a.hoverazul` matched by CUIT   |
+| Output        | ARCA's CSV (always) and our `.xlsx` (see [Our Excel](#our-excel)), per kind |
+| Last verified | 2026-12-03, monotributista with represented persons                         |
 
 ## Flow
 
@@ -30,6 +30,24 @@ changing `packages/arca/src/operations/mis-comprobantes/`. Template and rules:
   always match by CUIT. Changing person: `seleccionIngreso.do?s`.
 - Period: at most 365 days, data until yesterday.
 - Excel and PDF buttons exist only for small results (`!serverSide`); the CSV always exists.
+
+## Our Excel
+
+The `.xlsx` is ARCA's own Excel export rebuilt from the CSV, with only the changes the
+accountants asked for:
+
+| Row | Content                                                                        |
+| --- | ------------------------------------------------------------------------------ |
+| 1   | totals: `=SUM(<col>4:<col>N)` under every amount column, with its value cached |
+| 2   | title «Mis Comprobantes Emitidos/Recibidos - CUIT …», not merged               |
+| 3   | ARCA's header names, bold                                                      |
+| 4+  | one row per comprobante                                                        |
+
+- Amount columns are every decimal column except «Tipo Cambio»; they use `#,##0.00`
+  (thousands separator, two decimals), integer amounts too. Every other cell keeps
+  ARCA's typing, so identifiers (CAE, CUIT, números) have no separator.
+- Totals add every row as ARCA gives it: credit notes stay positive and foreign-currency
+  amounts are not converted (decision of 2026-12-10).
 
 ## Empty and error states
 

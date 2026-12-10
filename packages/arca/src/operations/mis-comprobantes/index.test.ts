@@ -156,7 +156,8 @@ describe("mis-comprobantes run against a fake ARCA", () => {
     expect(csv).toContain("14406,12");
     const sheet = strFromU8(unzipSync(saved[3]!.data)["xl/worksheets/sheet1.xml"]!);
     expect(sheet).toContain(`<t>Mis Comprobantes Recibidos - CUIT ${FIDEICOMISO}</t>`);
-    expect(sheet).toContain('<c r="AD3" s="66"><v>14406.12</v></c>');
+    expect(sheet).toContain('<c r="AD4" s="64"><v>14406.12</v></c>');
+    expect(sheet).toContain('<c r="AD1" s="64"><f>SUM(AD4:AD4)</f><v>14406.12</v></c>');
     // No page descriptions in this fake: the static fallback is used.
     expect(sheet).toContain("<t>18 - Liquidación de Servicios Públicos clase B</t>");
     expect(sheet).toContain("<t>CUIT</t>");

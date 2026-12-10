@@ -13,7 +13,7 @@ export const XLSX_MIME_TYPE = "application/vnd.openxmlformats-officedocument.spr
 
 // Cellxfs indexes of ARCA's stylesheet (stock DataTables Buttons).
 const STYLE_BOLD = 2;
-const STYLE_CENTERED = 51;
+const STYLE_THOUSANDS = 64; // numFmt 4 "#,##0.00"
 const STYLE_INTEGER = 65; // numFmt 1 "0"
 const STYLE_DECIMAL = 66; // numFmt 2 "0.00"
 
@@ -85,6 +85,24 @@ type ColumnRole = "date" | "comprobante" | "document" | "other";
 /** Header label for comparisons: no accents, lowercase, single spaces. */
 function normalize(name: string): string {
   return name.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+/** Amount columns: every decimal one but the exchange rate, which is not an amount. */
+function isAmount(column: ParsedComprobantes["columns"][number]): boolean {
+  return column.type === "decimal" && normalize(column.name) !== "tipo cambio";
+}
+
+/** Exact sum of decimal amounts: added as scaled integers, so 0.1 + 0.2 is 0.3. */
+function exactSum(values: readonly number[]): number {
+  const decimals = Math.max(0, ...values.map((value) => String(value).split(".")[1]?.length ?? 0));
+  const scale = 10 ** decimals;
+  const total = values.reduce((sum, value) => sum + Math.round(value * scale), 0);
+  return total / scale;
+}
+
+/** How "#,##0.00" shows an amount, for column widths. */
+function thousands(value: number): string {
+  return value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function roleOf(name: string, type: string): ColumnRole {
@@ -222,10 +240,17 @@ function columnWidth(header: string, values: readonly (string | null)[]): string
   return String(width > 6 ? width : 6);
 }
 
+/** First data row: totals in row 1, title in row 2, headers in row 3. */
+const FIRST_DATA_ROW = 4;
+
 /**
- * Builds our .xlsx from the parsed CSV so it matches ARCA's own "Excel" export
- * (DataTables Buttons html5): same package parts, stylesheet, title row, header
- * names, cell typing and column widths. Inline strings, no shared strings.
+ * Builds our .xlsx from the parsed CSV: ARCA's own "Excel" export (DataTables
+ * Buttons html5: same package parts, stylesheet, header names, cell typing and
+ * column widths) with the accountants' changes only: the title is not merged, a
+ * totals row on top sums every amount column, and amounts show thousands separator
+ * and two decimals. Totals add every row as ARCA gives it: credit notes stay
+ * positive and foreign-currency amounts are not converted. Inline strings, no
+ * shared strings.
  */
 export function buildMisComprobantesXlsx({
   title,
@@ -233,41 +258,75 @@ export function buildMisComprobantesXlsx({
   descriptions,
 }: MisComprobantesXlsxInput): Uint8Array {
   const headers = parsed.columns.map((column) => excelHeader(column.name));
+  const amounts = parsed.columns.map(isAmount);
   const table = parsed.rows.map((row) =>
     row.map((value, index) => tableString(value, parsed.columns[index]!, descriptions)),
   );
-  const lastColumn = columnName(parsed.columns.length - 1);
+  const lastDataRow = FIRST_DATA_ROW + parsed.rows.length - 1;
+  const totals = parsed.columns.map((_, index) =>
+    amounts[index]
+      ? exactSum(
+          parsed.rows.flatMap((row) => {
+            const value = row[index];
+            return typeof value === "number" ? [value] : [];
+          }),
+        )
+      : null,
+  );
 
   const cols = headers
     .map((name, index) => {
-      const width = columnWidth(
-        name,
-        table.map((row) => row[index] ?? null),
-      );
+      const total = totals[index] ?? null;
+      const values =
+        total === null
+          ? table.map((row) => row[index] ?? null)
+          : [
+              ...parsed.rows.map((row) => {
+                const value = row[index];
+                return typeof value === "number" ? thousands(value) : null;
+              }),
+              thousands(total),
+            ];
+      const width = columnWidth(name, values);
       return `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`;
     })
     .join("");
 
   const rows: string[] = [];
-  rows.push(`<row  r="1">${textCell("A1", title, STYLE_CENTERED)}</row>`);
   rows.push(
-    `<row  r="2">${headers
-      .map((name, index) => textCell(`${columnName(index)}2`, name, STYLE_BOLD))
+    `<row  r="1">${totals
+      .flatMap((total, index) => {
+        if (total === null) return [];
+        const column = columnName(index);
+        const formula = `SUM(${column}${FIRST_DATA_ROW}:${column}${lastDataRow})`;
+        return [`<c r="${column}1" s="${STYLE_THOUSANDS}"><f>${formula}</f><v>${total}</v></c>`];
+      })
+      .join("")}</row>`,
+  );
+  rows.push(`<row  r="2">${textCell("A2", title)}</row>`);
+  rows.push(
+    `<row  r="3">${headers
+      .map((name, index) => textCell(`${columnName(index)}3`, name, STYLE_BOLD))
       .join("")}</row>`,
   );
   table.forEach((row, rowIndex) => {
-    const r = rowIndex + 3;
-    const cells = row.flatMap((value, index) =>
-      value === null ? [] : [dataCell(`${columnName(index)}${r}`, value)],
-    );
+    const r = rowIndex + FIRST_DATA_ROW;
+    const cells = row.flatMap((value, index) => {
+      if (value === null) return [];
+      const ref = `${columnName(index)}${r}`;
+      return [
+        amounts[index]
+          ? `<c r="${ref}" s="${STYLE_THOUSANDS}"><v>${value}</v></c>`
+          : dataCell(ref, value),
+      ];
+    });
     rows.push(`<row  r="${r}">${cells.join("")}</row>`);
   });
 
   const sheet =
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:x14ac="http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac" mc:Ignorable="x14ac">' +
-    `<cols >${cols}</cols><sheetData>${rows.join("")}</sheetData>` +
-    `<mergeCells count="1"><mergeCell  ref="A1:${lastColumn}1"/></mergeCells></worksheet>`;
+    `<cols >${cols}</cols><sheetData>${rows.join("")}</sheetData></worksheet>`;
 
   return zipSync(
     {
