@@ -28,7 +28,9 @@ import { estimateSeconds, formatEstimate } from "@/lib/gestion-form";
 import {
   CONSTANCIA_OPERATION_ID,
   countByPhase,
+  DATOS_REGISTRALES_OPERATION_ID,
   estimateConstanciaSeconds,
+  estimateDatosRegistralesSeconds,
   isoToDisplay,
   jobMessage,
   kindsLabel,
@@ -42,6 +44,7 @@ import {
   type GestionDocumentView,
   type GestionJobView,
   type GestionKindView,
+  type GestionReportView,
 } from "@/lib/gestiones";
 import { FILES_DELETED_LABEL, filesDeletedCallout } from "@/lib/retention-copy";
 import { serviceDisplayTitle } from "@/lib/services-catalog";
@@ -67,6 +70,7 @@ export default async function GestionPage({ params, searchParams }: PageProps<"/
   if (!detail) notFound();
 
   const constancia = detail.operationId === CONSTANCIA_OPERATION_ID;
+  const datos = detail.operationId === DATOS_REGISTRALES_OPERATION_ID;
   const title = operationTitle(detail.operationId, detail.operationLabel);
   const filter = parseFilter((await searchParams).estado, constancia);
   const phases = detail.jobs.map((job) => job.phase);
@@ -87,7 +91,9 @@ export default async function GestionPage({ params, searchParams }: PageProps<"/
   };
   const remainingEstimate = constancia
     ? estimateConstanciaSeconds(remaining)
-    : estimateSeconds(remaining);
+    : datos
+      ? estimateDatosRegistralesSeconds(remaining)
+      : estimateSeconds(remaining);
 
   const help =
     active > 0
@@ -150,7 +156,15 @@ export default async function GestionPage({ params, searchParams }: PageProps<"/
           Resumen de la gestión
         </h2>
         <dl className="grid gap-x-7 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
-          {constancia ? (
+          {datos ? (
+            <div>
+              <dt className="text-[13px] font-semibold text-muted-foreground">Qué se descarga</dt>
+              <dd className="mt-0.5">Datos registrales</dd>
+              <dd className="text-[13px] text-muted-foreground">
+                El reporte de ARCA en PDF, tal cual lo exporta
+              </dd>
+            </div>
+          ) : constancia ? (
             <>
               <div>
                 <dt className="text-[13px] font-semibold text-muted-foreground">Qué se descarga</dt>
@@ -197,6 +211,15 @@ export default async function GestionPage({ params, searchParams }: PageProps<"/
             <dt className="text-[13px] font-semibold text-muted-foreground">Personas (trabajos)</dt>
             <dd className="mt-0.5 tabular-nums">{total}</dd>
           </div>
+          {datos ? (
+            <div>
+              <dt className="text-[13px] font-semibold text-muted-foreground">Se guardan</dt>
+              <dd className="mt-0.5">
+                <span className="tabular-nums">183</span> días
+              </dd>
+              <dd className="text-[13px] text-muted-foreground">Desde la descarga</dd>
+            </div>
+          ) : null}
         </dl>
         <div className="mt-5 border-t border-border pt-4.5">
           <div className="mb-2 flex flex-wrap items-baseline justify-between gap-3">
@@ -260,7 +283,12 @@ export default async function GestionPage({ params, searchParams }: PageProps<"/
             )}
             <p className="mt-1.5 text-[13px] text-muted-foreground">
               {active > 0 ? "Por ahora incluye " : "Incluye "}
-              {constancia ? (
+              {datos ? (
+                <>
+                  <b>{detail.files} PDF</b> de los {done} trabajos listos. Cada PDF se guarda 183
+                  días desde su descarga.
+                </>
+              ) : constancia ? (
                 <>
                   <b>{detail.files} PDF</b> de los {done} trabajos listos. Cada constancia vale
                   hasta la fecha que dice su vigencia; te avisamos en la ficha del cliente antes de
@@ -320,7 +348,11 @@ export default async function GestionPage({ params, searchParams }: PageProps<"/
               Estado
             </th>
             <th scope="col" className={TH}>
-              {constancia ? "Constancias en PDF" : "Comprobantes y archivos"}
+              {datos
+                ? "Datos registrales en PDF"
+                : constancia
+                  ? "Constancias en PDF"
+                  : "Comprobantes y archivos"}
             </th>
           </tr>
         </thead>
@@ -344,16 +376,18 @@ export default async function GestionPage({ params, searchParams }: PageProps<"/
                 ) : null}
               </td>
               <td className="px-5 py-3.5">
-                <Results job={job} constancia={constancia} />
+                <Results job={job} constancia={constancia} datos={datos} />
               </td>
             </tr>
           ))}
         </tbody>
       </table>
       <p className="mt-3.5 text-[13px] text-muted-foreground">
-        {constancia
-          ? "Cada trabajo es un cliente y una persona. El PDF es la constancia que imprime ARCA, sin cambios. El verificador es el número que ARCA imprime en la constancia: sirve para comprobar que es auténtica. Los avisos son informativos: el trabajo se completó igual. ARCA decide quién es monotributista; si lo marcado no coincide, te lo avisamos."
-          : "Cada trabajo es un cliente y una persona. Los que comparten cliente comparten el ingreso a ARCA. El CSV es el original de ARCA; el Excel lo generamos nosotros a partir de él."}
+        {datos
+          ? "Cada trabajo es un cliente y una persona. El PDF es el reporte de Datos registrales que exporta ARCA, sin cambios."
+          : constancia
+            ? "Cada trabajo es un cliente y una persona. El PDF es la constancia que imprime ARCA, sin cambios. El verificador es el número que ARCA imprime en la constancia: sirve para comprobar que es auténtica. Los avisos son informativos: el trabajo se completó igual. ARCA decide quién es monotributista; si lo marcado no coincide, te lo avisamos."
+            : "Cada trabajo es un cliente y una persona. Los que comparten cliente comparten el ingreso a ARCA. El CSV es el original de ARCA; el Excel lo generamos nosotros a partir de él."}
       </p>
     </div>
   );
@@ -479,11 +513,20 @@ function FilesDeletedCallout({ operationId }: { operationId: string }) {
   );
 }
 
-function Results({ job, constancia }: { job: GestionJobView; constancia: boolean }) {
+function Results({
+  job,
+  constancia,
+  datos,
+}: {
+  job: GestionJobView;
+  constancia: boolean;
+  datos: boolean;
+}) {
   if (job.phase === "fail") return <span className="text-muted-foreground">Sin archivos</span>;
   if (job.filesDeleted) {
     return <span className="text-muted-foreground">{FILES_DELETED_LABEL}</span>;
   }
+  if (datos) return job.report ? <ReportCard job={job} report={job.report} /> : null;
   if (constancia) {
     return (
       <div className="flex flex-col gap-2">
@@ -580,6 +623,76 @@ function DocumentCard({ job, doc }: { job: GestionJobView; doc: GestionDocumentV
           Verificador{" "}
           <span className="font-mono text-foreground tabular-nums">{doc.verifier ?? "—"}</span>
         </span>
+      </span>
+    </div>
+  );
+}
+
+/** "41 KB", "1,2 MB": the size line of a PDF card (design/datos-registrales/02). */
+function formatSize(bytes: number): string {
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
+  }
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+/** The one PDF of a Datos registrales job: name, size, deletion date and the download. */
+function ReportCard({ job, report }: { job: GestionJobView; report: GestionReportView }) {
+  // A finished PDF without its artifact was removed by retention: nothing to show.
+  if (report.state === "done" && report.artifactId === null) return null;
+  if (report.state !== "done" || report.artifactId === null) {
+    return (
+      <div className="grid grid-cols-[20px_minmax(0,1fr)] items-center gap-x-2.5 rounded-lg border border-dashed border-border bg-secondary px-2.5 py-2">
+        <FileIcon className="size-4 self-start text-muted-foreground" aria-hidden="true" />
+        <span className="font-medium text-muted-foreground">Datos registrales</span>
+        <span className="col-start-2 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+          {report.state === "doing" ? (
+            <>
+              <LoaderCircle
+                className="size-3.5 animate-spin motion-reduce:animate-none"
+                aria-hidden="true"
+              />
+              Generando el PDF…
+            </>
+          ) : (
+            "Pendiente"
+          )}
+        </span>
+      </div>
+    );
+  }
+  return (
+    <div className="grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-0.5 rounded-lg border border-border bg-card px-2.5 py-2">
+      <FileIcon className="size-4 self-start text-primary" aria-hidden="true" />
+      <span className="font-semibold">Datos registrales</span>
+      <span className="col-start-3 row-span-3 row-start-1 self-center">
+        <a
+          href={`/api/artifacts/${report.artifactId}`}
+          download
+          aria-label={`Descargar PDF de Datos registrales de ${job.personName}`}
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+        >
+          <DownloadIcon aria-hidden="true" />
+          PDF
+        </a>
+      </span>
+      <span className="col-start-2 font-mono text-[13px] [overflow-wrap:anywhere]">
+        {report.fileName}
+      </span>
+      <span className="col-start-2 text-[13px] text-muted-foreground">
+        PDF
+        {report.sizeBytes !== null ? (
+          <>
+            {" · "}
+            <span className="tabular-nums">{formatSize(report.sizeBytes)}</span>
+          </>
+        ) : null}
+        {report.deleteAfter ? (
+          <>
+            {" · Se borra el "}
+            <span className="tabular-nums">{isoToDisplay(report.deleteAfter)}</span>
+          </>
+        ) : null}
       </span>
     </div>
   );

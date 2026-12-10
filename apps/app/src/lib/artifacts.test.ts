@@ -121,3 +121,11 @@ describe("runZipName", () => {
     );
   });
 });
+
+describe("runZipName for Datos registrales", () => {
+  it("names the ZIP datos-registrales_<last 8>.zip", () => {
+    expect(runZipName("datos-registrales", "0192-aaaa-bbbbccdd")).toBe(
+      "datos-registrales_bbbbccdd.zip",
+    );
+  });
+});

@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   constanciaMismatch,
   constanciaNote,
+  DATOS_REGISTRALES_OPERATION_ID,
+  estimateDatosRegistralesSeconds,
+  isRegistralOperation,
   estimateConstanciaSeconds,
   operationTitle,
   phaseLabel,
@@ -294,5 +297,53 @@ describe("phaseLabel", () => {
     expect(phaseLabel("down", "mis-comprobantes")).toBe(PHASE_LABELS.down);
     expect(phaseLabel("down")).toBe("Descargando");
     expect(phaseLabel("done", "constancia-inscripcion")).toBe("Listo");
+  });
+});
+
+describe("datos registrales (design/datos-registrales)", () => {
+  it("has its operation id and counts as a Sistema registral operation, like the constancia", () => {
+    expect(DATOS_REGISTRALES_OPERATION_ID).toBe("datos-registrales");
+    expect(isRegistralOperation("datos-registrales")).toBe(true);
+    expect(isRegistralOperation("constancia-inscripcion")).toBe(true);
+    expect(isRegistralOperation("mis-comprobantes")).toBe(false);
+  });
+
+  it("titles the operation «Datos registrales»", () => {
+    expect(operationTitle("datos-registrales", "Descargar datos registrales")).toBe(
+      "Datos registrales",
+    );
+  });
+
+  it("says Generando PDF while ARCA builds the report and keeps every other label", () => {
+    expect(phaseLabel("down", "datos-registrales")).toBe("Generando PDF");
+    expect(phaseLabel("done", "datos-registrales")).toBe("Listo");
+    expect(phaseLabel("login", "datos-registrales")).toBe("Ingresando a ARCA");
+  });
+
+  it("describes the working step as waiting for ARCA's report", () => {
+    expect(jobMessage("down", false, null, "datos-registrales")).toBe(
+      "Esperando el reporte de ARCA…",
+    );
+    expect(jobMessage("fail", false, "ARCA no generó el reporte", "datos-registrales")).toBe(
+      "ARCA no generó el reporte",
+    );
+  });
+
+  it("estimates one PDF per person: 45-120 s between clients plus 20-60 s per person", () => {
+    expect(estimateDatosRegistralesSeconds({ clients: 0, persons: 0 })).toBeNull();
+    expect(estimateDatosRegistralesSeconds({ clients: 1, persons: 1 })).toEqual({
+      low: 20,
+      high: 60,
+    });
+    expect(estimateDatosRegistralesSeconds({ clients: 3, persons: 5 })).toEqual({
+      low: 2 * 45 + 5 * 20,
+      high: 2 * 120 + 5 * 60,
+    });
+  });
+
+  it("sends SERVICE_NOT_ENABLED to the relations and gives no advice for WRONG_PERSON", () => {
+    expect(failureAdvice("x", "SERVICE_NOT_ENABLED")).toBe("relations");
+    expect(failureAdvice("x", "WRONG_PERSON")).toBeNull();
+    expect(isRetryableFailure("x", "WRONG_PERSON")).toBe(false);
   });
 });

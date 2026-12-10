@@ -117,3 +117,26 @@ describe("parseServiceFilter and resolveNuevaGestionRedirect", () => {
     );
   });
 });
+
+describe("history of Datos registrales", () => {
+  const items: HistoryItemInput[] = [
+    makeRun({ id: "m1" }),
+    makeRun({
+      id: "d1",
+      operationId: "datos-registrales",
+      operationLabel: "Descargar datos registrales",
+      dateFrom: "",
+      dateTo: "",
+      kinds: [],
+      searchText: "Constructora Litoral S.A. 30709441238",
+    }),
+  ];
+
+  const ids = (query: string) =>
+    filterGestionesHistory({ items, query, service: "all", status: "all" }).map((x) => x.id);
+
+  it("finds the run by its title and by «PDF oficial», like the constancia", () => {
+    expect(ids("datos registrales")).toEqual(["d1"]);
+    expect(ids("pdf oficial")).toEqual(["d1"]);
+  });
+});

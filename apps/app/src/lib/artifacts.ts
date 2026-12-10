@@ -95,7 +95,10 @@ export interface RunArtifactFile {
 
 /** File name of "Descargar todo (ZIP)": the operation's name and the run's last 8 characters. */
 export function runZipName(operationType: string, runId: string): string {
-  const prefix = operationType === "constancia-inscripcion" ? operationType : "mis-comprobantes";
+  const prefix =
+    operationType === "constancia-inscripcion" || operationType === "datos-registrales"
+      ? operationType
+      : "mis-comprobantes";
   return `${prefix}_${runId.slice(-8)}.zip`;
 }
 

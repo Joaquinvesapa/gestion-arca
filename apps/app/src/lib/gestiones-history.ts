@@ -2,8 +2,8 @@
 // Keep free of @gestion-arca/arca imports so client components can import it safely.
 import type { Kind } from "./gestion-form.ts";
 import {
-  CONSTANCIA_OPERATION_ID,
   isoToDisplay,
+  isRegistralOperation,
   kindsLabel,
   operationTitle,
   type OverallState,
@@ -83,8 +83,7 @@ export function filterGestionesHistory<T extends HistoryItemInput>({
     const period = item.dateFrom
       ? `${isoToDisplay(item.dateFrom)} ${isoToDisplay(item.dateTo)}`
       : "";
-    const detail =
-      item.operationId === CONSTANCIA_OPERATION_ID ? "PDF oficial" : kindsLabel(item.kinds);
+    const detail = isRegistralOperation(item.operationId) ? "PDF oficial" : kindsLabel(item.kinds);
     const haystack = normalize(
       `${title} ${item.operationLabel} ${period} ${detail} ${item.searchText}`,
     );
