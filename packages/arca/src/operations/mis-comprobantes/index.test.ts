@@ -158,10 +158,11 @@ describe("mis-comprobantes run against a fake ARCA", () => {
     expect(sheet).toContain(`<t>Mis Comprobantes Recibidos - CUIT ${FIDEICOMISO}</t>`);
     expect(sheet).toContain('<c r="AD4" s="64"><v>14406.12</v></c>');
     expect(sheet).toContain('<c r="AD1" s="64"><f>SUM(AD4:AD4)</f><v>14406.12</v></c>');
-    // No page descriptions in this fake: the static fallback is used.
-    expect(sheet).toContain("<t>18 - Liquidación de Servicios Públicos clase B</t>");
-    expect(sheet).toContain("<t>CUIT</t>");
-    expect(logs).toContain("descriptions: 0 from page, 2 from fallback");
+    // No page descriptions in this fake: ARCA's codes stay as ARCA gives them.
+    expect(sheet).toContain('<c r="B4" s="65"><v>18</v></c>');
+    expect(sheet).toContain('<c r="G4" s="65"><v>80</v></c>');
+    expect(sheet).not.toMatch(/<t>(18 - |CUIT)/);
+    expect(logs).toContain("descriptions: 0 from page, 2 code only");
 
     // Only the main page is left: the service popup was closed.
     expect(context.pages()).toEqual([page]);
@@ -184,7 +185,7 @@ describe("mis-comprobantes run against a fake ARCA", () => {
     expect(emitidos).toContain("<t>1 - Factura A (ARCA)</t>");
     expect(recibidos).toContain("<t>18 - Liquidación (ARCA)</t>");
     expect(recibidos).toContain("<t>CUIT (ARCA)</t>");
-    expect(logs).toContain("descriptions: 2 from page, 0 from fallback");
+    expect(logs).toContain("descriptions: 2 from page, 0 code only");
   });
 
   it("goes straight to the index for a single person and honors the chosen kinds", async () => {

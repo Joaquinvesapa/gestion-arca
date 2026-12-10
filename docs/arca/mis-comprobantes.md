@@ -48,6 +48,11 @@ accountants asked for:
   ARCA's typing, so identifiers (CAE, CUIT, números) have no separator.
 - Totals add every row as ARCA gives it: credit notes stay positive and foreign-currency
   amounts are not converted (decision of 2026-12-10).
+- Data comes only from ARCA; only the format is ours. «Tipo» and «Tipo Doc.» descriptions are
+  read from the mcmp page (`#tipoComprobante` options, `descTipoComprobante`, `descTipoDoc`).
+  A code the page does not describe is written as the CSV gives it (the bare code, e.g. `63`);
+  we keep no code lists of our own (decision of 2026-12-10). The worker logs
+  `descriptions: N from page, M code only`.
 
 ## Empty and error states
 

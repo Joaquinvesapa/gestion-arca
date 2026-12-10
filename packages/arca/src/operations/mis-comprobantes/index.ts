@@ -287,7 +287,7 @@ export function createMisComprobantes(options: MisComprobantesOptions = {}) {
   /**
    * ARCA's own wording for the codes in the CSV, read from the kind page: the
    * `#tipoComprobante` options and mcmp.js's `descTipoComprobante` / `descTipoDoc`.
-   * Anything unavailable is simply absent and the static fallback applies.
+   * Anything unavailable is simply absent and the Excel keeps ARCA's bare code.
    */
   async function readPageDescriptions(
     popup: Page,
@@ -399,7 +399,7 @@ export function createMisComprobantes(options: MisComprobantesOptions = {}) {
     }
     const descriptions = await readPageDescriptions(popup, parsed);
     const sources = countDescriptionSources(parsed, descriptions);
-    context.log(`descriptions: ${sources.page} from page, ${sources.fallback} from fallback`);
+    context.log(`descriptions: ${sources.page} from page, ${sources.codeOnly} code only`);
     const xlsxFile = await context.saveArtifact({
       kind: `mis-comprobantes-${kind}-xlsx`,
       fileName: `${baseName}.xlsx`,
